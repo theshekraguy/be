@@ -2344,3 +2344,25 @@ CREATE INDEX share_cards_code_idx ON share_cards (short_code);
 1. SRS due queue at 1 M users (mitigation: Redis due-count cache + per-user partition-friendly index).
 2. League rollover (mitigation: Redis ZSET + batched snapshot write, not a giant SQL ranking query).
 3. `exercise_attempts` writes during peak hours (mitigation: monthly partitions, async non-critical fields).
+
+---
+
+## 17. Open questions
+
+Raised by `pnpm --filter @boro/db verify`, which applies this document's SQL to a real
+PostgreSQL and then asserts the structural claims `§0` makes about the result. `PLAN.md §10`
+verified the schema once by hand; this turns that into something CI re-runs, and it immediately
+found two things `§0` asserts that the DDL does not actually do.
+
+| # | Question | Status |
+|---|---|---|
+| **DBQ1** ⚠️ | **`§0` says "Every FK gets an index". 100 of the 198 foreign keys have no index whose leading columns match them** — 43 `ON DELETE CASCADE`, 30 `ON DELETE SET NULL`, 27 `NO ACTION`. For the 73 cascading ones Postgres sequentially scans the child table on **every parent delete**, and **28 of them point at `users`**, so one account deletion — a Play policy requirement (`T-058`) — scans all 28 tables in full. Two concrete examples: `blocks.blocked_id` is only the *second* column of the PK `(blocker_id, blocked_id)`, so "who has blocked me?" is a full scan; `enrollments.course_id` is the second column of `(user_id, course_id)`, so deleting a course scans every enrolment. **The fix is written and verified but deliberately not applied**: `packages/db/migrations/0003_fk_indexes.sql.proposed`, staged into three groups by urgency. 100 indexes cost real write throughput and `§16` asks for a note on any new index on the lesson path, so **which subset to add is a founder call**, not an agent's. Applying all of it takes `verify --strict` to 14/14. | **open — needs a decision** |
+| ~~DBQ2~~ | ~~`§0` says the append-only ledgers are "Enforced by a trigger + a revoked UPDATE grant".~~ **Neither existed anywhere in this document** — `UPDATE gp_events SET amount = amount - 100` was accepted without error, so the rule `CLAUDE.md §5` and the `§7` trap table both rely on, and which invariant **I4** rests on, was documentation only. | ✅ **Fixed** in `0002_append_only_enforcement.sql`, which implements the behaviour `§0` already specifies: a statement-level `BEFORE UPDATE OR DELETE` trigger raising `restrict_violation` with a hint pointing at the correcting-row pattern, plus the conditional `REVOKE` for the day the API stops connecting as the database owner. The trigger is statement-level so a 10,000-row `UPDATE` fails once rather than per row, and it stands down under `session_replication_role = replica` so a logical restore still works. **One scope question remains:** `§0` names five ledgers, `CLAUDE.md §5` names six (adding `tree_word_journal`). The migration covers all six, since `CLAUDE.md` takes precedence and a journal word is exactly the earned thing I4 protects — but `§0` should be corrected to list six. |
+| **DBQ3** | `PLAN.md §10`'s recorded object counts no longer match this document. Measured on a clean apply: **125 tables** (not 118), **306 indexes** (not 279), **198 foreign keys** (not 179), **82 CHECK constraints** (not 69), **20 enum types** (not 15), 3 range-partitioned tables and 1 generated column. The two load-bearing claims **do** still hold — the DDL applies with zero errors, and every table has a primary key. The counts most likely date from before tournaments were added in `PLAN.md` v2.1–v2.2. Replace them with the figures `verify` prints, so they cannot go stale again. | **open — documentation only** |
+
+> **`uuidv7()` note, re-confirmed.** `§0`'s warning is correct: `select uuidv7()` still fails on
+> PostgreSQL 16.15 with `function uuidv7() does not exist`. The verification above was run on
+> 16.15 with the `§0` shim plus a `vector` `DOMAIN` stand-in, exactly as `PLAN.md §10` describes,
+> because PostgreSQL 18 with pgvector was not reachable from the build environment. **The DDL has
+> therefore not been executed against its real target.** `pgvector`'s two `hnsw` indexes on
+> `words.embedding` and `mnemonics.embedding` are the only statements not exercised at all.

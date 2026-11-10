@@ -16,6 +16,8 @@
     "db:up": "docker compose -f infra/docker-compose.yml up -d postgres",
     "db:down": "docker compose -f infra/docker-compose.yml down",
     "db:migrate": "pnpm --filter @boro/db run migrate",
+    "db:verify": "pnpm --filter @boro/db run verify",
+    "db:extensions": "docker exec -i boro-postgres psql -U postgres -d boro < infra/postgres-extensions.sql",
     "db:partitions": "pnpm --filter @boro/db run partitions",
     "prepare": "husky || true"
   },

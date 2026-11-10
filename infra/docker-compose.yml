@@ -1,0 +1,47 @@
+# Local development stack. `20 §5` is the production shape: one box, one Postgres,
+# no Redis, no separate worker. This mirrors it, so what runs locally is what ships.
+services:
+  postgres:
+    # PostgreSQL 18 is not optional: `uuidv7()` is built in only from 18, and every
+    # primary key in `06` defaults to it. On 16 or 17 you need pg_uuidv7 or the
+    # app-side shim from `06 §0`. pgvector is needed for the two hnsw indexes on
+    # `words.embedding` and `mnemonics.embedding`.
+    image: pgvector/pgvector:pg18
+    container_name: boro-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      # Local only. The real box takes its password from the environment and it is
+      # never committed (CLAUDE.md §10).
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: boro
+      # The lesson path is latency-sensitive from Dhaka (`20 §9`: p95 <= 800 ms), and
+      # these settings are what the single box will run, so develop against them.
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - max_connections=50
+      # Log anything slower than a frame budget's worth of query so a missing index
+      # shows up in development rather than in production.
+      - -c
+      - log_min_duration_statement=100
+      - -c
+      - log_line_prefix=%m [%p] %q%u@%d
+    ports:
+      - '5432:5432'
+    volumes:
+      - boro-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d boro']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  boro-pgdata:

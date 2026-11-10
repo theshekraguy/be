@@ -1,0 +1,137 @@
+-- 0003_fk_indexes.sql — PROPOSED, NOT APPLIED
+--
+-- ⚠️  This file is deliberately NOT named so that `scripts/migrate.ts` picks it up.
+--     Rename it to `0003_fk_indexes.sql` to apply. See DBQ1 in `06 §17` first.
+--
+-- `06 §0` says "Every FK gets an index". Verifying the applied schema found 100 of
+-- the 198 foreign keys with no index whose leading columns match them. 73 of those
+-- are ON DELETE CASCADE or SET NULL, which means Postgres sequentially scans the
+-- child table on every parent delete. 28 of them point at `users`, so a single
+-- account deletion — a Play policy requirement (T-058) — scans those tables in full.
+--
+-- WHY THIS IS NOT APPLIED: 100 indexes is not free. Each one costs write throughput
+-- on insert and update, and some of these tables sit on the lesson path, where
+-- `06 §16` asks for an explicit note about any new index. Picking which to add is a
+-- schema judgement with a performance trade-off, so it is a founder decision
+-- (CLAUDE.md §12), not an agent's.
+--
+-- SUGGESTED ORDER, if you want to stage it:
+--   1. The CASCADE and SET NULL ones that point at `users`. These are correctness-
+--      adjacent: without them, account deletion gets slower as the product grows and
+--      eventually times out.
+--   2. The remaining CASCADE and SET NULL ones.
+--   3. The NO ACTION ones, only where a reverse lookup is actually a query the
+--      product makes. Several are admin audit columns (`reviewed_by`, `granted_by`)
+--      that are never queried in that direction, and an index there is pure cost.
+--
+-- Generated from the live schema; each line records the delete action and the parent.
+
+BEGIN;
+
+-- ─── group 1: CASCADE / SET NULL pointing at users (the account-deletion path) ───
+CREATE INDEX IF NOT EXISTS blocks_blocked_id_fk_idx ON blocks (blocked_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS buddy_stickers_sender_id_fk_idx ON buddy_stickers (sender_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS experiment_assignments_user_id_fk_idx ON experiment_assignments (user_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS mnemonic_votes_user_id_fk_idx ON mnemonic_votes (user_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS note_folders_user_id_fk_idx ON note_folders (user_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS promo_redemptions_user_id_fk_idx ON promo_redemptions (user_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS referrals_referrer_id_fk_idx ON referrals (referrer_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS study_buddies_user_b_id_fk_idx ON study_buddies (user_b_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS study_buddies_user_a_id_fk_idx ON study_buddies (user_a_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS subscription_members_user_id_fk_idx ON subscription_members (user_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS tournament_head_to_head_opponent_id_fk_idx ON tournament_head_to_head (opponent_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS tournament_invites_inviter_id_fk_idx ON tournament_invites (inviter_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS user_reports_reporter_id_fk_idx ON user_reports (reporter_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS user_reports_reported_id_fk_idx ON user_reports (reported_id);  -- ON DELETE CASCADE -> users
+CREATE INDEX IF NOT EXISTS word_capture_requests_user_id_fk_idx ON word_capture_requests (user_id);  -- ON DELETE CASCADE -> users
+
+-- ─── group 2: the remaining CASCADE / SET NULL ───
+CREATE INDEX IF NOT EXISTS buddy_stickers_buddy_id_fk_idx ON buddy_stickers (buddy_id);  -- ON DELETE CASCADE -> study_buddies
+CREATE INDEX IF NOT EXISTS enrollments_course_id_fk_idx ON enrollments (course_id);  -- ON DELETE CASCADE -> courses
+CREATE INDEX IF NOT EXISTS exam_attempt_flags_attempt_id_fk_idx ON exam_attempt_flags (attempt_id);  -- ON DELETE CASCADE -> exam_attempts
+CREATE INDEX IF NOT EXISTS exam_section_pool_exercise_id_fk_idx ON exam_section_pool (exercise_id);  -- ON DELETE CASCADE -> exercises
+CREATE INDEX IF NOT EXISTS journey_day_progress_journey_day_id_fk_idx ON journey_day_progress (journey_day_id);  -- ON DELETE CASCADE -> journey_days
+CREATE INDEX IF NOT EXISTS journey_enrollments_journey_id_fk_idx ON journey_enrollments (journey_id);  -- ON DELETE CASCADE -> journeys
+CREATE INDEX IF NOT EXISTS journey_items_passage_id_fk_idx ON journey_items (passage_id);  -- ON DELETE CASCADE -> reading_passages
+CREATE INDEX IF NOT EXISTS journey_items_lesson_id_fk_idx ON journey_items (lesson_id);  -- ON DELETE CASCADE -> lessons
+CREATE INDEX IF NOT EXISTS journey_items_prompt_id_fk_idx ON journey_items (prompt_id);  -- ON DELETE CASCADE -> prompts
+CREATE INDEX IF NOT EXISTS journey_items_track_id_fk_idx ON journey_items (track_id);  -- ON DELETE CASCADE -> listening_tracks
+CREATE INDEX IF NOT EXISTS lesson_objectives_lesson_id_fk_idx ON lesson_objectives (lesson_id);  -- ON DELETE CASCADE -> lessons
+CREATE INDEX IF NOT EXISTS lesson_progress_lesson_id_fk_idx ON lesson_progress (lesson_id);  -- ON DELETE CASCADE -> lessons
+CREATE INDEX IF NOT EXISTS lesson_skills_skill_id_fk_idx ON lesson_skills (skill_id);  -- ON DELETE CASCADE -> skills
+CREATE INDEX IF NOT EXISTS lesson_words_word_id_fk_idx ON lesson_words (word_id);  -- ON DELETE CASCADE -> words
+CREATE INDEX IF NOT EXISTS media_assets_variant_of_fk_idx ON media_assets (variant_of);  -- ON DELETE CASCADE -> media_assets
+CREATE INDEX IF NOT EXISTS mistakes_exercise_id_fk_idx ON mistakes (exercise_id);  -- ON DELETE CASCADE -> exercises
+CREATE INDEX IF NOT EXISTS model_answers_prompt_id_fk_idx ON model_answers (prompt_id);  -- ON DELETE CASCADE -> prompts
+CREATE INDEX IF NOT EXISTS note_revisions_note_id_fk_idx ON note_revisions (note_id);  -- ON DELETE CASCADE -> notes
+CREATE INDEX IF NOT EXISTS refunds_payment_id_fk_idx ON refunds (payment_id);  -- ON DELETE CASCADE -> payments
+CREATE INDEX IF NOT EXISTS skill_mastery_skill_id_fk_idx ON skill_mastery (skill_id);  -- ON DELETE CASCADE -> skills
+CREATE INDEX IF NOT EXISTS srs_cards_skill_id_fk_idx ON srs_cards (skill_id);  -- ON DELETE CASCADE -> skills
+CREATE INDEX IF NOT EXISTS srs_cards_word_sense_id_fk_idx ON srs_cards (word_sense_id);  -- ON DELETE CASCADE -> word_senses
+CREATE INDEX IF NOT EXISTS stories_unit_id_fk_idx ON stories (unit_id);  -- ON DELETE CASCADE -> units
+CREATE INDEX IF NOT EXISTS tree_stage_events_tree_id_fk_idx ON tree_stage_events (tree_id);  -- ON DELETE CASCADE -> trees
+CREATE INDEX IF NOT EXISTS unit_progress_unit_id_fk_idx ON unit_progress (unit_id);  -- ON DELETE CASCADE -> units
+CREATE INDEX IF NOT EXISTS user_achievements_achievement_id_fk_idx ON user_achievements (achievement_id);  -- ON DELETE CASCADE -> achievements
+CREATE INDEX IF NOT EXISTS user_quests_quest_id_fk_idx ON user_quests (quest_id);  -- ON DELETE CASCADE -> quests
+CREATE INDEX IF NOT EXISTS user_words_word_id_fk_idx ON user_words (word_id);  -- ON DELETE CASCADE -> words
+CREATE INDEX IF NOT EXISTS certificates_journey_enrollment_id_fk_idx ON certificates (journey_enrollment_id);  -- ON DELETE SET NULL -> journey_enrollments
+CREATE INDEX IF NOT EXISTS certificates_exam_attempt_id_fk_idx ON certificates (exam_attempt_id);  -- ON DELETE SET NULL -> exam_attempts
+CREATE INDEX IF NOT EXISTS entitlements_subscription_id_fk_idx ON entitlements (subscription_id);  -- ON DELETE SET NULL -> subscriptions
+CREATE INDEX IF NOT EXISTS exam_attempts_device_id_fk_idx ON exam_attempts (device_id);  -- ON DELETE SET NULL -> devices
+CREATE INDEX IF NOT EXISTS exercises_sense_id_fk_idx ON exercises (sense_id);  -- ON DELETE SET NULL -> word_senses
+CREATE INDEX IF NOT EXISTS l1_error_patterns_skill_id_fk_idx ON l1_error_patterns (skill_id);  -- ON DELETE SET NULL -> skills
+CREATE INDEX IF NOT EXISTS lesson_sessions_lesson_id_fk_idx ON lesson_sessions (lesson_id);  -- ON DELETE SET NULL -> lessons
+CREATE INDEX IF NOT EXISTS lesson_sessions_device_id_fk_idx ON lesson_sessions (device_id);  -- ON DELETE SET NULL -> devices
+CREATE INDEX IF NOT EXISTS lesson_words_sense_id_fk_idx ON lesson_words (sense_id);  -- ON DELETE SET NULL -> word_senses
+CREATE INDEX IF NOT EXISTS mistakes_error_pattern_id_fk_idx ON mistakes (error_pattern_id);  -- ON DELETE SET NULL -> l1_error_patterns
+CREATE INDEX IF NOT EXISTS mistakes_word_id_fk_idx ON mistakes (word_id);  -- ON DELETE SET NULL -> words
+CREATE INDEX IF NOT EXISTS mistakes_skill_id_fk_idx ON mistakes (skill_id);  -- ON DELETE SET NULL -> skills
+CREATE INDEX IF NOT EXISTS notes_folder_id_fk_idx ON notes (folder_id);  -- ON DELETE SET NULL -> note_folders
+CREATE INDEX IF NOT EXISTS payments_subscription_id_fk_idx ON payments (subscription_id);  -- ON DELETE SET NULL -> subscriptions
+CREATE INDEX IF NOT EXISTS promo_redemptions_payment_id_fk_idx ON promo_redemptions (payment_id);  -- ON DELETE SET NULL -> payments
+CREATE INDEX IF NOT EXISTS refresh_tokens_device_id_fk_idx ON refresh_tokens (device_id);  -- ON DELETE SET NULL -> devices
+CREATE INDEX IF NOT EXISTS speech_attempts_audio_id_fk_idx ON speech_attempts (audio_id);  -- ON DELETE SET NULL -> media_assets
+CREATE INDEX IF NOT EXISTS speech_attempts_prompt_id_fk_idx ON speech_attempts (prompt_id);  -- ON DELETE SET NULL -> prompts
+CREATE INDEX IF NOT EXISTS speech_attempts_exercise_id_fk_idx ON speech_attempts (exercise_id);  -- ON DELETE SET NULL -> exercises
+CREATE INDEX IF NOT EXISTS story_lines_exercise_id_fk_idx ON story_lines (exercise_id);  -- ON DELETE SET NULL -> exercises
+CREATE INDEX IF NOT EXISTS tournaments_topic_pack_id_fk_idx ON tournaments (topic_pack_id);  -- ON DELETE SET NULL -> word_packs
+CREATE INDEX IF NOT EXISTS tournaments_topic_unit_id_fk_idx ON tournaments (topic_unit_id);  -- ON DELETE SET NULL -> units
+CREATE INDEX IF NOT EXISTS tournaments_parent_tournament_id_fk_idx ON tournaments (parent_tournament_id);  -- ON DELETE SET NULL -> tournaments
+CREATE INDEX IF NOT EXISTS tournaments_host_ad_event_id_fk_idx ON tournaments (host_ad_event_id);  -- ON DELETE SET NULL -> ad_events
+CREATE INDEX IF NOT EXISTS tree_word_journal_sense_id_fk_idx ON tree_word_journal (sense_id);  -- ON DELETE SET NULL -> word_senses
+CREATE INDEX IF NOT EXISTS tree_word_journal_srs_card_id_fk_idx ON tree_word_journal (srs_card_id);  -- ON DELETE SET NULL -> srs_cards
+CREATE INDEX IF NOT EXISTS word_capture_requests_word_id_fk_idx ON word_capture_requests (word_id);  -- ON DELETE SET NULL -> words
+CREATE INDEX IF NOT EXISTS writing_submissions_prompt_id_fk_idx ON writing_submissions (prompt_id);  -- ON DELETE SET NULL -> prompts
+CREATE INDEX IF NOT EXISTS writing_submissions_exam_attempt_id_fk_idx ON writing_submissions (exam_attempt_id);  -- ON DELETE SET NULL -> exam_attempts
+CREATE INDEX IF NOT EXISTS writing_submissions_exercise_id_fk_idx ON writing_submissions (exercise_id);  -- ON DELETE SET NULL -> exercises
+
+-- ─── group 3: NO ACTION / RESTRICT — add only where a reverse lookup is real ───
+CREATE INDEX IF NOT EXISTS admin_roles_granted_by_fk_idx ON admin_roles (granted_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS certificates_type_id_fk_idx ON certificates (type_id);  -- ON DELETE NO ACTION -> certificate_types
+CREATE INDEX IF NOT EXISTS certificates_png_asset_id_fk_idx ON certificates (png_asset_id);  -- ON DELETE NO ACTION -> media_assets
+CREATE INDEX IF NOT EXISTS certificates_pdf_asset_id_fk_idx ON certificates (pdf_asset_id);  -- ON DELETE NO ACTION -> media_assets
+CREATE INDEX IF NOT EXISTS content_review_queue_assigned_to_fk_idx ON content_review_queue (assigned_to);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS content_review_queue_reviewed_by_fk_idx ON content_review_queue (reviewed_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS duels_winner_id_fk_idx ON duels (winner_id);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS exam_attempt_flags_reviewed_by_fk_idx ON exam_attempt_flags (reviewed_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS exam_attempts_exam_id_fk_idx ON exam_attempts (exam_id);  -- ON DELETE NO ACTION -> exams
+CREATE INDEX IF NOT EXISTS league_divisions_tier_id_fk_idx ON league_divisions (tier_id);  -- ON DELETE NO ACTION -> league_tiers
+CREATE INDEX IF NOT EXISTS lesson_versions_published_by_fk_idx ON lesson_versions (published_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS mnemonics_authored_by_fk_idx ON mnemonics (authored_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS mnemonics_reviewed_by_fk_idx ON mnemonics (reviewed_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS payments_price_id_fk_idx ON payments (price_id);  -- ON DELETE NO ACTION -> prices
+CREATE INDEX IF NOT EXISTS promo_codes_created_by_fk_idx ON promo_codes (created_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS promo_codes_plan_id_fk_idx ON promo_codes (plan_id);  -- ON DELETE NO ACTION -> plans
+CREATE INDEX IF NOT EXISTS refunds_requested_by_fk_idx ON refunds (requested_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS share_cards_asset_id_fk_idx ON share_cards (asset_id);  -- ON DELETE NO ACTION -> media_assets
+CREATE INDEX IF NOT EXISTS subscriptions_owner_user_id_fk_idx ON subscriptions (owner_user_id);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS subscriptions_plan_id_fk_idx ON subscriptions (plan_id);  -- ON DELETE NO ACTION -> plans
+CREATE INDEX IF NOT EXISTS subscriptions_price_id_fk_idx ON subscriptions (price_id);  -- ON DELETE NO ACTION -> prices
+CREATE INDEX IF NOT EXISTS tournament_answers_exercise_id_fk_idx ON tournament_answers (exercise_id);  -- ON DELETE NO ACTION -> exercises
+CREATE INDEX IF NOT EXISTS tournaments_course_id_fk_idx ON tournaments (course_id);  -- ON DELETE NO ACTION -> courses
+CREATE INDEX IF NOT EXISTS translations_updated_by_fk_idx ON translations (updated_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS user_league_state_tier_id_fk_idx ON user_league_state (tier_id);  -- ON DELETE NO ACTION -> league_tiers
+CREATE INDEX IF NOT EXISTS user_reports_reviewed_by_fk_idx ON user_reports (reviewed_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS writing_submissions_rubric_id_fk_idx ON writing_submissions (rubric_id);  -- ON DELETE NO ACTION -> rubrics
+
+COMMIT;
