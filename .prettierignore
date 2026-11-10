@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+dist
+build
+coverage
+.turbo
+.expo
+packages/db/src/generated
+docs/legacy
