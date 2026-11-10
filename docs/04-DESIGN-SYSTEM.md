@@ -706,3 +706,39 @@ not a deliverable.
 | DQ5 | The race zone is the brand's only loud register (`§2.1`). Does daylight-surface teal with sun glitter sit coherently beside the dark Deep zone, or read as a different app? Mock both side by side before building `RaceCanvas`. |
 | DQ6 | Join-code glyphs: Crockford base32 already drops I/L/O/U. Should `JoinCodeDisplay` also use a numeral style that visually separates 0/O and 1/I? A mistyped code is a lost player. |
 | DQ4 | Ambient forest audio: ship at launch, or does it risk feeling cheap without proper sound design? Recommendation: ship silent, add in v1.5 with a real sound designer. |
+
+### 11.1 Raised by the contrast gate (`pnpm tokens:contrast`, 2026-11-10)
+
+`§3.4` says its ratios were computed by hand and that the CI check is the real gate. The check now exists
+(`packages/tokens/src/contrast/check.ts`) and it **contradicts five figures in `§3.4`**. Each is tracked as a
+`knownIssue` in `contrast-matrix` so it prints on every run and does not silently pass, but none is fixed —
+fixing one means changing a token, which is a founder decision (`CLAUDE.md §12`).
+
+**Independently re-verified** with the WCAG 2.1 relative-luminance formula in a second implementation.
+`white on teal.600 = 4.78:1` is confirmed exactly as the doc states; these five are not.
+
+| # | Question | Measured | `§3.4` claims |
+|---|---|---|---|
+| **DSQ4** ⚠️ | **`white on kelp.600` fails AA.** `§3.4` records 5.0:1 ✅ and instructs "use `kelp.600`+ for white text". The real figure is **4.43:1**, so that instruction produces failing text. Either darken `success/fill`'s white-text step to ~`kelp.700` (#0A6836, 7.0:1) or switch success buttons to dark-on-light like gold. **This one is actively misleading and should be answered first.** | **4.43:1** | 5.0:1 ✅ |
+| **DSQ3** | **`text/tertiary` (`silver.500`) fails AA on white at 3.54:1.** `§3.4` never measured it. It is a real text token offered to feature code. `silver.600` (5.6:1) already exists and passes — is `text/tertiary` meant to be large-text-only, or should it become `silver.600` and `text/secondary` move darker? | **3.54:1** | not measured |
+| **DSQ1** | **`border/hairline` vs `bg/surface` is 1.28:1 light / 1.27:1 dark**, under the 1.4:1 floor `§3.4` asserts. Visually this may well be the intent — a hairline is meant to be quiet. Is the floor wrong, or the token? | 1.28 / 1.27:1 | ≥ 1.4:1 ✅ |
+| **DSQ2** | **`focus/ring` vs `bg/page` is 2.52:1 in light theme**, under the 3:1 WCAG 2.1 SC 1.4.11 requires of a focus indicator. `§3.4` sets no figure for it. `teal.600` would give 4.3:1. Keyboard focus matters for `apps/admin` and for switch-access users on Android. | **2.52:1** | not measured |
+| **DSQ5** | **Dataviz series 1 (`teal.600`) and 8 (`silver.600`) are indistinguishable in deuteranopia** — ΔE*ab **3.6**, against ~2.3 for a just-noticeable difference. `§3.6` claims the sequence is "distinguishable in deuteranopia"; for this one pair it is not. Every other pair of the 28 clears ΔE 10 comfortably. Reorder so 1 and 8 are never adjacent in a legend, or replace series 8. | ΔE 3.6 | "distinguishable" |
+
+**Six further figures in `§3.4` are mis-stated with no behavioural consequence** — the ✅/❌ verdict is
+unchanged in each case, only the number is wrong. One is correct. `§3.4` should be corrected to the measured
+column in the same PR that answers DSQ1–DSQ5; `packages/tokens/src/__tests__/contrast.test.ts` already
+asserts the measured value for every row, so the table and the code cannot drift again.
+
+| Pair | `§3.4` says | Measured | Verdict |
+|---|---|---|---|
+| `white on teal.600` | 4.78:1 | **4.78:1** | ✅ correct as written |
+| `silver.900 on silver.0` | 16.9:1 | 17.02:1 | ✅ unchanged |
+| `teal.700 on silver.0` | 7.0:1 | 7.38:1 | ✅ unchanged |
+| `white on korai.600` | 5.9:1 | 5.95:1 | ✅ unchanged |
+| `silver.900 on gold.500` | 11.7:1 | 9.48:1 | ✅ unchanged |
+| `white on teal.500` | 2.9:1 | 2.64:1 | ❌ unchanged — but now also under the 3:1 large-text floor, so `brand/vivid` is illustration-only, not "large-text only" |
+| `white on kelp.500` | 3.2:1 | 2.84:1 | ❌ unchanged — likewise now under the 3:1 large-text floor |
+
+Note the two ❌ rows: both were above 3:1 as the doc states them and are below it as measured, so the
+"illustration/large-text only" caveat on `teal.500` and `kelp.500` should read **illustration only**.
