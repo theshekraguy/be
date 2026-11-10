@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { CompleteSessionResponse, CreateSessionRequest, HeartsState, SubmitAnswerRequest, SubmittedAnswer } from '../learn/session.js';
+import { ReviewQueueQuery, SrsCard } from '../learn/review.js';
+import { OutboxEntry, SyncBatchRequest } from '../learn/sync.js';
+import { ForestResponse, Tree } from '../forest/forest.js';
+import { Entitlements, RankBadge } from '../gamify/progress.js';
+import { AuthMethod, Email, Password } from '../auth/auth.js';
+
+const UUID = '018f3a2b-7c1e-7a9d-8f4b-2c3d4e5f6a7b';
+const NOW = '2026-11-10T09:00:00Z';
+
+describe('lesson session requests', () => {
+  it('requires the per-event timezone offset (CLAUDE.md §5)', () => {
+    const base = { lessonId: UUID, clientStartedAt: NOW };
+    expect(CreateSessionRequest.safeParse(base).success).toBe(false);
+    expect(CreateSessionRequest.safeParse({ ...base, tzOffsetMinutes: 360 }).success).toBe(true);
+  });
+
+  it('defaults the mode to normal', () => {
+    const r = CreateSessionRequest.parse({ lessonId: UUID, clientStartedAt: NOW, tzOffsetMinutes: 360 });
+    expect(r.mode).toBe('normal');
+  });
+
+  it('caps elapsedMs so a manipulated clock cannot claim an hour on one item', () => {
+    // 07 §12.6: the tie-break depends on elapsed time, and the server caps it.
+    const base = { itemId: 'i1', answer: { kind: 'option', optionId: 'a' }, attemptNo: 1, clientTs: NOW, tzOffsetMinutes: 360 };
+    expect(SubmitAnswerRequest.safeParse({ ...base, elapsedMs: 600_000 }).success).toBe(true);
+    expect(SubmitAnswerRequest.safeParse({ ...base, elapsedMs: 600_001 }).success).toBe(false);
+    expect(SubmitAnswerRequest.safeParse({ ...base, elapsedMs: -1 }).success).toBe(false);
+  });
+
+  it('defaults the scaffolding flags to false, since they downgrade the FSRS rating', () => {
+    // 07 §2.2: usedHint or usedExplain forces HARD. Defaulting them to true would
+    // quietly suppress every EASY in the product.
+    const r = SubmitAnswerRequest.parse({
+      itemId: 'i1', answer: { kind: 'skipped' }, elapsedMs: 100, attemptNo: 1, clientTs: NOW, tzOffsetMinutes: 360,
+    });
+    expect(r.usedHint).toBe(false);
+    expect(r.usedExplain).toBe(false);
+  });
+
+  it('accepts every answer shape the ten MVP types need', () => {
+    const shapes = [
+      { kind: 'option', optionId: 'a' },
+      { kind: 'text', text: 'I went to the bazaar' },
+      { kind: 'sequence', tokenIds: ['t1', 't2'] },
+      { kind: 'pairs', pairs: { l1: 'r2' } },
+      { kind: 'parts', parts: { g1: 'went' } },
+      { kind: 'span_and_text', span: { start: 0, end: 4 }, text: 'I have' },
+      { kind: 'skipped' },
+    ];
+    for (const s of shapes) expect(SubmittedAnswer.safeParse(s).success, s.kind).toBe(true);
+  });
+});
+
+describe('hearts', () => {
+  it('uses null for unlimited rather than a sentinel number', () => {
+    // Infinity does not survive JSON, and 999 invites an off-by-one in the UI.
+    expect(HeartsState.safeParse({ hearts: null, max: 5, nextRefillAt: null, enabled: false }).success).toBe(true);
+    expect(HeartsState.safeParse({ hearts: 6, max: 5, nextRefillAt: null, enabled: true }).success).toBe(false);
+  });
+});
+
+describe('the review queue', () => {
+  it('caps a session at 40 cards (07 §14 srs.maxReviewsPerSession)', () => {
+    expect(ReviewQueueQuery.safeParse({ limit: 40 }).success).toBe(true);
+    expect(ReviewQueueQuery.safeParse({ limit: 41 }).success).toBe(false);
+    expect(ReviewQueueQuery.parse({}).limit).toBe(30);
+  });
+
+  it('keeps maturedAt nullable-once rather than a boolean', () => {
+    // 07 §2.4: a card matures once, ever. A timestamp records WHEN, which a boolean
+    // cannot, and the word journal needs that date.
+    expect(SrsCard.shape.maturedAt.safeParse(null).success).toBe(true);
+    expect(SrsCard.shape.maturedAt.safeParse(NOW).success).toBe(true);
+  });
+});
+
+describe('the offline outbox', () => {
+  const entry = { key: UUID, operation: 'review.grade', clientTs: NOW, tzOffsetMinutes: 360, deviceInstallId: UUID, payload: {} };
+
+  it('requires an idempotency key on every entry (I2 + §5)', () => {
+    expect(OutboxEntry.safeParse(entry).success).toBe(true);
+    const { key: _key, ...withoutKey } = entry;
+    expect(OutboxEntry.safeParse(withoutKey).success).toBe(false);
+  });
+
+  it('bounds a batch so a month offline cannot produce one unprocessable request', () => {
+    expect(SyncBatchRequest.safeParse({ entries: Array.from({ length: 200 }, () => entry) }).success).toBe(true);
+    expect(SyncBatchRequest.safeParse({ entries: Array.from({ length: 201 }, () => entry) }).success).toBe(false);
+    expect(SyncBatchRequest.safeParse({ entries: [] }).success).toBe(false);
+  });
+});
+
+describe('the forest', () => {
+  const tree = {
+    id: UUID, species: 'hijol', ordinal: 1, gp: 240, stage: 2, within: 0.1,
+    vigour: 100, startedAt: NOW, completedAt: null, sealed: false, wordCount: 12,
+  };
+
+  it('floors vigour at 40 — the tree never dies (I4, 07 §13.3)', () => {
+    expect(Tree.safeParse({ ...tree, vigour: 40 }).success).toBe(true);
+    expect(Tree.safeParse({ ...tree, vigour: 39 }).success).toBe(false);
+    expect(Tree.safeParse({ ...tree, vigour: 0 }).success).toBe(false);
+  });
+
+  it('refuses negative GP at the contract boundary (I4)', () => {
+    expect(Tree.safeParse({ ...tree, gp: -1 }).success).toBe(false);
+  });
+
+  it('allows exactly six stages, 0..5', () => {
+    expect(Tree.safeParse({ ...tree, stage: 5 }).success).toBe(true);
+    expect(Tree.safeParse({ ...tree, stage: 6 }).success).toBe(false);
+  });
+
+  it('refuses a negative forest score', () => {
+    expect(ForestResponse.safeParse({ forestScore: -1, trees: [], activeTreeId: null, totalMaturedWords: 0 }).success).toBe(false);
+  });
+});
+
+describe('the rank insignia', () => {
+  it('pairs each of the four ranks with its own name key (04 §1.2.2)', () => {
+    for (const [rank, nameKey] of [[1, 'rank.jatka'], [2, 'rank.kishor'], [3, 'rank.purno'], [4, 'rank.boro']] as const) {
+      expect(RankBadge.safeParse({ rank, nameKey, pips: 3, pipsOf: 5 }).success, nameKey).toBe(true);
+    }
+  });
+
+  it('has no fifth rank — বড় ইলিশ is the top, and it is the app’s own name', () => {
+    expect(RankBadge.safeParse({ rank: 5, nameKey: 'rank.boro', pips: 1, pipsOf: 5 }).success).toBe(false);
+  });
+});
+
+describe('entitlements', () => {
+  it('parses the v0.1 free tier that clients read from day one (20 §4)', () => {
+    const free = {
+      tier: 'free',
+      features: {
+        unlimitedHearts: false, adFree: false, offlineDownloads: true,
+        speechDailyQuota: 0, writingDailyQuota: 0, vacationMode: false, personalisedRetention: false,
+      },
+      expiresAt: null, source: 'none', graceUntil: null,
+    };
+    expect(Entitlements.safeParse(free).success).toBe(true);
+  });
+
+  it('requires every feature flag, so a missing one cannot read as false by accident', () => {
+    expect(Entitlements.safeParse({ tier: 'free', features: { adFree: false }, expiresAt: null, source: 'none', graceUntil: null }).success).toBe(false);
+  });
+});
+
+describe('auth', () => {
+  it('offers no phone method in v0.1 (20 §3.1 — SMS costs money per message)', () => {
+    expect(AuthMethod.options).toEqual(['email_password', 'google', 'guest']);
+  });
+
+  it('lowercases an email so a duplicate account cannot be made by casing', () => {
+    expect(Email.parse('Learner@Example.COM')).toBe('learner@example.com');
+  });
+
+  it('asks for length rather than composition', () => {
+    expect(Password.safeParse('correcthorse').success).toBe(true);
+    expect(Password.safeParse('Pw1!').success).toBe(false);
+  });
+});
+
+describe('session completion', () => {
+  it('reports the raw GP as well as the awarded GP, so the UI can say "capped"', () => {
+    expect(Object.keys(CompleteSessionResponse.shape.tree.unwrap().shape)).toContain('gpRaw');
+    expect(Object.keys(CompleteSessionResponse.shape.tree.unwrap().shape)).toContain('capped');
+  });
+
+  it('breaks XP down rather than returning one opaque number', () => {
+    // The learner sees why they earned what they earned; and a wrong total is
+    // debuggable from the ledger (CLAUDE.md §5).
+    expect(Object.keys(CompleteSessionResponse.shape.xp.shape).sort()).toEqual(
+      ['base', 'combo', 'completion', 'firstToday', 'legendary', 'perfect', 'speed', 'total'],
+    );
+  });
+});

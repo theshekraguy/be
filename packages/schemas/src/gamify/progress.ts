@@ -1,0 +1,126 @@
+import { z } from 'zod';
+import { Band, IsoDateTime, LocalDate, LocalisedText, SkillKey, SubLevel, Theta, Uuid } from '../common/primitives.js';
+
+/** XP, pearls, quests, achievements, rank — `07 §9`, `07 §4.7`. */
+
+export const XpEventKind = z.enum([
+  'lesson_correct',
+  'lesson_completion',
+  'lesson_perfect',
+  'lesson_combo',
+  'lesson_speed',
+  'lesson_legendary',
+  'first_today',
+  'review',
+  'checkpoint',
+  'exam',
+  /** `07 §9.5`: ad XP does not count toward league rank — otherwise money buys rank. */
+  'rewarded_ad',
+  'quest',
+  'correction',
+]);
+export type XpEventKind = z.infer<typeof XpEventKind>;
+
+export const DailyGoal = z.enum(['casual', 'regular', 'serious', 'intense']);
+export type DailyGoal = z.infer<typeof DailyGoal>;
+
+export const Wallet = z.object({
+  pearls: z.number().int().min(0),
+  /** I4: a balance is never reset. Spending debits it; absence does not. */
+  lifetimeEarned: z.number().int().min(0),
+});
+
+export const Quest = z.object({
+  id: Uuid,
+  title: LocalisedText,
+  /** `07 §9.6`: one volume, one skill (biased to the weakest), one quality/social. */
+  category: z.enum(['volume', 'skill', 'quality', 'social']),
+  target: z.number().int().positive(),
+  progress: z.number().int().min(0),
+  rewardPearls: z.number().int().min(0),
+  claimed: z.boolean(),
+  assignedForDate: LocalDate,
+});
+export type Quest = z.infer<typeof Quest>;
+
+export const Achievement = z.object({
+  id: Uuid,
+  key: z.string().min(1),
+  title: LocalisedText,
+  description: LocalisedText,
+  /** I4: once unlocked, never revoked. */
+  unlockedAt: IsoDateTime.nullable(),
+  tier: z.enum(['bronze', 'silver', 'gold']),
+});
+
+/**
+ * The hilsha rank insignia — `04 §1.2.2`, `07 §4.7`.
+ *
+ * Derived, never stored, so it cannot drift out of sync with the band. D18: it tracks
+ * `band`, not XP — XP is grindable, and the whole value of "বড় ইলিশ" is that it
+ * cannot be farmed.
+ */
+export const HilshaRank = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+export type HilshaRank = z.infer<typeof HilshaRank>;
+
+export const RankBadge = z.object({
+  rank: HilshaRank,
+  /** `rank.jatka` | `rank.kishor` | `rank.purno` | `rank.boro` — the client localises. */
+  nameKey: z.enum(['rank.jatka', 'rank.kishor', 'rank.purno', 'rank.boro']),
+  /** The sub-level, so the badge moves 15 times rather than 4 (D18). */
+  pips: SubLevel,
+  pipsOf: z.literal(5),
+});
+export type RankBadge = z.infer<typeof RankBadge>;
+
+export const AbilityEstimate = z.object({
+  skillKey: SkillKey,
+  theta: Theta,
+  standardError: z.number().min(0),
+  observations: z.number().int().min(0),
+  updatedAt: IsoDateTime,
+});
+
+export const LearnerLevel = z.object({
+  band: Band,
+  subLevel: SubLevel,
+  thetaOverall: Theta,
+  rank: RankBadge,
+});
+export type LearnerLevel = z.infer<typeof LearnerLevel>;
+
+/** `20 §6.2`: fixed 15 items, no adaptive IRT, and a Beginner ceiling in v0.1. */
+export const PlacementResult = z.object({
+  band: Band,
+  subLevel: SubLevel,
+  theta: Theta,
+  itemsAnswered: z.number().int().min(1).max(25),
+  score: z.number().int().min(0).max(25),
+  /** True when the learner topped out the test. The copy is honest about the limit:
+   *  "তুমি এই কোর্সের জন্য তৈরি — Medium লেভেল শীঘ্রই আসছে।" */
+  hitCeiling: z.boolean(),
+  stoppedEarly: z.boolean(),
+});
+export type PlacementResult = z.infer<typeof PlacementResult>;
+
+/**
+ * `GET /v1/billing/entitlements` — the ONLY source of truth for premium (I8).
+ * v0.1 always returns the free tier, but clients read it from day one so adding
+ * Super later changes one server function, not every screen (`20 §4`).
+ */
+export const Entitlements = z.object({
+  tier: z.enum(['free', 'super']),
+  features: z.object({
+    unlimitedHearts: z.boolean(),
+    adFree: z.boolean(),
+    offlineDownloads: z.boolean(),
+    speechDailyQuota: z.number().int().min(0),
+    writingDailyQuota: z.number().int().min(0),
+    vacationMode: z.boolean(),
+    personalisedRetention: z.boolean(),
+  }),
+  expiresAt: IsoDateTime.nullable(),
+  source: z.enum(['none', 'play', 'appstore', 'web', 'comp']),
+  graceUntil: IsoDateTime.nullable(),
+});
+export type Entitlements = z.infer<typeof Entitlements>;
