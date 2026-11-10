@@ -1,0 +1,708 @@
+# 05 — Technical Architecture
+
+← back to [`PLAN.md`](../PLAN.md) · schema in [`06-DATABASE.md`](06-DATABASE.md)
+
+---
+
+## 1. Stack at a glance
+
+| Layer | Choice | Version target (Nov 2026) |
+|---|---|---|
+| Language | **TypeScript** (strict) everywhere | 5.7+ |
+| Monorepo | **pnpm workspaces + Turborepo** | pnpm 10, turbo 2 |
+| Mobile | **Expo (React Native)**, Expo Router, New Architecture | **SDK 58** (RN 0.88) — current as of 2026-11-04; `expo@58.0.23` on npm |
+| Mobile animation | **Reanimated 4** + **Gesture Handler 2** + **React Native Skia** | `react-native-reanimated@4.7.1`, `@shopify/react-native-skia@2.14.0` |
+| Learner web + marketing | **Next.js** App Router (RSC where it helps, client components for the lesson player) | 15/16 |
+| Admin dashboard | **Vite + React + TanStack Router + TanStack Query** (SPA) | — |
+| Shared UI | `packages/ui` — RN primitives + `react-native-web` for web | — |
+| API | **NestJS** on the **Fastify** adapter, REST + OpenAPI 3.1 | Nest **12** (`@nestjs/core@12.3.3`) |
+| Validation / contracts | **Zod** schemas in `packages/schemas`, shared by server and clients | **Zod 4** (`zod@4.6.7`) — API differs from v3 |
+| DB | **PostgreSQL 18** (16+ works, see `06 §0`) | managed (Neon or RDS) |
+| ORM / migrations | **Drizzle ORM** + `drizzle-kit` | `drizzle-orm@0.45.4` (Apache-2.0), `drizzle-kit@0.31.11` |
+| Cache / queues | **Redis 7** + **BullMQ** | `bullmq@6.6.0`, `ioredis@6.0.0` |
+| Tournament realtime | **HTTP polling + ETag** (no WebSocket, no SSE) | see `§15` for the reasoning |
+| Object storage | **Cloudflare R2** behind Cloudflare CDN | — |
+| Search / similarity | Postgres **FTS + pg_trgm**; **pgvector** for semantic dedupe & recommendation | — |
+| Offline store (mobile) | **expo-sqlite** + Drizzle (same schema dialect) | `expo-sqlite@58.0.15` |
+| Auth | own service: phone OTP + email/password + Google + Apple; JWT access + rotating refresh | — |
+| Push | **FCM** (Android/web) + **APNs**, via `expo-notifications` | — |
+| Email | **Resend** (primary) / **SES** (bulk fallback) | — |
+| SMS (OTP) | BD gateway (SSL Wireless / Robi / Banglalink bulk) + a second provider for failover | — |
+| Speech scoring | **Azure AI Speech — Pronunciation Assessment** | — |
+| TTS | **Azure Neural TTS** (en-GB, en-US, en-IN, bn-BD), cached to R2 | — |
+| AI (content draft, writing feedback, Adda) | provider-agnostic gateway (Claude / GPT / Gemini) | — |
+| Analytics | **PostHog** (events, funnels, flags, experiments) | — |
+| Errors / tracing | **Sentry** + **OpenTelemetry** | — |
+| CI/CD | **GitHub Actions**; **EAS Build/Update** for mobile | — |
+| Infra | **AWS ap-south-1 (Mumbai)** — ECS Fargate (or Fly.io for Phase 1) | — |
+| IaC | **Terraform** | — |
+
+---
+
+## 2. Monorepo layout
+
+```
+boro-eilish/
+├── apps/
+│   ├── mobile/                 Expo app (iOS + Android)
+│   ├── web/                    Next.js — marketing + learner web app
+│   ├── admin/                   Vite SPA — admin dashboard
+│   └── api/                    NestJS — the single backend
+├── packages/
+│   ├── tokens/                 design tokens → CSS vars / RN / Figma / Tailwind preset
+│   ├── ui/                     cross-platform component library (RN + react-native-web)
+│   ├── schemas/                Zod schemas: DTOs, content model, events. THE contract.
+│   ├── learning-engine/        pure functions: FSRS, θ/IRT, XP, streak, GP, forest, leagues, tournaments
+│   ├── content-kit/            lesson/exercise validators, item generators, fixtures
+│   ├── db/                     Drizzle schema, migrations, seed scripts
+│   ├── api-client/             generated typed client from OpenAPI + TanStack Query hooks
+│   ├── i18n/                   bn-BD + en string catalogues, ICU plurals, formatters
+│   ├── analytics/              event taxonomy + typed emit() for all platforms
+│   ├── forest-scene/           declarative scene description + Skia & Canvas renderers
+│   ├── payments/               provider adapters (SSLCOMMERZ, bKash, Nagad, Play, App Store)
+│   ├── speech/                 pronunciation scoring client + phoneme mapping + GOP fallback
+│   ├── config/                 env parsing (Zod), feature-flag typings
+│   └── testing/                test utilities, factories, MSW handlers
+├── services/
+│   ├── worker/                 BullMQ workers (audio, enrichment, scoring, share cards, emails)
+│   └── cron/                   scheduled jobs (leagues, streaks, reports, wilt, retention)
+├── infra/                      Terraform, Dockerfiles, ECS task defs, k6 load tests
+├── tools/                      codegen, contrast checker, content linter, release scripts
+└── docs/                       this plan set
+```
+
+**Rules**
+- `packages/learning-engine` is **pure** — no I/O, no dates from `Date.now()` (inject a clock), no
+  framework imports. It is the most-tested package in the repo. Both server and offline client run the
+  *same* code, which is how offline results reconcile.
+- `packages/schemas` is the contract. A change there is a breaking change; it bumps the API version.
+- `apps/*` may import `packages/*`. `packages/*` may **never** import `apps/*`. Enforced by a dependency
+  lint rule.
+- Turborepo pipeline: `lint` → `typecheck` → `test` → `build`, with remote caching.
+
+---
+
+## 3. Clients
+
+### 3.1 Mobile (`apps/mobile`)
+
+| Concern | Decision |
+|---|---|
+| Router | **Expo Router** (file-based), native stack + native tabs. As of **SDK 58** its data loaders, SSR, middleware, native tabs and toolbars are **stable** (no experimental flags). ⚠️ SDK 58 reworked the navigation core and moved/removed some APIs — read the migration guide before porting any older example code. Projects now default to server output. |
+| State | **TanStack Query** for server state; **Zustand** for ephemeral UI state; **SQLite** for durable offline state. No Redux. |
+| Offline DB | `expo-sqlite` with Drizzle. Holds: downloaded lesson packs, SRS cards, pending mutation outbox, notes, word journal cache. |
+| Animation | Reanimated 4 worklets only. `react-native-gesture-handler` for all gestures. |
+| Forest | `@shopify/react-native-skia`, one canvas, sprite atlases, `useFrameCallback`. |
+| Audio | `expo-audio` (playback) + `expo-audio` recording for speech. Pre-fetch next item's clip only. |
+| Images | `expo-image` with blurhash placeholders. |
+| Lists | `@shopify/flash-list`. |
+| OTA updates | **EAS Update** with Hermes bytecode diffing (≈75% smaller downloads; opt-in from SDK 55, default from SDK 56). Channels: `production`, `beta`, `dev`. |
+| Widgets | `expo-widgets` — iOS since SDK 55, and **Android since SDK 58** (own JS bundle on a dedicated Hermes runtime, interactions, Material Colors, `cornerRadius`). So the "Word of the day + streak" widget ships on **both** platforms without a custom native module. |
+| Share extension | iOS Share Extension + Android `ACTION_SEND` for My Words capture (`03 RV-5`). |
+| Deep links | `boroeilish://` + universal/app links on `boroeilish.com`. Every share card URL deep-links. |
+| Build | EAS Build. Local dev via `expo run:android` / dev client. |
+
+**Screen-level code splitting:** `Forest`, `IELTS`, and `Adda` are lazy routes. The lesson player and home
+are in the initial bundle.
+
+### 3.2 Learner web (`apps/web`)
+
+- Next.js App Router. Marketing pages and the OG/share pages are **static or ISR** and CDN-cached — they are
+  the viral loop's landing surface and must be fast from Dhaka.
+- The authenticated learner app is a client-side island reusing `packages/ui` through `react-native-web`.
+- Service worker for offline review (a reduced subset — mobile is the primary offline target).
+- Web does **not** get speaking assessment in v1 (browser mic reliability); the Speaking Lab shows a
+  "continue on mobile" card.
+
+### 3.3 Admin (`apps/admin`)
+
+- Vite SPA. No SEO need, so no SSR cost; fastest possible DX for the surface that changes most.
+- TanStack Router + Query, a data-grid (TanStack Table), a rich-text/JSON editor for lesson content with
+  **live schema validation against `packages/schemas`** and a **preview-as-learner** iframe that renders the
+  real `ExerciseShell`.
+- Role-gated at the route level; every mutation goes through the same API as the clients (no admin-only
+  database access path).
+
+---
+
+## 4. API design
+
+### 4.1 Shape
+
+REST, resource-oriented, versioned by path: `/v1/...`. OpenAPI 3.1 generated from Nest decorators + Zod,
+and `packages/api-client` is generated from that spec (so clients cannot drift).
+
+**Why REST and not tRPC/GraphQL:** three heterogeneous clients plus future third parties; aggressive HTTP
+caching matters on BD networks; and offline replay is far simpler against idempotent REST endpoints.
+
+### 4.2 Module map (NestJS modules)
+
+```
+auth          sessions, OTP, tokens, device registration, account merge
+users         profile, settings, preferences, deletion/export
+social        follows, blocks, reports, buddies
+tournaments   create, invite, join, lobby, start, answers, standings, settle, report, quota
+content       public read API for curriculum (units, lessons, words, stories, passages…)
+cms           admin write API for content + versioning + review queue
+learn         lesson sessions, exercise submission, progress, unlocks
+review        SRS queue, card updates, mistake ledger, my-words
+assess        placement, quizzes, exams, attempts, scoring orchestration
+speech        pronunciation attempt intake, scoring, phoneme mastery
+writing       submissions, rubric scoring, feedback
+gamify        xp, streaks, hearts, pearls, quests, achievements, leagues
+forest        gp ledger, trees, stages, word journal, forest score
+journeys      enrolment, schedule, re-plan, milestones
+certs         eligibility, issuance, verification, revocation
+billing       plans, subscriptions, entitlements, payments, webhooks, promo
+ads           reward verification, frequency state
+notify        push/email dispatch, preferences, frequency caps, send-time
+share         share-card generation, short links, OG pages
+media         upload, TTS generation, transcode, CDN URL signing
+analytics     event intake (batch), experiment assignment
+admin         rbac, audit log, support tools, moderation
+health        liveness, readiness, version
+```
+
+### 4.3 Conventions (agents must follow exactly)
+
+| Topic | Rule |
+|---|---|
+| Naming | Plural resource nouns, kebab-case paths: `/v1/learn/lesson-sessions` |
+| Auth | `Authorization: Bearer <access JWT>`; access TTL 15 min; refresh rotates on use |
+| **Idempotency** | Every mutating endpoint accepts `Idempotency-Key`. **Required** for: exercise submission, session completion, payment, GP/XP award, reward claim. Server stores `(user_id, key) → response` for 48 h and replays it. This is what makes offline replay safe. |
+| Pagination | Cursor-based: `?cursor=&limit=` → `{ data, nextCursor }`. Never offset for user-facing lists. |
+| Errors | RFC 9457 problem+json: `{ type, title, status, detail, code, fields?, traceId }`. `code` is a stable machine string (`SRS_CARD_NOT_DUE`). Clients map `code` → localised Bangla copy; the server never returns user-facing Bangla prose. |
+| Dates | ISO 8601 UTC in payloads. The server also returns `userLocalDate` where a day boundary matters (streaks). |
+| Money | Integer minor units + currency: `{ amount: 14900, currency: 'BDT' }`. **Never floats.** |
+| Rate limits | Per-user and per-IP, tiered by endpoint class; `429` + `Retry-After`. |
+| Caching | Content endpoints: `ETag` + `Cache-Control: public, max-age=300, stale-while-revalidate=86400`. User endpoints: `no-store`. |
+| Compression | Brotli. |
+| Field casing | `camelCase` in JSON; `snake_case` in the database. Mapping lives in Drizzle schema only. |
+| Versioning | Additive changes only within `/v1`. Breaking change → `/v2` with a 6-month overlap. |
+
+### 4.4 Critical endpoint sketches
+
+```http
+POST /v1/learn/lesson-sessions
+     { lessonId, mode: 'normal'|'practice'|'legendary', clientStartedAt }
+  →  { sessionId, items: ExerciseItem[], hearts, srsInjected: n }
+     # The server builds the item queue (adaptive selection + SRS injection, 07 §5).
+     # The client never chooses items. For offline packs, the client runs the SAME
+     # selector from packages/learning-engine over its local card store.
+
+POST /v1/learn/lesson-sessions/{id}/answers      [Idempotency-Key required]
+     { itemId, answer, elapsedMs, attemptNo, usedHint, clientTs }
+  →  { correct, expected?, explanationId?, heartsLeft, comboMultiplier, srsUpdate }
+
+POST /v1/learn/lesson-sessions/{id}/complete     [Idempotency-Key required]
+     { clientCompletedAt, answers: AnswerSummary[] }
+  →  { xpAwarded, gpAwarded, streak: {...}, treeDelta: {...}, pearls,
+       questProgress[], achievementsUnlocked[], nextSuggestion }
+
+GET  /v1/review/queue?limit=30
+  →  { cards: SrsCardWithItem[], dueTotal, newAvailable }
+
+POST /v1/review/cards/{id}/grade                 [Idempotency-Key required]
+     { rating: 1|2|3|4, elapsedMs, clientTs }     # FSRS ratings
+  →  { card: { stability, difficulty, due, state }, maturedNow: boolean }
+
+POST /v1/speech/attempts                         [multipart]
+     audio=<m4a/wav>, { promptId, referenceText, locale }
+  →  { attemptId, status: 'scoring' }             # async
+GET  /v1/speech/attempts/{id}
+  →  { overall, accuracy, fluency, completeness, prosody,
+       words:[{ word, score, phonemes:[{ ipa, score, errorType }] }],
+       phonemeMasteryDelta }
+
+POST /v1/writing/submissions
+     { promptId, text, taskType }
+  →  { submissionId, status: 'scoring' }
+GET  /v1/writing/submissions/{id}
+  →  { rubric:{ task, coherence, lexical, grammar }, bandEstimate?,
+       annotations:[{ start, end, type, messageBn, suggestion }], modelAnswerId }
+
+POST /v1/billing/checkout
+     { planId, interval, rail: 'bkash'|'nagad'|'card'|'bank'|'play'|'appstore', promoCode? }
+  →  { checkoutId, redirectUrl? , providerPayload? }
+
+POST /v1/billing/webhooks/{provider}             # signature-verified, idempotent
+GET  /v1/billing/entitlements                    # the ONLY source of truth for premium
+  →  { tier:'free'|'super', features:{...}, expiresAt, source, graceUntil? }
+
+GET  /v1/forest                                  
+  →  { forestScore, trees:[{ id, species, ordinal, gp, stage, within, vigour,
+        startedAt, completedAt, wordCount }], activeTreeId }
+GET  /v1/forest/trees/{id}/journal?cursor=
+  →  { data:[{ wordId, lemma, glossBn, maturedAt, currentState }], nextCursor }
+
+GET  /v1/certs/verify/{code}                     # PUBLIC, no auth
+  →  { valid, revoked, level, cefr, issuedAt, expiresAt, skillScores, holderDisplayName }
+```
+
+---
+
+## 5. Data layer
+
+- **PostgreSQL** is the single source of truth for everything user-visible. Analytics is a mirror, never a
+  source.
+- **Drizzle ORM** with `drizzle-kit` migrations checked into `packages/db/migrations`. Migrations are
+  forward-only; a revert is a new migration.
+- **Read replicas** from Phase 4 for content reads and leaderboards.
+- **Redis** holds: session blocklist, rate-limit counters, league standings (sorted sets), SRS due counts
+  (cached), feature-flag snapshot, BullMQ queues, idempotency records.
+- **Leaderboards** are Redis sorted sets, snapshotted to Postgres at season end (so history survives a
+  Redis flush).
+- **pgvector** on `words.embedding` and `mnemonics.embedding` for (a) detecting near-duplicate mnemonics at
+  authoring time and (b) "words like this one" recommendations.
+- Full schema: `06-DATABASE.md`.
+
+---
+
+## 6. Multi-L1 extensibility (don't paint ourselves in)
+
+v1 ships Bangla→English only, but the schema must not hardcode it:
+
+- All learner-facing translations live in `translations(entity_type, entity_id, locale, field, value)`, not
+  in `bn_gloss` columns. (`06 §3`)
+- Mnemonics carry a `locale` and a `technique` — a Hindi keyword mnemonic is a different row, not a schema
+  change.
+- Phoneme interference maps are **data**: `l1_phoneme_interference(l1_locale, target_ipa, substitute_ipa, priority)`.
+- The error corpus is `l1_error_patterns(l1_locale, pattern, correction, explanation_key)`.
+- `courses` has `(source_locale, target_locale)`.
+
+Doing this costs ~2 days now and saves a rewrite later.
+
+---
+
+## 7. Auth & identity
+
+### 7.1 Methods
+
+| Method | Primary for | Notes |
+|---|---|---|
+| **Phone + OTP** | Bangladesh (default) | 6-digit, 5-min TTL, 3 attempts, then 15-min lock |
+| Email + password | Web, diaspora | Argon2id; min 8 chars; breached-password check via k-anonymity HIBP range API |
+| Google | Both | |
+| Apple | iOS (required by App Store if any third-party sign-in exists) | |
+| Guest (device-bound) | First-run before signup | Merges on signup (`03 ON-6`) |
+
+### 7.2 Tokens
+
+```
+access  : JWT (RS256), TTL 15 min, claims { sub, tier, band, roles, sid, ver }
+refresh : opaque 256-bit random, hashed (SHA-256) at rest, TTL 90 days, ROTATES on every use
+          reuse of a rotated refresh token ⇒ revoke the whole family + notify the user
+storage : mobile → expo-secure-store (Keychain / EncryptedSharedPreferences)
+          web    → refresh in httpOnly+Secure+SameSite=Lax cookie; access in memory only
+```
+
+`ver` is a per-user token version; bumping it invalidates all access tokens instantly (used on password
+change, logout-all, and entitlement revocation).
+
+### 7.3 Abuse controls
+
+| Surface | Control |
+|---|---|
+| OTP send | 1 per 60 s per phone, 5 per hour, 10 per day; per-IP cap; silent CAPTCHA (Turnstile) on web after 2 |
+| OTP verify | 3 attempts then 15-min lock; constant-time compare |
+| SMS cost abuse | Cost alarm per hour; automatic hard stop if spend exceeds a threshold |
+| Signup | Device fingerprint + install-referrer; referral rewards only after the invitee completes 5 lessons |
+| Credential stuffing | Per-IP and per-account throttling, exponential backoff, anomaly alerting |
+| Account sharing | Max 4 concurrent devices per account on Super; 6th login prompts a device logout |
+
+### 7.4 Authorisation
+
+CASL-style ability definitions in `apps/api/src/authz`. Roles: `learner`, `support`, `analyst`,
+`content_editor`, `content_reviewer`, `admin`, `owner`. Every CMS and admin mutation writes an
+`audit_log` row with actor, action, entity, before/after diff.
+
+---
+
+## 8. Offline-first and sync (invariant I2)
+
+### 8.1 What works offline
+
+| Works offline | Needs network |
+|---|---|
+| Downloaded lesson packs (all exercise types except speech) | Speech scoring, writing AI feedback |
+| **Racing in a tournament already started** (items are on-device; answers queue) | Creating, joining or starting a tournament; live standings |
+| SRS review from the local card store | Exams, certificates |
+| Notes (create/edit/search) | Leagues, social, duels |
+| My Words capture (queued for enrichment) | Share-card generation, payments |
+| Word journal browsing (cached) | Adda Mode |
+| XP/GP/streak accrual (provisional, locally computed) | Leaderboard position |
+
+### 8.2 The outbox pattern
+
+```
+┌──────────────────────────── MOBILE ────────────────────────────┐
+│ UI action ──► learning-engine (pure) ──► SQLite write           │
+│                                      └─► outbox INSERT          │
+│                                            { id (uuid v7),      │
+│                                              endpoint, body,    │
+│                                              idempotencyKey,    │
+│                                              clientTs, attempts}│
+│ Sync loop (on connectivity, on app foreground, every 60 s):     │
+│   take up to 50 outbox rows in clientTs order                   │
+│   POST /v1/sync/batch  { ops: [...] }                           │
+│   ← per-op results; on 2xx or 409-already-applied → delete row  │
+│     on 4xx (validation) → quarantine + report to Sentry         │
+│     on 5xx/network → exponential backoff (1s→2→4→…→5min, jitter)│
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 8.3 Conflict rules (server is authoritative, invariant I8)
+
+| Conflict | Resolution |
+|---|---|
+| Same answer submitted twice (retry) | Idempotency key → replay stored response. No double XP. |
+| SRS card graded offline, then graded on web | Apply in `clientTs` order; FSRS is order-dependent but convergent. Server recomputes the card from `srs_reviews` history, which is append-only. **The card row is a materialised view of its review log.** |
+| XP/GP accrued offline beyond the daily cap | Server re-applies caps. Client shows provisional values marked with a subtle "syncing" dot; the reconciled value animates in. Never show a number going *down* without the sync indicator — that reads as a bug. |
+| Streak day computed offline in a different timezone | Server recomputes using the device-reported `tzOffset` at the time of the action, stored per event. A timezone change does not grant or remove a streak day (`07 §9.3`). |
+| Note edited on two devices | Last-write-wins per note at the **field** level, with the loser's text preserved in `note_revisions` and a one-tap "restore" offer. |
+| Lesson completed offline that the server has since changed (new content version) | Accept the completion against the version the client had (`lesson_version_id` is in the payload). Progress is never rejected for content drift. |
+
+### 8.4 Lesson pack format
+
+```
+pack_{lessonOrUnitId}_v{n}.zip
+├── manifest.json        { ids, version, checksums, totalBytes, audioQuality }
+├── content.json         lessons + exercises + words + explanations (validated by packages/schemas)
+└── audio/               *.m4a at the requested quality tier
+```
+Signed URL from R2, SHA-256 verified on the device, unpacked into SQLite + the app's audio cache.
+Packs are immutable; a content update publishes `v(n+1)` and the client fetches a delta manifest.
+
+---
+
+## 9. Infrastructure
+
+### 9.1 Region & topology
+
+**Primary: AWS `ap-south-1` (Mumbai)** — the lowest-latency major region to Dhaka (~1,700 km vs ~3,000 km to
+Singapore). Media is served from **Cloudflare's edge, which has a Dhaka PoP**, so the heavy bytes (audio,
+images, share cards) never cross a border.
+
+```
+                  ┌─────────────── Cloudflare (DNS, WAF, CDN, R2) ───────────────┐
+  Learner ───────►│  static web + OG pages + media + share cards (edge-cached)   │
+                  └───────────────────────────────┬─────────────────────────────┘
+                                                  │ /v1/* (proxied, cached per rules)
+                                   ┌──────────────▼──────────────┐
+                                   │   ALB  (ap-south-1)         │
+                                   └──────┬───────────────┬──────┘
+                                   ┌──────▼──────┐ ┌──────▼──────┐
+                                   │ api (ECS    │ │ worker (ECS │
+                                   │ Fargate, 2+)│ │ Fargate, 2+)│
+                                   └──┬───┬───┬──┘ └──┬───┬──────┘
+                                      │   │   │       │   │
+                     ┌────────────────▼┐ ┌▼───────┐ ┌▼───▼────────┐
+                     │ PostgreSQL 18   │ │ Redis  │ │ R2 / S3     │
+                     │ (Multi-AZ)      │ │(cache, │ │ (audio,     │
+                     │ + read replica  │ │ queues)│ │  cards, pdf)│
+                     └─────────────────┘ └────────┘ └─────────────┘
+          external: Azure Speech · Azure TTS · AI gateway · FCM/APNs · Resend
+                    SSLCOMMERZ/bKash/Nagad · PostHog · Sentry
+```
+
+**Phase 1 shortcut:** run `api` + `worker` + managed Postgres + Redis on **Fly.io or Railway in a South-Asia
+region** to move fast, with Terraform written against ECS from the start so the migration is a config change,
+not a rewrite.
+
+### 9.2 Environments
+
+| Env | Purpose | Data |
+|---|---|---|
+| `local` | Docker Compose: postgres, redis, minio, mailpit | seeded fixtures |
+| `preview` | Per-PR ephemeral API + web (branch deploy) | anonymised snapshot |
+| `staging` | Full stack, store sandbox credentials, payment sandboxes | anonymised snapshot |
+| `production` | | |
+
+### 9.3 Scaling plan and cost sketch
+
+| Stage | MAU | Shape | Rough monthly infra |
+|---|---|---|---|
+| Phase 1–2 | < 1 k | 1 api + 1 worker, small Postgres, small Redis, R2 | **$60–120** |
+| Launch | 10 k | 2 api + 2 worker, db.t4g.medium + replica, Redis small | **$250–450** |
+| Growth | 100 k | 4–8 api (autoscale), db.r6g.large + 2 replicas, Redis cluster, CDN heavy | **$1.2–2.5 k** |
+| Scale | 1 M | multi-AZ, partitioned event tables, ClickHouse for analytics, self-hosted GOP for speech | **$8–18 k** |
+
+**The variable costs that actually matter** (not servers):
+
+| Cost | Driver | Control |
+|---|---|---|
+| **Azure Pronunciation Assessment** | per audio second | Hard quota/tier (free: 20 scored attempts/day; Super: 200/day). On-device VAD + length check pre-filters. Cache identical reference-text attempts. Plan the self-hosted GOP migration at ~50 k DAU (`07 §6.4`). |
+| **TTS** | per character, **once** | Generate at authoring time, store on R2 forever. Marginal runtime cost ≈ 0. This is why TTS is cheap and speech scoring is not. |
+| **AI (writing feedback + Adda)** | per token | Writing: 1 call per submission, capped (free 2/day, Super 20/day). Adda: short context window, scenario-bounded, hard turn cap. Use a cheap model for the deterministic error pass and a strong one only for the rubric. |
+| **SMS OTP** | per message | Hard hourly spend cap; prefer Google/Apple sign-in on the second device. |
+| **CDN egress** | audio bytes | Audio tiering + lesson packs (download once, replay many). R2 has no egress fee to the internet — this is a major reason to use R2 over S3. |
+
+---
+
+## 10. Security & privacy
+
+| Area | Control |
+|---|---|
+| Transport | TLS 1.3 only; HSTS; certificate pinning on mobile for the API host (with a kill-switch config) |
+| At rest | RDS/Neon encryption; R2 SSE; app-level encryption for nothing (no secrets stored in user rows) |
+| Secrets | AWS Secrets Manager / Fly secrets. **Never** in the repo, never in `app.json`, never in EAS build env unless `EXPO_PUBLIC_`-prefixed and genuinely public |
+| PII inventory | phone, email, display name, optional photo, device ids, IP (30-day retention), audio recordings, writing submissions |
+| Audio retention | Speech recordings deleted after scoring + 30 days (kept for dispute/appeal), unless the learner opts into keeping them in their Speaking history. Documented in the privacy policy. |
+| Writing submissions | Retained (they're learner-owned work), deletable, exportable |
+| Minors | min age 13; age-gate at signup; under-18 → restricted social surface (`03 SO-10`), no behavioural ad personalisation |
+| Ads | Non-personalised ads for under-18 and for anyone who hasn't consented; AdMob configured accordingly |
+| Deletion | Self-serve; hard-deletes PII within 30 days; retains anonymised aggregate learning events (documented) |
+| Export | JSON bundle: profile, progress, SRS cards, notes, word journal, certificates |
+| Input validation | Zod at every boundary. Parameterised queries only (Drizzle). No dynamic SQL from user input. |
+| Uploads | Audio: type sniffing, 2 MB / 60 s cap, re-encode in the worker. Images: strip EXIF, re-encode, size cap, moderation pass on avatars. |
+| Webhooks | Signature verification mandatory; replay-protected by `event_id` uniqueness; processed in a transaction |
+| Rate limits & WAF | Cloudflare WAF + per-endpoint app limits |
+| Dependencies | `pnpm audit` in CI, Dependabot, lockfile integrity, provenance checks |
+| Logging | Structured JSON, **PII-redacted** (a lint rule bans logging `phone`, `email`, `token`, `audio`); trace ids everywhere |
+| Pen test | Before public launch, and annually |
+| Incident response | Documented runbook, on-call rotation of one (founder) with paging via Sentry + CloudWatch alarms |
+
+---
+
+## 11. Observability
+
+| Signal | Tool | What's required |
+|---|---|---|
+| Errors | **Sentry** (api, worker, mobile, web, admin) | Source maps uploaded per release; release tagging; user-id scrubbed to a hash |
+| Traces | **OpenTelemetry** → Sentry/Tempo | Every request traced; spans around DB, Redis, external APIs, AI calls |
+| Metrics | CloudWatch + Prometheus-style app metrics | RED metrics per endpoint; queue depth/age per BullMQ queue; external-API latency and error rate; **cost counters** (speech seconds, AI tokens, SMS sent) |
+| Logs | Structured JSON → CloudWatch Logs | Correlated by `traceId`; 30-day hot retention |
+| Product analytics | **PostHog** | Event taxonomy from `packages/analytics` only |
+| Uptime | External checks on `/v1/health` + a synthetic "complete a lesson" journey every 10 min | |
+| Mobile perf | Sentry performance + a custom TTI/frame-drop metric per release | |
+| **Alerts (page the founder)** | p95 latency > 1.5 s for 5 min · 5xx rate > 2% · payment success rate < 85% · queue age > 10 min · speech or AI spend > daily budget · DB connections > 80% · crash-free sessions < 98% | |
+
+### 11.1 Event taxonomy rules
+
+Event names: `domain.object_action`, snake_case, past tense. Examples:
+`learn.lesson_completed`, `review.card_graded`, `forest.tree_stage_reached`,
+`billing.checkout_started`, `speech.attempt_scored`, `social.user_followed`.
+
+The full registry is `packages/analytics/src/events.ts` with a Zod schema per event. **`emit()` is typed and
+will not compile for an unregistered event.** This is the enforcement mechanism for `01 §8.4`.
+
+---
+
+## 12. Notification & email infrastructure
+
+```
+   business event ──► notify.enqueue(userId, templateKey, data, policy)
+                                   │
+                        ┌──────────▼──────────┐
+                        │  Decision pipeline   │
+                        │ 1 preferences check  │
+                        │ 2 quiet hours        │
+                        │ 3 frequency cap      │  ← 2 push/day, 4 email/week (non-transactional)
+                        │ 4 dedupe (24 h key)  │
+                        │ 5 send-time optimiser│  ← 07 §10
+                        │ 6 A/B copy variant   │
+                        │ 7 locale selection   │
+                        └──────────┬──────────┘
+                     ┌─────────────┴─────────────┐
+               ┌─────▼─────┐               ┌─────▼─────┐
+               │ FCM / APNs│               │  Resend   │
+               └─────┬─────┘               └─────┬─────┘
+                     └────────────┬──────────────┘
+                        notification_sends (audit + dedupe + analytics)
+```
+
+- Templates live in `packages/i18n/notifications/*.json` with Bangla + English and ICU plurals.
+- **Transactional messages bypass caps and preferences** (OTP, payment failed, refund, account security)
+  but are still logged.
+- Every push carries a deep link and an `analytics_id` so open-rate attribution works.
+- Email: DKIM/SPF/DMARC configured on `boroeilish.com`; one-click unsubscribe (RFC 8058) on all
+  non-transactional mail; separate subdomains for transactional vs marketing to protect deliverability.
+
+---
+
+## 13. Third-party integration contracts
+
+| Service | Used for | Failure mode & fallback |
+|---|---|---|
+| Azure Speech (Pronunciation Assessment) | `speak_*` scoring | On error/timeout: store the attempt as `unscored`, show "স্কোর পরে আসবে", retry in the worker ×3, then mark `failed` and **do not charge a heart or block progress** |
+| Azure Neural TTS | audio generation at authoring time | Authoring-time only; failure blocks a CMS action, never a learner |
+| AI gateway | content drafts, writing rubric, Adda turns | Writing: queue + retry; if exhausted, fall back to the deterministic error-pattern feedback only, clearly labelled. Adda: show a graceful "আড্ডা এখন বিশ্রামে" state |
+| FCM / APNs | push | Retry with backoff; dead-token pruning |
+| Resend / SES | email | Failover provider; queue persists |
+| SMS gateway | OTP | Two providers with automatic failover on >10% failure in 5 min; always offer email/Google as an alternative route |
+| SSLCOMMERZ / bKash / Nagad | payments | See `08 §4.4` — reconciliation job, never trust the client redirect |
+| Play Billing / StoreKit 2 | IAP | Server-side receipt validation + Real-Time Developer Notifications / App Store Server Notifications v2 |
+| PostHog | analytics, flags | Flags cached locally with a bundled default; analytics loss is acceptable, never blocking |
+
+**Rule:** every external call goes through an adapter in `packages/*` with a timeout, a retry policy, a
+circuit breaker, and a documented fallback. No `fetch()` to a vendor from inside a controller.
+
+---
+
+## 14. Testing strategy
+
+| Level | Tool | Coverage requirement |
+|---|---|---|
+| Unit — learning engine | Vitest | **≥ 95%** on `packages/learning-engine` (FSRS, θ, XP, GP, streak, forest, leagues). Property-based tests (fast-check) for: GP never negative, caps respected, FSRS monotonicity, streak timezone invariance |
+| Unit — other packages | Vitest | ≥ 80% |
+| Contract | Zod + generated client | Every endpoint's request/response validated against `packages/schemas` in CI |
+| Integration — API | Vitest + Testcontainers (real Postgres + Redis) | Every endpoint; every webhook; idempotency replay tests; offline-batch replay tests |
+| Component | Storybook + Testing Library | Every `packages/ui` component; a11y assertions (jest-axe on web) |
+| Visual regression | Storybook + Chromatic (or Playwright screenshots) | All components, both themes, **plus Bangla conjunct golden images** |
+| E2E — web | Playwright | Signup, placement, lesson, review, paywall, checkout (sandbox) |
+| E2E — mobile | Maestro | Onboarding, lesson, offline lesson + sync, speech attempt, purchase (sandbox) |
+| Load | k6 | 2,000 concurrent lesson submissions; league season rollover with 100 k users; webhook burst |
+| Content validation | custom (`tools/content-lint`) | Every content item validates against schema; required fields; audio exists; no duplicate mnemonics (pgvector); CEFR tag present |
+| Security | `pnpm audit`, Semgrep rules | No new high/critical in CI |
+
+---
+
+## 15. Tournament realtime: why polling, not WebSockets
+
+Decision `PLAN.md` **D14**. This is the one place the plan deliberately refuses a "real-time" technology,
+so the reasoning is written out in full.
+
+### 15.1 The design makes the transport question easy
+
+`03 §8.1` chose a **lobby-synced, locally-paced race**: all players get the same item set and then run
+through it at their own speed. The consequence is decisive — **at any instant every player is on a
+different item**, so nobody is ever blocked waiting for anyone else. A leaderboard that is 2 seconds stale
+is therefore imperceptible.
+
+Had we chosen lockstep (everyone on question 7 simultaneously, Kahoot-style), sub-second push would be
+mandatory. We didn't, so it isn't.
+
+### 15.2 The comparison
+
+| Option | Server cost | Client cost | Failure behaviour on a flaky BD network |
+|---|---|---|---|
+| **⭐ HTTP polling** (chosen) | Stateless. One Redis `ZREVRANGE` per poll. ETag 304s on an unchanged board. | **Zero new dependency** — `refetchInterval` on the TanStack Query already in the stack. | A dropped poll is a non-event; the next one succeeds. |
+| WebSocket | Connection state per player, sticky sessions or a shared pub/sub fan-out, heartbeats, a new class of "connected but dead" bug. | Native in RN, so no new package — but needs reconnect, backoff, resubscribe and duplicate suppression hand-written. | A drop needs reconnect **and** state resync. On a 4G handover this happens often. |
+| SSE | Stateless-ish, but still a held-open response per player, and HTTP/2 stream limits to think about. | ⚠️ **React Native has no native `EventSource`** (verified 2026-11-05). Needs `react-native-sse@1.2.1` — MIT, but a low version number and thin maintenance for something on the critical path. | Better than WS, worse than polling. |
+
+### 15.3 What we actually build
+
+```
+Lobby      GET /v1/tournaments/{id}        refetchInterval 5000 ms
+Race       GET /v1/tournaments/{id}/standings   refetchInterval 2000 ms
+Both       If-None-Match → 304, empty body when nothing changed
+Answers    POST /v1/tournaments/{id}/answers    normal request, Idempotency-Key, batchable
+Countdown  computed CLIENT-SIDE from `startsAt` returned by the lobby poll, with a
+           server-time offset measured at join. No tick stream needed for a countdown.
+```
+
+Redis keys per tournament (`07 §12.4`): a `ZSET` board, a `HASH` of meta, a `STR` etag.
+No new infrastructure: Redis and BullMQ are already in the stack for leagues and queues.
+
+### 15.4 Cost, honestly
+
+| Scenario | Polls/s | Notes |
+|---|---|---|
+| 1 match, 10 players, 2 s interval | 5 rps | |
+| 100 concurrent matches | 500 rps | Each poll is one sub-millisecond Redis read; most return 304 with no body |
+| 300 concurrent matches | 1,500 rps | **Upgrade trigger** — revisit here, not before |
+| 1,000 concurrent matches | 5,000 rps | Would want push by now |
+
+300 concurrent live matches means roughly 3,000 people racing simultaneously, which at a 0.30 DAU/MAU ratio
+and realistic tournament participation implies **several hundred thousand MAU**. Until then polling is not
+merely adequate, it is the lower-risk engineering choice. The upgrade path is documented in `§15.5` and
+costs one adapter swap, because the client reads standings through a single hook.
+
+### 15.5 The documented upgrade path
+
+When concurrency justifies it: keep the REST endpoints exactly as they are and add a push channel that
+carries the *same* standings payload. Swap `usePollingStandings` for `usePushStandings` behind a feature
+flag, keep polling as the fallback when the channel fails to connect, and keep settlement unchanged
+(it already reads from Postgres, never from the live board). Nothing about the data model or the API
+contract changes — which is the point of putting the live board in Redis and the truth in Postgres.
+
+### 15.6 API surface
+
+```http
+GET    /v1/tournaments/topics?playerIds=…       # pool health per topic for THIS group
+   →   { topics:[{ key, available, eligibleCount, maxItemCount, warning? }] }
+       # drives the create screen's honest "this topic has only 12 questions" message (07 §12.1.2)
+
+POST   /v1/tournaments                          [Idempotency-Key]
+       { mode, format, itemCount|durationS, topic, topicPackId?, topicUnitId?,
+         handicap, visibility, title?, adGrantToken? }
+   →   { id, joinCode, lobbyExpiresAt,
+           quota: { used, adFreeRemaining, adGrantsLeft, canHostFree, canHostWithAd, nextFreeSlotAt } }
+       # 402 TOURNAMENT_HOST_NEEDS_AD    → allowance spent, ad grants left: client offers the rewarded ad
+       # 403 TOURNAMENT_HOST_LIMIT       → both spent: carries `nextFreeSlotAt` (a real date) + upsell
+       # `adGrantToken` is issued by POST /v1/ads/rewarded/verify after SSV, and is single-use.
+       # The server never trusts a client claim that an ad was watched (08 §3.1).
+
+POST   /v1/tournaments/{id}/invites             { userIds[] }    # followers only
+GET    /v1/tournaments/by-code/{code}           # public-ish preview: host, mode, format, roster size
+POST   /v1/tournaments/by-code/{code}/join      [Idempotency-Key]
+POST   /v1/tournaments/{id}/leave
+POST   /v1/tournaments/{id}/kick                { userId }       # host only, lobby only
+
+GET    /v1/tournaments/{id}                     # LOBBY POLL (5 s) + ETag
+   →   { status, mode, format, topic, topicLabel, startsAt?,
+         roster:[{userId, displayName, avatarConfig, band, state}],
+         bandSpread, handicap, isHost, itemCount, itemCountReducedFrom?, serverTime }
+       # topic is shown in the lobby so joiners know what they are racing (03 TN-21)
+
+POST   /v1/tournaments/{id}/start               [Idempotency-Key]  # host only
+   →   { startsAt, itemsEnvelope }   # encrypted payload, delivered at T−10 s
+GET    /v1/tournaments/{id}/reveal-key
+   →   410 before startsAt; { key } at/after startsAt      # enforced in DB too (06 §8.3)
+
+GET    /v1/tournaments/{id}/standings            # RACE POLL (2 s) + ETag
+   →   { version, entries:[{userId, rank, score, answered, finished}], meAhead, meBehind }
+
+POST   /v1/tournaments/{id}/answers             [Idempotency-Key]
+       { answers:[{ ordinal, answer, elapsedMs, timedOut, clientSeq }] }   # batchable for offline
+   →   { accepted, rejected:[{ordinal, reason}], score, answered }
+
+POST   /v1/tournaments/{id}/finish              [Idempotency-Key]
+GET    /v1/tournaments/{id}/result               # podium + final ranks
+GET    /v1/tournaments/{id}/report               # ⭐ per-player learning report (07 §12.5)
+POST   /v1/tournaments/{id}/practice-session     # builds a practice session from MY misses
+POST   /v1/tournaments/{id}/return-race          [Idempotency-Key]   # free, no quota (03 TN-12)
+GET    /v1/tournaments/history?cursor=
+GET    /v1/tournaments/head-to-head/{userId}
+```
+
+### 15.7 Scheduled jobs (BullMQ)
+
+| Job | Trigger | Does |
+|---|---|---|
+| `tournament-countdown` | delayed to `startsAt − 10 s` | generates `item_seed`, draws items, writes `tournament_items`, delivers the encrypted envelope, sets `status = countdown` |
+| `tournament-go` | delayed to `startsAt` | releases `reveal_key`, `status = live`, initialises the Redis board, pushes the "starting now" notification |
+| `tournament-settle` | at `startsAt + maxDuration` (live) or `window_ends_at` (open) | marks unfinished players `dnf`, computes `settleScore` + `rankParticipants`, writes `tournament_item_stats`, awards rewards, updates head-to-head, `status = settled`, enqueues report notifications |
+| `tournament-lobby-expire` | at `lobby_expires_at` | `status = expired` if never started. **No quota consumed** |
+| `tournament-quota-refund` | after settle | refunds the host slot when fewer than 2 finished — including re-crediting an ad grant if the race was ad-funded |
+| `tournament-board-gc` | hourly | drops Redis keys for tournaments settled > 1 h ago |
+
+### 15.8 Failure modes
+
+| Failure | Behaviour |
+|---|---|
+| Player loses connection mid-race | Keeps playing. Answers queue in the SQLite outbox (`§8.2`) and sync on reconnect. Still ranked if the batch lands before settle; otherwise `dnf` with partial score. |
+| Player's answers arrive **after** settle | Recorded for SRS and the Mistake Ledger (learning is never discarded) but **do not** change the final ranking. The report shows them. |
+| Host disappears before starting | Lobby expires at 15 min, nobody is charged. v1.5: host transfer to the longest-joined player. |
+| Host disappears mid-race | Irrelevant — the race is server-timed, not host-driven. |
+| Redis flushed mid-match | Live board goes stale and rebuilds from Postgres on the next answer; the result is unaffected because settlement reads Postgres. |
+| `tournament-go` job delayed | `reveal-key` is gated on `started_at` in the database, so clients simply wait; nobody gets an early look. Clients show "শুরু হচ্ছে…" and retry. |
+| Two players submit the same ordinal twice (replay) | `UNIQUE (tournament_id, user_id, ordinal)` rejects it at the database level — **verified by test** (`06 §8.3`). |
+| Fewer items available than requested | Host is told before start and the count is reduced, with the original intent kept in `item_count_reduced_from` (`07 §12.1.2`). |
+| Rewarded ad fails to load or fill when funding a host slot | Host is **not** left at a dead end: show the wait-or-subscribe state with the real `nextFreeSlotAt` date. Ad fill in Bangladesh is not guaranteed (`08 §3.4`). |
+| Client replays an `adGrantToken` | Single-use and server-tracked; the second attempt returns 402 and the race is not created. The `tournament_ad_funding` CHECK means an ad-funded race cannot exist without its verified `ad_events` row (`06 §8.3`). |
+| Everyone leaves except the host | Start is disabled below 2 players; a mid-race exodus settles as `voided` with a quota refund. |
+
+---
+
+## 16. Open questions
+
+| # | Question |
+|---|---|
+| AQ1 | Fly.io/Railway for Phase 1, or go straight to ECS? Recommendation: Fly.io for speed, Terraform-for-ECS written in Phase 3. |
+| AQ2 | Neon (serverless, branching — great for preview envs) vs RDS (predictable, VPC-local)? Recommendation: Neon for Phases 1–2, evaluate RDS at 50 k MAU. |
+| AQ3 | Do we need ClickHouse for analytics in v1, or is Postgres + PostHog enough? Recommendation: PostHog only until ~200 k MAU. |
+| AQ4 | Mobile e2e on real devices (BrowserStack/Firebase Test Lab) vs emulators? Real-device testing on 3 cheap BD-market phones is worth the cost; recommend buying 3 physical devices. |
+| AQ6 | Tournaments: confirm the polling cost model (`§15.4`) with a k6 run at 300 concurrent matches before launch, so the upgrade trigger is a measured number rather than an estimate. |
+| AQ7 | Encrypted item envelope (`03 TN-6`): AES-GCM via `expo-crypto` on device. Confirm the key-release endpoint cannot be raced by a client clock skewed ahead — the DB CHECK covers the server side, but verify the client refuses to decrypt before its measured server time. |
+| AQ5 | Certificate PDFs: generate on demand or at issuance? Recommendation: at issuance, store on R2 immutably (certificates must be reproducible forever). |
