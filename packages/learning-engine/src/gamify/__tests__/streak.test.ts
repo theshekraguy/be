@@ -52,7 +52,10 @@ describe('resolveStreak — 07 §9.3', () => {
 
 describe('repair — 07 §9.3 / 03 GM-4', () => {
   it('is unavailable with no break', () => {
-    expect(repairEligibility(streak(), DAY, T0)).toMatchObject({ eligible: false, reason: 'no_break' });
+    expect(repairEligibility(streak(), DAY, T0)).toMatchObject({
+      eligible: false,
+      reason: 'no_break',
+    });
   });
 
   it('is available inside the 48-hour window', () => {
@@ -74,7 +77,9 @@ describe('repair — 07 §9.3 / 03 GM-4', () => {
     expect(repairEligibility(broken, addDays(DAY, 3), T0).costPearls).toBe(0);
 
     const usedRecently = { ...broken, lastFreeRepairDate: addDays(DAY, -5) };
-    expect(repairEligibility(usedRecently, addDays(DAY, 3), T0).costPearls).toBe(C.streak.repairCostPearls);
+    expect(repairEligibility(usedRecently, addDays(DAY, 3), T0).costPearls).toBe(
+      C.streak.repairCostPearls,
+    );
 
     const longAgo = { ...broken, lastFreeRepairDate: addDays(DAY, -40) };
     expect(repairEligibility(longAgo, addDays(DAY, 3), T0).costPearls).toBe(0);
@@ -94,7 +99,11 @@ describe('repair — 07 §9.3 / 03 GM-4', () => {
   });
 
   it('raises longestLength if the restored streak exceeds it', () => {
-    const broken = { ...streak({ currentLength: 1, longestLength: 5 }), previousLengthForRepair: 20, repairAvailableUntilMs: T0 + 1 };
+    const broken = {
+      ...streak({ currentLength: 1, longestLength: 5 }),
+      previousLengthForRepair: 20,
+      repairAvailableUntilMs: T0 + 1,
+    };
     expect(applyRepair(broken, DAY, true).longestLength).toBe(21);
   });
 });

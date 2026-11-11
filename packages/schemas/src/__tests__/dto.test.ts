@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CompleteSessionResponse, CreateSessionRequest, HeartsState, SubmitAnswerRequest, SubmittedAnswer } from '../learn/session.js';
+import {
+  CompleteSessionResponse,
+  CreateSessionRequest,
+  HeartsState,
+  SubmitAnswerRequest,
+  SubmittedAnswer,
+} from '../learn/session.js';
 import { ReviewQueueQuery, SrsCard } from '../learn/review.js';
 import { OutboxEntry, SyncBatchRequest } from '../learn/sync.js';
 import { ForestResponse, Tree } from '../forest/forest.js';
@@ -17,13 +23,23 @@ describe('lesson session requests', () => {
   });
 
   it('defaults the mode to normal', () => {
-    const r = CreateSessionRequest.parse({ lessonId: UUID, clientStartedAt: NOW, tzOffsetMinutes: 360 });
+    const r = CreateSessionRequest.parse({
+      lessonId: UUID,
+      clientStartedAt: NOW,
+      tzOffsetMinutes: 360,
+    });
     expect(r.mode).toBe('normal');
   });
 
   it('caps elapsedMs so a manipulated clock cannot claim an hour on one item', () => {
     // 07 §12.6: the tie-break depends on elapsed time, and the server caps it.
-    const base = { itemId: 'i1', answer: { kind: 'option', optionId: 'a' }, attemptNo: 1, clientTs: NOW, tzOffsetMinutes: 360 };
+    const base = {
+      itemId: 'i1',
+      answer: { kind: 'option', optionId: 'a' },
+      attemptNo: 1,
+      clientTs: NOW,
+      tzOffsetMinutes: 360,
+    };
     expect(SubmitAnswerRequest.safeParse({ ...base, elapsedMs: 600_000 }).success).toBe(true);
     expect(SubmitAnswerRequest.safeParse({ ...base, elapsedMs: 600_001 }).success).toBe(false);
     expect(SubmitAnswerRequest.safeParse({ ...base, elapsedMs: -1 }).success).toBe(false);
@@ -33,7 +49,12 @@ describe('lesson session requests', () => {
     // 07 §2.2: usedHint or usedExplain forces HARD. Defaulting them to true would
     // quietly suppress every EASY in the product.
     const r = SubmitAnswerRequest.parse({
-      itemId: 'i1', answer: { kind: 'skipped' }, elapsedMs: 100, attemptNo: 1, clientTs: NOW, tzOffsetMinutes: 360,
+      itemId: 'i1',
+      answer: { kind: 'skipped' },
+      elapsedMs: 100,
+      attemptNo: 1,
+      clientTs: NOW,
+      tzOffsetMinutes: 360,
     });
     expect(r.usedHint).toBe(false);
     expect(r.usedExplain).toBe(false);
@@ -56,8 +77,12 @@ describe('lesson session requests', () => {
 describe('hearts', () => {
   it('uses null for unlimited rather than a sentinel number', () => {
     // Infinity does not survive JSON, and 999 invites an off-by-one in the UI.
-    expect(HeartsState.safeParse({ hearts: null, max: 5, nextRefillAt: null, enabled: false }).success).toBe(true);
-    expect(HeartsState.safeParse({ hearts: 6, max: 5, nextRefillAt: null, enabled: true }).success).toBe(false);
+    expect(
+      HeartsState.safeParse({ hearts: null, max: 5, nextRefillAt: null, enabled: false }).success,
+    ).toBe(true);
+    expect(
+      HeartsState.safeParse({ hearts: 6, max: 5, nextRefillAt: null, enabled: true }).success,
+    ).toBe(false);
   });
 });
 
@@ -77,7 +102,14 @@ describe('the review queue', () => {
 });
 
 describe('the offline outbox', () => {
-  const entry = { key: UUID, operation: 'review.grade', clientTs: NOW, tzOffsetMinutes: 360, deviceInstallId: UUID, payload: {} };
+  const entry = {
+    key: UUID,
+    operation: 'review.grade',
+    clientTs: NOW,
+    tzOffsetMinutes: 360,
+    deviceInstallId: UUID,
+    payload: {},
+  };
 
   it('requires an idempotency key on every entry (I2 + §5)', () => {
     expect(OutboxEntry.safeParse(entry).success).toBe(true);
@@ -86,16 +118,29 @@ describe('the offline outbox', () => {
   });
 
   it('bounds a batch so a month offline cannot produce one unprocessable request', () => {
-    expect(SyncBatchRequest.safeParse({ entries: Array.from({ length: 200 }, () => entry) }).success).toBe(true);
-    expect(SyncBatchRequest.safeParse({ entries: Array.from({ length: 201 }, () => entry) }).success).toBe(false);
+    expect(
+      SyncBatchRequest.safeParse({ entries: Array.from({ length: 200 }, () => entry) }).success,
+    ).toBe(true);
+    expect(
+      SyncBatchRequest.safeParse({ entries: Array.from({ length: 201 }, () => entry) }).success,
+    ).toBe(false);
     expect(SyncBatchRequest.safeParse({ entries: [] }).success).toBe(false);
   });
 });
 
 describe('the forest', () => {
   const tree = {
-    id: UUID, species: 'hijol', ordinal: 1, gp: 240, stage: 2, within: 0.1,
-    vigour: 100, startedAt: NOW, completedAt: null, sealed: false, wordCount: 12,
+    id: UUID,
+    species: 'hijol',
+    ordinal: 1,
+    gp: 240,
+    stage: 2,
+    within: 0.1,
+    vigour: 100,
+    startedAt: NOW,
+    completedAt: null,
+    sealed: false,
+    wordCount: 12,
   };
 
   it('floors vigour at 40 — the tree never dies (I4, 07 §13.3)', () => {
@@ -114,19 +159,35 @@ describe('the forest', () => {
   });
 
   it('refuses a negative forest score', () => {
-    expect(ForestResponse.safeParse({ forestScore: -1, trees: [], activeTreeId: null, totalMaturedWords: 0 }).success).toBe(false);
+    expect(
+      ForestResponse.safeParse({
+        forestScore: -1,
+        trees: [],
+        activeTreeId: null,
+        totalMaturedWords: 0,
+      }).success,
+    ).toBe(false);
   });
 });
 
 describe('the rank insignia', () => {
   it('pairs each of the four ranks with its own name key (04 §1.2.2)', () => {
-    for (const [rank, nameKey] of [[1, 'rank.jatka'], [2, 'rank.kishor'], [3, 'rank.purno'], [4, 'rank.boro']] as const) {
-      expect(RankBadge.safeParse({ rank, nameKey, pips: 3, pipsOf: 5 }).success, nameKey).toBe(true);
+    for (const [rank, nameKey] of [
+      [1, 'rank.jatka'],
+      [2, 'rank.kishor'],
+      [3, 'rank.purno'],
+      [4, 'rank.boro'],
+    ] as const) {
+      expect(RankBadge.safeParse({ rank, nameKey, pips: 3, pipsOf: 5 }).success, nameKey).toBe(
+        true,
+      );
     }
   });
 
   it('has no fifth rank — বড় ইলিশ is the top, and it is the app’s own name', () => {
-    expect(RankBadge.safeParse({ rank: 5, nameKey: 'rank.boro', pips: 1, pipsOf: 5 }).success).toBe(false);
+    expect(RankBadge.safeParse({ rank: 5, nameKey: 'rank.boro', pips: 1, pipsOf: 5 }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -135,16 +196,31 @@ describe('entitlements', () => {
     const free = {
       tier: 'free',
       features: {
-        unlimitedHearts: false, adFree: false, offlineDownloads: true,
-        speechDailyQuota: 0, writingDailyQuota: 0, vacationMode: false, personalisedRetention: false,
+        unlimitedHearts: false,
+        adFree: false,
+        offlineDownloads: true,
+        speechDailyQuota: 0,
+        writingDailyQuota: 0,
+        vacationMode: false,
+        personalisedRetention: false,
       },
-      expiresAt: null, source: 'none', graceUntil: null,
+      expiresAt: null,
+      source: 'none',
+      graceUntil: null,
     };
     expect(Entitlements.safeParse(free).success).toBe(true);
   });
 
   it('requires every feature flag, so a missing one cannot read as false by accident', () => {
-    expect(Entitlements.safeParse({ tier: 'free', features: { adFree: false }, expiresAt: null, source: 'none', graceUntil: null }).success).toBe(false);
+    expect(
+      Entitlements.safeParse({
+        tier: 'free',
+        features: { adFree: false },
+        expiresAt: null,
+        source: 'none',
+        graceUntil: null,
+      }).success,
+    ).toBe(false);
   });
 });
 
@@ -172,8 +248,15 @@ describe('session completion', () => {
   it('breaks XP down rather than returning one opaque number', () => {
     // The learner sees why they earned what they earned; and a wrong total is
     // debuggable from the ledger (CLAUDE.md §5).
-    expect(Object.keys(CompleteSessionResponse.shape.xp.shape).sort()).toEqual(
-      ['base', 'combo', 'completion', 'firstToday', 'legendary', 'perfect', 'speed', 'total'],
-    );
+    expect(Object.keys(CompleteSessionResponse.shape.xp.shape).sort()).toEqual([
+      'base',
+      'combo',
+      'completion',
+      'firstToday',
+      'legendary',
+      'perfect',
+      'speed',
+      'total',
+    ]);
   });
 });

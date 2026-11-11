@@ -100,7 +100,8 @@ async function main(): Promise<void> {
     await settle(!dryRun);
 
     if (pending === 0) console.log('\nNothing to apply.');
-    else if (dryRun) console.log(`\nDry run complete: ${pending} migration(s) apply cleanly, rolled back.`);
+    else if (dryRun)
+      console.log(`\nDry run complete: ${pending} migration(s) apply cleanly, rolled back.`);
     else console.log(`\nApplied ${pending} migration(s).`);
   } catch (err: unknown) {
     try {

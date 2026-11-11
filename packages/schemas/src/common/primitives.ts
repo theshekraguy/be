@@ -57,7 +57,14 @@ export const Cefr = z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
 export const SubLevel = z.number().int().min(1).max(5);
 
 /** The six Skill Labs (`02 §4.2`). */
-export const SkillKey = z.enum(['grammar', 'vocabulary', 'listening', 'speaking', 'reading', 'writing']);
+export const SkillKey = z.enum([
+  'grammar',
+  'vocabulary',
+  'listening',
+  'speaking',
+  'reading',
+  'writing',
+]);
 
 /** Ability estimate, clamped to the engine's range (`07 §14` ability.thetaMin/Max). */
 export const Theta = z.number().min(-3.5).max(3.5);

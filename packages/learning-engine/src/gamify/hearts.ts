@@ -98,5 +98,9 @@ export function grantUnlimited(st: HeartsState, untilMs: number): HeartsState {
 export function spendHeart(st: HeartsState, nowMs: number): HeartsState {
   const hearts = currentHearts(st, nowMs);
   if (hearts === UNLIMITED) return st;
-  return { hearts: Math.max(0, hearts - 1), lastRefillAtMs: nowMs, unlimitedUntilMs: st.unlimitedUntilMs };
+  return {
+    hearts: Math.max(0, hearts - 1),
+    lastRefillAtMs: nowMs,
+    unlimitedUntilMs: st.unlimitedUntilMs,
+  };
 }

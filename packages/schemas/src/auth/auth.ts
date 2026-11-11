@@ -91,10 +91,16 @@ export const UserSettings = z.object({
   /** Super only, max 14 days/year (`07 §9.3`). Null in v0.1. */
   vacationUntil: IsoDateTime.nullable(),
   leaderboardOptIn: z.boolean(),
-  quietHours: z.object({ startHourLocal: z.number().int().min(0).max(23), endHourLocal: z.number().int().min(0).max(23) }),
+  quietHours: z.object({
+    startHourLocal: z.number().int().min(0).max(23),
+    endHourLocal: z.number().int().min(0).max(23),
+  }),
 });
 export type UserSettings = z.infer<typeof UserSettings>;
 
 /** `03 ON-10` / `05 §10`: self-serve, and a Play policy requirement. */
-export const DeletionRequest = z.object({ confirmText: z.literal('DELETE'), reason: z.string().max(500).optional() });
+export const DeletionRequest = z.object({
+  confirmText: z.literal('DELETE'),
+  reason: z.string().max(500).optional(),
+});
 export const ExportRequest = z.object({ format: z.enum(['json', 'csv']).default('json') });

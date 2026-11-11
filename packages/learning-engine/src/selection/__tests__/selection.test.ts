@@ -8,7 +8,13 @@ import {
   adaptWithinSession,
   targetDifficulty,
 } from '../difficultyTarget.js';
-import { AUDIO_EVERY, breakTypeRuns, checkInterleaving, runLimitFeasible, type Interleavable } from '../interleave.js';
+import {
+  AUDIO_EVERY,
+  breakTypeRuns,
+  checkInterleaving,
+  runLimitFeasible,
+  type Interleavable,
+} from '../interleave.js';
 import { pCorrect } from '../../ability/irt.js';
 
 describe('targetDifficulty — 07 §5.1', () => {

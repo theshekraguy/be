@@ -23,7 +23,11 @@ export const EnvSchema = z.object({
   /** `05 §7.2`: 15-minute access tokens, rotating refresh tokens. */
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
-  JWT_REFRESH_TTL_SECONDS: z.coerce.number().int().positive().default(60 * 60 * 24 * 60),
+  JWT_REFRESH_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60 * 60 * 24 * 60),
 
   /** Where the `type` URI of a problem+json response points. */
   PROBLEM_BASE_URL: z.url().default('https://boroeilish.com/problems'),

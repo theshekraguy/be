@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MONTHS_AHEAD, RETENTION_MONTHS, isExpired, monthRange, plannedMonths } from '../../scripts/partitions.js';
+import {
+  MONTHS_AHEAD,
+  PARTITIONED_TABLES,
+  RETENTION_MONTHS,
+  isExpired,
+  monthRange,
+  partitionName,
+  plannedMonths,
+  suffixOf,
+} from '../partitions.js';
 
 describe('monthRange', () => {
   it('spans exactly the UTC month containing the date', () => {
@@ -35,7 +44,9 @@ describe('monthRange', () => {
   });
 
   it('produces contiguous, non-overlapping ranges', () => {
-    const months = Array.from({ length: 14 }, (_, i) => monthRange(new Date('2026-11-10T00:00:00Z'), i));
+    const months = Array.from({ length: 14 }, (_, i) =>
+      monthRange(new Date('2026-11-10T00:00:00Z'), i),
+    );
     for (let i = 1; i < months.length; i++) {
       expect(months[i]!.from).toBe(months[i - 1]!.to);
     }
@@ -104,5 +115,34 @@ describe('isExpired input validation', () => {
     }
     expect(isExpired('202400', now)).toBe(false);
     expect(isExpired('202499', now)).toBe(false);
+  });
+});
+
+describe('partition naming', () => {
+  it('builds the name the migration and the cron both expect', () => {
+    expect(partitionName('exercise_attempts', monthRange(new Date('2026-11-10T00:00:00Z')))).toBe(
+      'exercise_attempts_202611',
+    );
+  });
+
+  it('round-trips the suffix out of a partition name', () => {
+    for (const table of PARTITIONED_TABLES) {
+      const month = monthRange(new Date('2026-11-10T00:00:00Z'));
+      expect(suffixOf(table, partitionName(table, month))).toBe(month.suffix);
+    }
+  });
+
+  it('refuses a partition belonging to a different table', () => {
+    // Without this the prune step could detach a partition from the wrong parent.
+    expect(suffixOf('analytics_events', 'exercise_attempts_202611')).toBeNull();
+    expect(suffixOf('exercise_attempts', 'unrelated_table')).toBeNull();
+  });
+
+  it('names exactly the three tables docs/06 §0 partitions', () => {
+    expect([...PARTITIONED_TABLES].sort()).toEqual([
+      'analytics_events',
+      'exercise_attempts',
+      'notification_sends',
+    ]);
   });
 });

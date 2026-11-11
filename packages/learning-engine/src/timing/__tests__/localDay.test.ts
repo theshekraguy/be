@@ -30,7 +30,12 @@ describe('localDate — 07 §9.3', () => {
   it('reads the instant from an injected clock, never the wall clock', () => {
     // The whole point of CLAUDE.md §3.2: the engine takes time as a dependency.
     expect(localDateOf(fixedClock(Date.parse('2026-11-10T19:00:00Z')), DHAKA)).toBe('2026-11-11');
-    expect(localDateOf(systemClock(() => Date.parse('2026-01-01T00:00:00Z')), 0)).toBe('2026-01-01');
+    expect(
+      localDateOf(
+        systemClock(() => Date.parse('2026-01-01T00:00:00Z')),
+        0,
+      ),
+    ).toBe('2026-01-01');
   });
 });
 
@@ -57,8 +62,12 @@ describe('daysBetween and addDays', () => {
 
 describe('startOfLocalDayUtc', () => {
   it('returns the UTC instant at which a local day begins', () => {
-    expect(new Date(startOfLocalDayUtc('2026-11-11', DHAKA)).toISOString()).toBe('2026-11-10T18:00:00.000Z');
-    expect(new Date(startOfLocalDayUtc('2026-11-11', 0)).toISOString()).toBe('2026-11-11T00:00:00.000Z');
+    expect(new Date(startOfLocalDayUtc('2026-11-11', DHAKA)).toISOString()).toBe(
+      '2026-11-10T18:00:00.000Z',
+    );
+    expect(new Date(startOfLocalDayUtc('2026-11-11', 0)).toISOString()).toBe(
+      '2026-11-11T00:00:00.000Z',
+    );
   });
 
   it('round-trips with localDate', () => {
@@ -90,7 +99,10 @@ describe('checkOffsetJump — 07 §9.3 anti-abuse', () => {
   });
 
   it('accepts a DST-sized shift whenever it happens', () => {
-    const j = checkOffsetJump({ utcMs: t, tzOffsetMinutes: 60 }, { utcMs: t + 1000, tzOffsetMinutes: 0 });
+    const j = checkOffsetJump(
+      { utcMs: t, tzOffsetMinutes: 60 },
+      { utcMs: t + 1000, tzOffsetMinutes: 0 },
+    );
     expect(j.implausible).toBe(false);
   });
 
@@ -115,7 +127,10 @@ describe('checkOffsetJump — 07 §9.3 anti-abuse', () => {
   });
 
   it('reports the elapsed time so ring 2 can log rather than punish', () => {
-    const j = checkOffsetJump({ utcMs: t, tzOffsetMinutes: 0 }, { utcMs: t + 5000, tzOffsetMinutes: 0 });
+    const j = checkOffsetJump(
+      { utcMs: t, tzOffsetMinutes: 0 },
+      { utcMs: t + 5000, tzOffsetMinutes: 0 },
+    );
     expect(j.elapsedMs).toBe(5000);
   });
 });

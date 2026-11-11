@@ -11,7 +11,11 @@ import {
   updateTheta,
 } from '../irt.js';
 import { RANK_NAME_KEYS, hilshaRank, rankBadge } from '../level.js';
-import { EARLY_STOP_CONSECUTIVE_WRONG, PLACEMENT_ITEM_COUNT, placeSimple } from '../placementSimple.js';
+import {
+  EARLY_STOP_CONSECUTIVE_WRONG,
+  PLACEMENT_ITEM_COUNT,
+  placeSimple,
+} from '../placementSimple.js';
 
 describe('pCorrect — the 2PL model (07 §4.1)', () => {
   it('is 0.5 when ability equals difficulty', () => {
@@ -68,7 +72,12 @@ describe('updateTheta — 07 §4.2', () => {
   });
 
   it('reports when it clamped by range', () => {
-    const u = updateTheta({ theta: C.ability.thetaMax, se: 1.2 }, 0, { difficulty: -4, discrimination: 1 }, true);
+    const u = updateTheta(
+      { theta: C.ability.thetaMax, se: 1.2 },
+      0,
+      { difficulty: -4, discrimination: 1 },
+      true,
+    );
     expect(u.theta).toBe(C.ability.thetaMax);
     expect(u.clampedByRange).toBe(true);
   });
@@ -96,8 +105,12 @@ describe('updateTheta — 07 §4.2', () => {
   it('does not update θ for an item seen in the last 14 days', () => {
     // That measures memorisation, not ability.
     expect(updateTheta(PRIOR, 0, item, true, { daysSinceLastSeen: 0 }).skipped).toBe(true);
-    expect(updateTheta(PRIOR, 0, item, true, { daysSinceLastSeen: RECENT_EXPOSURE_DAYS - 1 }).skipped).toBe(true);
-    expect(updateTheta(PRIOR, 0, item, true, { daysSinceLastSeen: RECENT_EXPOSURE_DAYS }).skipped).toBe(false);
+    expect(
+      updateTheta(PRIOR, 0, item, true, { daysSinceLastSeen: RECENT_EXPOSURE_DAYS - 1 }).skipped,
+    ).toBe(true);
+    expect(
+      updateTheta(PRIOR, 0, item, true, { daysSinceLastSeen: RECENT_EXPOSURE_DAYS }).skipped,
+    ).toBe(false);
     expect(updateTheta(PRIOR, 0, item, true, { daysSinceLastSeen: null }).skipped).toBe(false);
   });
 
@@ -110,7 +123,12 @@ describe('updateTheta — 07 §4.2', () => {
 
   it('treats null and absent discrimination the same way', () => {
     const a = updateTheta({ theta: -1, se: 0.5 }, 0, { difficulty: -1 }, true);
-    const b = updateTheta({ theta: -1, se: 0.5 }, 0, { difficulty: -1, discrimination: null }, true);
+    const b = updateTheta(
+      { theta: -1, se: 0.5 },
+      0,
+      { difficulty: -1, discrimination: null },
+      true,
+    );
     expect(a.theta).toBeCloseTo(b.theta, 12);
   });
 
@@ -158,7 +176,12 @@ describe('overallTheta — 07 §4.5', () => {
   });
 
   it('ignores skills with no observations', () => {
-    expect(overallTheta([{ theta: 1, observations: 10 }, { theta: -3, observations: 0 }])).toBeCloseTo(1, 10);
+    expect(
+      overallTheta([
+        { theta: 1, observations: 10 },
+        { theta: -3, observations: 0 },
+      ]),
+    ).toBeCloseTo(1, 10);
   });
 
   it('is zero when nothing has been measured', () => {
@@ -234,21 +257,57 @@ describe('placeSimple — 20 §6.2', () => {
 
   it('stops after three consecutive wrong', () => {
     expect(EARLY_STOP_CONSECUTIVE_WRONG).toBe(3);
-    const r = placeSimple([true, false, false, false, true, true, true, true, true, true, true, true, true, true, true]);
+    const r = placeSimple([
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
     expect(r.stoppedEarly).toBe(true);
     expect(r.itemsAnswered).toBe(4);
     expect(r.score).toBe(1);
   });
 
   it('does not stop on three non-consecutive wrong', () => {
-    const r = placeSimple([false, true, false, true, false, true, true, true, true, true, true, true, true, true, true]);
+    const r = placeSimple([
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
     expect(r.stoppedEarly).toBe(false);
     expect(r.itemsAnswered).toBe(15);
   });
 
   it('reports a theta inside the engine range', () => {
     for (let n = 0; n <= 15; n++) {
-      const r = placeSimple(Array(n).fill(true).concat(Array(15 - n).fill(false)));
+      const r = placeSimple(
+        Array(n)
+          .fill(true)
+          .concat(Array(15 - n).fill(false)),
+      );
       expect(r.theta).toBeGreaterThanOrEqual(C.ability.thetaMin);
       expect(r.theta).toBeLessThanOrEqual(C.ability.thetaMax);
     }

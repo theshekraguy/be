@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { fixedClock, systemClock } from '../clock.js';
 import { hashSeed, mulberry32, shuffle } from '../rng.js';
 import { RATINGS } from '../srs/types.js';
-import { DEFAULT_SRS, compareReplayEntries, newCard, replayReviews, scheduleCard } from '../srs/fsrs.js';
+import {
+  DEFAULT_SRS,
+  compareReplayEntries,
+  newCard,
+  replayReviews,
+  scheduleCard,
+} from '../srs/fsrs.js';
 import { l1ScaffoldingWithdrawn } from '../srs/maturity.js';
 import { nextDirectionToIntroduce } from '../srs/cards.js';
 import { countsTowardLeague, dailyGoalXp, sessionXp } from '../gamify/xp.js';
@@ -104,7 +110,10 @@ describe('the FSRS adapter', () => {
       { rating: RATINGS.GOOD, reviewedAt: T0 },
       { rating: RATINGS.HARD, reviewedAt: T0 + 34 * DAY },
     ]);
-    const late = scheduleCard(card, RATINGS.EASY, T0 + 422 * DAY, { ...DEFAULT_SRS, enableFuzz: false });
+    const late = scheduleCard(card, RATINGS.EASY, T0 + 422 * DAY, {
+      ...DEFAULT_SRS,
+      enableFuzz: false,
+    });
     expect(late.card.scheduledDays).toBeLessThanOrEqual(C.srs.maxInterval);
     expect(late.card.due).toBe(T0 + 422 * DAY + C.srs.maxInterval * DAY);
   });
@@ -115,20 +124,44 @@ describe('the FSRS adapter', () => {
   });
 
   it('suspends a card the moment it crosses the leech threshold', () => {
-    const card = { ...newCard(T0), lapses: C.srs.leechLapses - 1, state: 'review' as const, scheduledDays: 10 };
-    const r = scheduleCard(card, RATINGS.AGAIN, T0 + 20 * DAY, { ...DEFAULT_SRS, enableFuzz: false });
+    const card = {
+      ...newCard(T0),
+      lapses: C.srs.leechLapses - 1,
+      state: 'review' as const,
+      scheduledDays: 10,
+    };
+    const r = scheduleCard(card, RATINGS.AGAIN, T0 + 20 * DAY, {
+      ...DEFAULT_SRS,
+      enableFuzz: false,
+    });
     expect(r.becameLeech).toBe(true);
     expect(r.card.state).toBe('suspended');
   });
 
   it('schedules a suspended card as the review card it was', () => {
-    const suspended = { ...newCard(T0), state: 'suspended' as const, lapses: 9, scheduledDays: 5, reps: 12 };
-    const r = scheduleCard(suspended, RATINGS.GOOD, T0 + DAY, { ...DEFAULT_SRS, enableFuzz: false });
+    const suspended = {
+      ...newCard(T0),
+      state: 'suspended' as const,
+      lapses: 9,
+      scheduledDays: 5,
+      reps: 12,
+    };
+    const r = scheduleCard(suspended, RATINGS.GOOD, T0 + DAY, {
+      ...DEFAULT_SRS,
+      enableFuzz: false,
+    });
     expect(Number.isFinite(r.card.scheduledDays)).toBe(true);
   });
 
   it('records the pre-review state in the log, which is what makes it replayable', () => {
-    const card = { ...newCard(T0), state: 'review' as const, stability: 10, difficulty: 5, scheduledDays: 7, lastReviewAt: T0 };
+    const card = {
+      ...newCard(T0),
+      state: 'review' as const,
+      stability: 10,
+      difficulty: 5,
+      scheduledDays: 7,
+      lastReviewAt: T0,
+    };
     const r = scheduleCard(card, RATINGS.GOOD, T0 + 7 * DAY, DEFAULT_SRS);
     expect(r.review).toMatchObject({
       rating: RATINGS.GOOD,
@@ -155,26 +188,45 @@ describe('maturity side effects', () => {
 describe('direction progression edges', () => {
   it('returns null when recognition exists but has not reached review', () => {
     const existing = { recognition: { ...newCard(T0), state: 'new' as const } };
-    expect(nextDirectionToIntroduce({ existing, inSpeakingPack: true, speakingEnabled: true })).toBeNull();
+    expect(
+      nextDirectionToIntroduce({ existing, inSpeakingPack: true, speakingEnabled: true }),
+    ).toBeNull();
   });
 });
 
 describe('XP edges', () => {
   it('awards a speed bonus only in timed mode, capped at 15', () => {
-    const base = { completed: true, mistakes: 0, comboMultiplierAvg: 1, isFirstSessionToday: false };
+    const base = {
+      completed: true,
+      mistakes: 0,
+      comboMultiplierAvg: 1,
+      isFirstSessionToday: false,
+    };
     expect(sessionXp({ ...base, itemsCorrect: 20, mode: 'timed' }).speed).toBe(15);
     expect(sessionXp({ ...base, itemsCorrect: 5, mode: 'timed' }).speed).toBe(5);
     expect(sessionXp({ ...base, itemsCorrect: 20, mode: 'normal' }).speed).toBe(0);
   });
 
   it('adds the legendary bonus only in legendary mode', () => {
-    const base = { completed: true, mistakes: 0, comboMultiplierAvg: 1, itemsCorrect: 10, isFirstSessionToday: false };
+    const base = {
+      completed: true,
+      mistakes: 0,
+      comboMultiplierAvg: 1,
+      itemsCorrect: 10,
+      isFirstSessionToday: false,
+    };
     expect(sessionXp({ ...base, mode: 'legendary' }).legendary).toBe(10);
     expect(sessionXp({ ...base, mode: 'normal' }).legendary).toBe(0);
   });
 
   it('withholds the perfect bonus on an incomplete session', () => {
-    const base = { itemsCorrect: 10, mistakes: 0, comboMultiplierAvg: 1, mode: 'normal' as const, isFirstSessionToday: false };
+    const base = {
+      itemsCorrect: 10,
+      mistakes: 0,
+      comboMultiplierAvg: 1,
+      mode: 'normal' as const,
+      isFirstSessionToday: false,
+    };
     expect(sessionXp({ ...base, completed: false }).perfect).toBe(0);
     expect(sessionXp({ ...base, completed: true }).perfect).toBe(C.xp.perfect);
   });
@@ -242,7 +294,13 @@ describe('forest edges', () => {
 
 describe('interleaving edges', () => {
   const mk = (type: string, i: number): Interleavable => ({
-    itemId: `i${i}`, type, skillId: null, isAudio: false, isProduction: false, isSpeaking: false, source: 'new',
+    itemId: `i${i}`,
+    type,
+    skillId: null,
+    isAudio: false,
+    isProduction: false,
+    isSpeaking: false,
+    source: 'new',
   });
 
   it('handles a single item', () => {
@@ -251,6 +309,10 @@ describe('interleaving edges', () => {
 
   it('preserves every item when no repair is possible', () => {
     const q = ['a', 'a', 'a', 'a', 'a'].map(mk);
-    expect(breakTypeRuns(q).map((x) => x.itemId).sort()).toEqual(q.map((x) => x.itemId).sort());
+    expect(
+      breakTypeRuns(q)
+        .map((x) => x.itemId)
+        .sort(),
+    ).toEqual(q.map((x) => x.itemId).sort());
   });
 });

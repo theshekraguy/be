@@ -143,9 +143,7 @@ export function standardError(
 }
 
 /** `07 §4.5`: overall θ, weighted by how much evidence each skill has. */
-export function overallTheta(
-  perSkill: readonly { theta: number; observations: number }[],
-): number {
+export function overallTheta(perSkill: readonly { theta: number; observations: number }[]): number {
   const measured = perSkill.filter((s) => s.observations > 0);
   if (measured.length === 0) return 0;
   const totalWeight = measured.reduce((sum, s) => sum + s.observations, 0);

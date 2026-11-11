@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, relativeLuminance, parseHex } from '../contrast/ratio.js';
 import { evaluateMatrix, evaluateDataviz, evaluateSequential } from '../contrast/check.js';
-import { deltaE76, deltaE76Deuteranopia, simulateDeuteranopia, hexToLab } from '../contrast/perceptual.js';
+import {
+  deltaE76,
+  deltaE76Deuteranopia,
+  simulateDeuteranopia,
+  hexToLab,
+} from '../contrast/perceptual.js';
 import { palette, semantic } from '../colors.js';
 import { fontFamily, typography } from '../typography.js';
 import { resolveTheme, textStyle } from '../exporters/native.js';
@@ -35,18 +40,66 @@ describe('the figures asserted in 04 §3.4', () => {
    * hand-computed figure is wrong — see `04 §11.1` (DSQ1–DSQ5), which records each
    * discrepancy and is the thing that has to be answered, not this test.
    */
-  const cases: ReadonlyArray<{ name: string; fg: string; bg: string; measured: number; doc?: number }> = [
-    { name: 'silver.900 on silver.0', fg: palette.silver[900], bg: palette.silver[0], measured: 17.02, doc: 16.9 },
+  const cases: ReadonlyArray<{
+    name: string;
+    fg: string;
+    bg: string;
+    measured: number;
+    doc?: number;
+  }> = [
+    {
+      name: 'silver.900 on silver.0',
+      fg: palette.silver[900],
+      bg: palette.silver[0],
+      measured: 17.02,
+      doc: 16.9,
+    },
     { name: 'white on teal.600', fg: palette.silver[0], bg: palette.teal[600], measured: 4.78 },
-    { name: 'white on teal.500', fg: palette.silver[0], bg: palette.teal[500], measured: 2.64, doc: 2.9 },
-    { name: 'teal.700 on silver.0', fg: palette.teal[700], bg: palette.silver[0], measured: 7.38, doc: 7.0 },
+    {
+      name: 'white on teal.500',
+      fg: palette.silver[0],
+      bg: palette.teal[500],
+      measured: 2.64,
+      doc: 2.9,
+    },
+    {
+      name: 'teal.700 on silver.0',
+      fg: palette.teal[700],
+      bg: palette.silver[0],
+      measured: 7.38,
+      doc: 7.0,
+    },
     { name: 'white on gold.500', fg: palette.silver[0], bg: palette.gold[500], measured: 1.8 },
-    { name: 'white on korai.600', fg: palette.silver[0], bg: palette.korai[600], measured: 5.95, doc: 5.9 },
+    {
+      name: 'white on korai.600',
+      fg: palette.silver[0],
+      bg: palette.korai[600],
+      measured: 5.95,
+      doc: 5.9,
+    },
     // Doc figures that do not hold. Verdict unchanged, number wrong:
-    { name: 'silver.900 on gold.500', fg: palette.silver[900], bg: palette.gold[500], measured: 9.48, doc: 11.7 },
-    { name: 'white on kelp.500', fg: palette.silver[0], bg: palette.kelp[500], measured: 2.84, doc: 3.2 },
+    {
+      name: 'silver.900 on gold.500',
+      fg: palette.silver[900],
+      bg: palette.gold[500],
+      measured: 9.48,
+      doc: 11.7,
+    },
+    {
+      name: 'white on kelp.500',
+      fg: palette.silver[0],
+      bg: palette.kelp[500],
+      measured: 2.84,
+      doc: 3.2,
+    },
     // Doc figure wrong AND the verdict with it — DSQ4, the one that matters:
-    { name: 'white on kelp.600', fg: palette.silver[0], bg: palette.kelp[600], measured: 4.43, doc: 5.0 },
+    {
+      name: 'white on kelp.600',
+      fg: palette.silver[0],
+      bg: palette.kelp[600],
+      measured: 4.43,
+      doc: 5.0,
+    },
   ];
 
   for (const c of cases) {
@@ -67,7 +120,7 @@ describe('perceptual distance', () => {
     expect(deltaE76Deuteranopia(palette.gold[500], palette.gold[500])).toBeCloseTo(0, 6);
   });
 
-it.each(['#000000', '#808080', '#C0C0C0', '#FFFFFF'])(
+  it.each(['#000000', '#808080', '#C0C0C0', '#FFFFFF'])(
     'leaves the true neutral %s exactly unchanged',
     (grey) => {
       // A colour on the achromatic axis has nothing for the missing cone to carry,
@@ -81,7 +134,9 @@ it.each(['#000000', '#808080', '#C0C0C0', '#FFFFFF'])(
     // `04 §3.1`: the neutrals are "cool-tinted greys (not pure grey)". That tint is
     // carried partly by the green channel, so it is exactly what a deuteranope
     // loses. Worth knowing before using silver steps to encode anything.
-    expect(deltaE76(palette.silver[500], simulateDeuteranopia(palette.silver[500]))).toBeGreaterThan(5);
+    expect(
+      deltaE76(palette.silver[500], simulateDeuteranopia(palette.silver[500])),
+    ).toBeGreaterThan(5);
   });
 
   it('collapses red and green toward each other for a deuteranope', () => {
@@ -114,10 +169,14 @@ describe('the contrast gate', () => {
   it('still reports the known issues rather than dropping them', () => {
     // If a token change fixes one of DSQ1–DSQ5, this test fails and prompts the
     // doc correction — a silently-passing known issue is how a doc goes stale.
-    const known = [...evaluateMatrix(), ...evaluateDataviz()].filter((r) => r.knownIssue !== undefined);
+    const known = [...evaluateMatrix(), ...evaluateDataviz()].filter(
+      (r) => r.knownIssue !== undefined,
+    );
     expect(known.length).toBeGreaterThan(0);
     for (const k of known) {
-      expect(k.ok, `${k.knownIssue} (${k.name}) now passes — correct 04 §3.4 and §11.1`).toBe(false);
+      expect(k.ok, `${k.knownIssue} (${k.name}) now passes — correct 04 §3.4 and §11.1`).toBe(
+        false,
+      );
     }
   });
 

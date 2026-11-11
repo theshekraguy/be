@@ -146,7 +146,11 @@ export function repairEligibility(
 }
 
 /** `03 GM-4`: a 15-item repair session restores `previousLengthForRepair + 1`. */
-export function applyRepair(state: StreakState, todayLocal: LocalDate, wasFree: boolean): StreakState {
+export function applyRepair(
+  state: StreakState,
+  todayLocal: LocalDate,
+  wasFree: boolean,
+): StreakState {
   const restored = (state.previousLengthForRepair ?? 0) + 1;
   return {
     ...state,

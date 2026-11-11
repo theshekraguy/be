@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { Band, IsoDateTime, LocalDate, LocalisedText, SkillKey, SubLevel, Theta, Uuid } from '../common/primitives.js';
+import {
+  Band,
+  IsoDateTime,
+  LocalDate,
+  LocalisedText,
+  SkillKey,
+  SubLevel,
+  Theta,
+  Uuid,
+} from '../common/primitives.js';
 
 /** XP, pearls, quests, achievements, rank — `07 §9`, `07 §4.7`. */
 

@@ -40,8 +40,21 @@ describe('the exercise union', () => {
   });
 
   it('holds multiple choice to 3 or 4 options (02 §5.2)', () => {
-    expect(Exercise.safeParse(mcq({ options: [{ id: 'a', text: 'x' }, { id: 'b', text: 'y' }] })).success).toBe(false);
-    expect(Exercise.safeParse(mcq({ options: Array.from({ length: 5 }, (_, i) => ({ id: String(i), text: 'x' })) })).success).toBe(false);
+    expect(
+      Exercise.safeParse(
+        mcq({
+          options: [
+            { id: 'a', text: 'x' },
+            { id: 'b', text: 'y' },
+          ],
+        }),
+      ).success,
+    ).toBe(false);
+    expect(
+      Exercise.safeParse(
+        mcq({ options: Array.from({ length: 5 }, (_, i) => ({ id: String(i), text: 'x' })) }),
+      ).success,
+    ).toBe(false);
   });
 
   it('requires a gap marker in a fill_blank template', () => {
@@ -73,15 +86,24 @@ describe('the exercise union', () => {
       type: 'mcq_audio',
       skillKey: 'listening',
       prompt,
-      audio: { assetId: UUID, url: 'https://cdn.example/a.m4a', lowQualityUrl: 'https://cdn.example/a-lo.m4a' },
-      options: [{ id: 'a', text: 'x' }, { id: 'b', text: 'y' }, { id: 'c', text: 'z' }],
+      audio: {
+        assetId: UUID,
+        url: 'https://cdn.example/a.m4a',
+        lowQualityUrl: 'https://cdn.example/a-lo.m4a',
+      },
+      options: [
+        { id: 'a', text: 'x' },
+        { id: 'b', text: 'y' },
+        { id: 'c', text: 'z' },
+      ],
     });
     if (parsed.type === 'mcq_audio') expect(parsed.audio.lowQualityUrl).toBeTruthy();
   });
 
   it('bounds tap_build tiles so a sentence stays buildable on a 360 dp screen', () => {
     const base = { id: UUID, type: 'tap_build', skillKey: 'grammar', prompt };
-    const tiles = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), text: 'w' }));
+    const tiles = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: String(i), text: 'w' }));
     expect(Exercise.safeParse({ ...base, tiles: tiles(14) }).success).toBe(true);
     expect(Exercise.safeParse({ ...base, tiles: tiles(15) }).success).toBe(false);
   });
@@ -142,11 +164,16 @@ describe('the lesson payload', () => {
   it('holds the item count to 12..18', () => {
     // Below 12 the session feels trivial; above 18 completion rate drops (02 §5.1).
     expect(Lesson.safeParse({ ...lesson, exercises: exercises.slice(0, 11) }).success).toBe(false);
-    expect(Lesson.safeParse({ ...lesson, exercises: [...exercises, ...exercises].slice(0, 19) }).success).toBe(false);
+    expect(
+      Lesson.safeParse({ ...lesson, exercises: [...exercises, ...exercises].slice(0, 19) }).success,
+    ).toBe(false);
   });
 
   it('refuses any pass threshold but zero — lessons never fail', () => {
-    expect(Lesson.safeParse({ ...lesson, stageGates: { heartsEnabled: true, passThreshold: 0.7 } }).success).toBe(false);
+    expect(
+      Lesson.safeParse({ ...lesson, stageGates: { heartsEnabled: true, passThreshold: 0.7 } })
+        .success,
+    ).toBe(false);
   });
 
   it('keeps newItemRatio a proportion', () => {

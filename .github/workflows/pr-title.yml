@@ -1,0 +1,30 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+# A squash merge takes the PR title as the commit message, so the title has to pass
+# the same commitlint rules as a commit (CLAUDE.md §11) or `main`'s history drifts
+# out of Conventional Commits one squash at a time.
+jobs:
+  conventional:
+    name: conventional commit title
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint the PR title with the repo's own commitlint config
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s' "$TITLE" | pnpm commitlint

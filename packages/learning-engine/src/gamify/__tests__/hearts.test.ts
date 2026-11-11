@@ -76,7 +76,9 @@ describe('heartsEnabled — 02 §5.4', () => {
   it('is off for the first three days — do not punish day-1 learners', () => {
     expect(heartsEnabled({ accountAgeDays: 0, surface: 'lesson' })).toBe(false);
     expect(heartsEnabled({ accountAgeDays: 2, surface: 'lesson' })).toBe(false);
-    expect(heartsEnabled({ accountAgeDays: C.hearts.newUserGraceDays, surface: 'lesson' })).toBe(true);
+    expect(heartsEnabled({ accountAgeDays: C.hearts.newUserGraceDays, surface: 'lesson' })).toBe(
+      true,
+    );
   });
 });
 
@@ -104,8 +106,12 @@ describe('applyWrongAttempt — a heart is lost only on the SECOND wrong attempt
   });
 
   it('takes nothing when hearts are disabled or unlimited', () => {
-    expect(applyWrongAttempt(st(5), T0, 2, { accountAgeDays: 1, surface: 'lesson' }).lost).toBe(false);
-    expect(applyWrongAttempt({ ...st(5), unlimitedUntilMs: T0 + 1 }, T0, 2, lesson).lost).toBe(false);
+    expect(applyWrongAttempt(st(5), T0, 2, { accountAgeDays: 1, surface: 'lesson' }).lost).toBe(
+      false,
+    );
+    expect(applyWrongAttempt({ ...st(5), unlimitedUntilMs: T0 + 1 }, T0, 2, lesson).lost).toBe(
+      false,
+    );
   });
 
   it('reports being out of hearts at zero, and never goes negative', () => {

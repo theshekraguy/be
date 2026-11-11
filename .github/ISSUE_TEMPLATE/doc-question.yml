@@ -1,0 +1,53 @@
+name: Open question (escalation)
+description: Something in docs/ is wrong, out of date, or needs a founder decision
+title: '[DSQ/DBQ/AQ/ARQ-0] '
+labels: ['escalation', 'needs-decision']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        CLAUDE.md §12. These are not decided by an implementer: an invariant or
+        decision change, an unspecified user-visible behaviour, a learner-experience
+        vs revenue trade-off, anything legal or licensing, a new paid vendor, an
+        expensive-to-reverse schema change, a security or privacy concern of **any**
+        size, or the discovery that something in `docs/` is wrong.
+  - type: input
+    id: ref
+    attributes:
+      label: Question ID
+      description: The row already added to the doc's Open questions table.
+      placeholder: DBQ1
+    validations:
+      required: true
+  - type: input
+    id: doc
+    attributes:
+      label: Doc section
+      placeholder: docs/06-DATABASE.md §17
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: What was found
+      description: State it plainly, with the measurement or the reproduction.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: What breaks if it is left
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+  - type: checkboxes
+    id: status
+    attributes:
+      label: Status
+      options:
+        - label: A fix is written but deliberately not applied (say where)
+        - label: Documentation only — no code change needed
+        - label: Blocks a shipping feature

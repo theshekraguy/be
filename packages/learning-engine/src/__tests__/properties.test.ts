@@ -13,7 +13,12 @@ import { EMPTY_STREAK, qualifies, resolveStreak, type StreakState } from '../gam
 import { clampTheta, updateTheta } from '../ability/irt.js';
 import { hilshaRank } from '../ability/level.js';
 import { addDays, daysBetween, localDate } from '../timing/localDay.js';
-import { breakTypeRuns, checkInterleaving, runLimitFeasible, type Interleavable } from '../selection/interleave.js';
+import {
+  breakTypeRuns,
+  checkInterleaving,
+  runLimitFeasible,
+  type Interleavable,
+} from '../selection/interleave.js';
 import { mulberry32, shuffle } from '../rng.js';
 import { placeSimple } from '../ability/placementSimple.js';
 
@@ -113,9 +118,17 @@ describe('GP: never negative, never over the daily cap, and the ledger is the tr
 
 function zeroDay() {
   return {
-    lessons: 0, perfectLessons: 0, reviews: 0, wordsMatured: 0,
-    speakingScored70Plus: 0, writingScored: 0, dailyGoalMet: false,
-    allQuestsDone: false, streakActive: false, milestoneExamsPassed: 0, checkpointsPassed: 0,
+    lessons: 0,
+    perfectLessons: 0,
+    reviews: 0,
+    wordsMatured: 0,
+    speakingScored70Plus: 0,
+    writingScored: 0,
+    dailyGoalMet: false,
+    allQuestsDone: false,
+    streakActive: false,
+    milestoneExamsPassed: 0,
+    checkpointsPassed: 0,
   };
 }
 
@@ -126,48 +139,72 @@ describe('XP: never negative, and a replay awards the same amount', () => {
     completed: fc.boolean(),
     mistakes: fc.integer({ min: 0, max: 30 }),
     comboMultiplierAvg: fc.double({ min: 1, max: 1.5, noNaN: true }),
-    mode: fc.constantFrom('normal' as const, 'practice' as const, 'legendary' as const, 'timed' as const, 'review' as const),
+    mode: fc.constantFrom(
+      'normal' as const,
+      'practice' as const,
+      'legendary' as const,
+      'timed' as const,
+      'review' as const,
+    ),
     isFirstSessionToday: fc.boolean(),
   });
 
   it('is never negative', () => {
-    fc.assert(fc.property(summary, (s) => {
-      expect(sessionXp(s).total).toBeGreaterThanOrEqual(0);
-    }));
+    fc.assert(
+      fc.property(summary, (s) => {
+        expect(sessionXp(s).total).toBeGreaterThanOrEqual(0);
+      }),
+    );
   });
 
   it('is a pure function of the summary, so a replay awards exactly once more', () => {
     // Idempotency under replay is enforced by the idempotency key at ring 2
     // (05 §4.3). What the engine must guarantee is DETERMINISM: the same summary
     // always yields the same number, or the server and the device disagree.
-    fc.assert(fc.property(summary, (s) => {
-      expect(sessionXp(s)).toEqual(sessionXp(s));
-    }));
+    fc.assert(
+      fc.property(summary, (s) => {
+        expect(sessionXp(s)).toEqual(sessionXp(s));
+      }),
+    );
   });
 
   it('keeps the breakdown summing to the total', () => {
-    fc.assert(fc.property(summary, (s) => {
-      const b = sessionXp(s);
-      expect(b.base + b.completion + b.perfect + b.combo + b.speed + b.legendary + b.firstToday).toBe(b.total);
-    }));
+    fc.assert(
+      fc.property(summary, (s) => {
+        const b = sessionXp(s);
+        expect(
+          b.base + b.completion + b.perfect + b.combo + b.speed + b.legendary + b.firstToday,
+        ).toBe(b.total);
+      }),
+    );
   });
 
   it('is monotonic in items correct', () => {
     // More correct answers can never earn less XP, all else equal.
-    fc.assert(fc.property(fc.integer({ min: 0, max: 29 }), (n) => {
-      const base = { completed: true, mistakes: 0, comboMultiplierAvg: 1, mode: 'normal' as const, isFirstSessionToday: false };
-      expect(sessionXp({ ...base, itemsCorrect: n + 1 }).total).toBeGreaterThanOrEqual(
-        sessionXp({ ...base, itemsCorrect: n }).total,
-      );
-    }));
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 29 }), (n) => {
+        const base = {
+          completed: true,
+          mistakes: 0,
+          comboMultiplierAvg: 1,
+          mode: 'normal' as const,
+          isFirstSessionToday: false,
+        };
+        expect(sessionXp({ ...base, itemsCorrect: n + 1 }).total).toBeGreaterThanOrEqual(
+          sessionXp({ ...base, itemsCorrect: n }).total,
+        );
+      }),
+    );
   });
 
   it('caps the combo multiplier at 1.5 for any streak', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 1000 }), (streak) => {
-      const m = comboMultiplier(streak);
-      expect(m).toBeGreaterThanOrEqual(1);
-      expect(m).toBeLessThanOrEqual(C.xp.comboMax);
-    }));
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 1000 }), (streak) => {
+        const m = comboMultiplier(streak);
+        expect(m).toBeGreaterThanOrEqual(1);
+        expect(m).toBeLessThanOrEqual(C.xp.comboMax);
+      }),
+    );
   });
 });
 
@@ -177,46 +214,72 @@ describe('Streak: a timezone change can neither mint nor destroy a day', () => {
 
   it('derives the same local date for the same instant and offset, always', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 2_000_000_000 }), fc.constantFrom(...OFFSETS), (ms, tz) => {
-        expect(localDate(ms * 1000, tz)).toBe(localDate(ms * 1000, tz));
-      }),
+      fc.property(
+        fc.integer({ min: 0, max: 2_000_000_000 }),
+        fc.constantFrom(...OFFSETS),
+        (ms, tz) => {
+          expect(localDate(ms * 1000, tz)).toBe(localDate(ms * 1000, tz));
+        },
+      ),
     );
   });
 
   it('cannot mint a day: one qualifying action on one instant counts once, whatever the offset', () => {
     // A learner who changes their clock is still on ONE local day per instant.
     fc.assert(
-      fc.property(fc.constantFrom(...OFFSETS), fc.integer({ min: 0, max: 1_800_000_000 }), (tz, secs) => {
-        const ms = secs * 1000;
-        const today = localDate(ms, tz);
-        const once = resolveStreak(EMPTY_STREAK, today, true, ms);
-        // Replaying the same day never extends again, whatever offset is supplied.
-        const twice = resolveStreak(once, today, true, ms);
-        expect(twice.currentLength).toBe(once.currentLength);
-      }),
+      fc.property(
+        fc.constantFrom(...OFFSETS),
+        fc.integer({ min: 0, max: 1_800_000_000 }),
+        (tz, secs) => {
+          const ms = secs * 1000;
+          const today = localDate(ms, tz);
+          const once = resolveStreak(EMPTY_STREAK, today, true, ms);
+          // Replaying the same day never extends again, whatever offset is supplied.
+          const twice = resolveStreak(once, today, true, ms);
+          expect(twice.currentLength).toBe(once.currentLength);
+        },
+      ),
     );
   });
 
   it('cannot destroy a day: a backwards jump never reduces the streak', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 1, max: 400 }), fc.integer({ min: 1, max: 30 }), (len, back) => {
-        const state = { ...EMPTY_STREAK, currentLength: len, longestLength: len, lastActiveDate: '2026-06-15' };
-        const earlier = addDays('2026-06-15', -back);
-        const after = resolveStreak(state, earlier, true, T0);
-        expect(after.currentLength).toBeGreaterThanOrEqual(len);
-      }),
+      fc.property(
+        fc.integer({ min: 1, max: 400 }),
+        fc.integer({ min: 1, max: 30 }),
+        (len, back) => {
+          const state = {
+            ...EMPTY_STREAK,
+            currentLength: len,
+            longestLength: len,
+            lastActiveDate: '2026-06-15',
+          };
+          const earlier = addDays('2026-06-15', -back);
+          const after = resolveStreak(state, earlier, true, T0);
+          expect(after.currentLength).toBeGreaterThanOrEqual(len);
+        },
+      ),
     );
   });
 
   it('extends by exactly 1 on consecutive local days', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 500 }), fc.integer({ min: 1, max: 60 }), (startLen, days) => {
-        let state: StreakState = { ...EMPTY_STREAK, currentLength: startLen, longestLength: startLen, lastActiveDate: '2026-01-01' };
-        for (let d = 1; d <= days; d++) {
-          state = resolveStreak(state, addDays('2026-01-01', d), true, T0 + d * DAY_MS);
-        }
-        expect(state.currentLength).toBe(startLen + days);
-      }),
+      fc.property(
+        fc.integer({ min: 0, max: 500 }),
+        fc.integer({ min: 1, max: 60 }),
+        (startLen, days) => {
+          let state: StreakState = {
+            ...EMPTY_STREAK,
+            currentLength: startLen,
+            longestLength: startLen,
+            lastActiveDate: '2026-01-01',
+          };
+          for (let d = 1; d <= days; d++) {
+            state = resolveStreak(state, addDays('2026-01-01', d), true, T0 + d * DAY_MS);
+          }
+          expect(state.currentLength).toBe(startLen + days);
+        },
+      ),
     );
   });
 
@@ -237,7 +300,12 @@ describe('Streak: a timezone change can neither mint nor destroy a day', () => {
   });
 
   it('never deletes anything on a break — it opens a repair window instead (I4)', () => {
-    const state = { ...EMPTY_STREAK, currentLength: 42, longestLength: 99, lastActiveDate: '2026-01-01' };
+    const state = {
+      ...EMPTY_STREAK,
+      currentLength: 42,
+      longestLength: 99,
+      lastActiveDate: '2026-01-01',
+    };
     const broken = resolveStreak(state, '2026-01-10', true, T0);
     expect(broken.longestLength).toBe(99);
     expect(broken.previousLengthForRepair).toBe(42);
@@ -247,7 +315,12 @@ describe('Streak: a timezone change can neither mint nor destroy a day', () => {
   it('spends exactly one freeze to cover exactly one missed day', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 5 }), (freezes) => {
-        const state = { ...EMPTY_STREAK, currentLength: 10, lastActiveDate: '2026-01-01', freezesHeld: freezes };
+        const state = {
+          ...EMPTY_STREAK,
+          currentLength: 10,
+          lastActiveDate: '2026-01-01',
+          freezesHeld: freezes,
+        };
         const after = resolveStreak(state, '2026-01-03', true, T0);
         expect(after.freezesHeld).toBe(freezes - 1);
         expect(after.currentLength).toBe(11);
@@ -263,7 +336,9 @@ describe('Streak: a timezone change can neither mint nor destroy a day', () => {
         fc.integer({ min: 0, max: 20 }),
         (goal, lessons, reviews) => {
           const expected = goal || lessons >= 1 || reviews >= 5;
-          expect(qualifies({ dailyGoalMet: goal, lessonsCompleted: lessons, reviewsCompleted: reviews })).toBe(expected);
+          expect(
+            qualifies({ dailyGoalMet: goal, lessonsCompleted: lessons, reviewsCompleted: reviews }),
+          ).toBe(expected);
         },
       ),
     );
@@ -281,15 +356,18 @@ describe('Streak: a timezone change can neither mint nor destroy a day', () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('FSRS: a log replay reproduces the card, and GOOD never shortens an interval', () => {
-  const log = fc.array(
-    fc.record({ rating: RATING, dayOffset: fc.integer({ min: 0, max: 400 }) }),
-    { minLength: 1, maxLength: 20 },
-  );
+  const log = fc.array(fc.record({ rating: RATING, dayOffset: fc.integer({ min: 0, max: 400 }) }), {
+    minLength: 1,
+    maxLength: 20,
+  });
 
   it('reproduces the same card state from the same log, in clientTs order', () => {
     fc.assert(
       fc.property(log, (entries) => {
-        const reviews = entries.map((e) => ({ rating: e.rating, reviewedAt: T0 + e.dayOffset * DAY_MS }));
+        const reviews = entries.map((e) => ({
+          rating: e.rating,
+          reviewedAt: T0 + e.dayOffset * DAY_MS,
+        }));
         expect(replayReviews(T0, reviews)).toEqual(replayReviews(T0, reviews));
       }),
     );
@@ -327,10 +405,16 @@ describe('FSRS: a log replay reproduces the card, and GOOD never shortens an int
   it('never shortens the interval on GOOD compared with HARD at the same point', () => {
     fc.assert(
       fc.property(log, (entries) => {
-        const reviews = entries.map((e) => ({ rating: e.rating, reviewedAt: T0 + e.dayOffset * DAY_MS }));
+        const reviews = entries.map((e) => ({
+          rating: e.rating,
+          reviewedAt: T0 + e.dayOffset * DAY_MS,
+        }));
         const card = replayReviews(T0, reviews);
         const at = card.due + DAY_MS;
-        const cfg = { ...{ requestRetention: C.srs.requestRetention, maximumInterval: C.srs.maxInterval }, enableFuzz: false };
+        const cfg = {
+          ...{ requestRetention: C.srs.requestRetention, maximumInterval: C.srs.maxInterval },
+          enableFuzz: false,
+        };
         const good = scheduleCard(card, RATINGS.GOOD, at, cfg);
         const hard = scheduleCard(card, RATINGS.HARD, at, cfg);
         expect(good.card.scheduledDays).toBeGreaterThanOrEqual(hard.card.scheduledDays);
@@ -341,10 +425,17 @@ describe('FSRS: a log replay reproduces the card, and GOOD never shortens an int
   it('never shortens the interval on EASY compared with GOOD', () => {
     fc.assert(
       fc.property(log, (entries) => {
-        const reviews = entries.map((e) => ({ rating: e.rating, reviewedAt: T0 + e.dayOffset * DAY_MS }));
+        const reviews = entries.map((e) => ({
+          rating: e.rating,
+          reviewedAt: T0 + e.dayOffset * DAY_MS,
+        }));
         const card = replayReviews(T0, reviews);
         const at = card.due + DAY_MS;
-        const cfg = { requestRetention: C.srs.requestRetention, maximumInterval: C.srs.maxInterval, enableFuzz: false };
+        const cfg = {
+          requestRetention: C.srs.requestRetention,
+          maximumInterval: C.srs.maxInterval,
+          enableFuzz: false,
+        };
         expect(scheduleCard(card, RATINGS.EASY, at, cfg).card.scheduledDays).toBeGreaterThanOrEqual(
           scheduleCard(card, RATINGS.GOOD, at, cfg).card.scheduledDays,
         );
@@ -355,7 +446,10 @@ describe('FSRS: a log replay reproduces the card, and GOOD never shortens an int
   it('never schedules beyond the configured maximum interval', () => {
     fc.assert(
       fc.property(log, (entries) => {
-        const reviews = entries.map((e) => ({ rating: e.rating, reviewedAt: T0 + e.dayOffset * DAY_MS }));
+        const reviews = entries.map((e) => ({
+          rating: e.rating,
+          reviewedAt: T0 + e.dayOffset * DAY_MS,
+        }));
         expect(replayReviews(T0, reviews).scheduledDays).toBeLessThanOrEqual(C.srs.maxInterval);
       }),
     );
@@ -368,7 +462,11 @@ describe('FSRS: a log replay reproduces the card, and GOOD never shortens an int
         let at = T0;
         for (const e of entries) {
           at += e.dayOffset * DAY_MS;
-          const next = scheduleCard(card, e.rating, at, { requestRetention: 0.9, maximumInterval: 365, enableFuzz: false });
+          const next = scheduleCard(card, e.rating, at, {
+            requestRetention: 0.9,
+            maximumInterval: 365,
+            enableFuzz: false,
+          });
           expect(next.card.reps).toBeGreaterThanOrEqual(card.reps);
           expect(next.card.lapses).toBeGreaterThanOrEqual(card.lapses);
           card = next.card;
@@ -385,7 +483,11 @@ describe('FSRS: a log replay reproduces the card, and GOOD never shortens an int
         let maturations = 0;
         for (const e of entries) {
           at += Math.max(1, e.dayOffset) * DAY_MS;
-          const next = scheduleCard(card, e.rating, at, { requestRetention: 0.9, maximumInterval: 365, enableFuzz: false });
+          const next = scheduleCard(card, e.rating, at, {
+            requestRetention: 0.9,
+            maximumInterval: 365,
+            enableFuzz: false,
+          });
           if (next.maturedNow) maturations++;
           card = next.card;
         }
@@ -402,7 +504,11 @@ describe('FSRS: a log replay reproduces the card, and GOOD never shortens an int
         let seenMatured = false;
         for (const e of entries) {
           at += Math.max(1, e.dayOffset) * DAY_MS;
-          card = scheduleCard(card, e.rating, at, { requestRetention: 0.9, maximumInterval: 365, enableFuzz: false }).card;
+          card = scheduleCard(card, e.rating, at, {
+            requestRetention: 0.9,
+            maximumInterval: 365,
+            enableFuzz: false,
+          }).card;
           if (card.maturedAt !== null) seenMatured = true;
           if (seenMatured) expect(card.maturedAt).not.toBeNull();
         }
@@ -414,7 +520,12 @@ describe('FSRS: a log replay reproduces the card, and GOOD never shortens an int
     fc.assert(
       fc.property(
         fc.record({
-          state: fc.constantFrom('new' as const, 'learning' as const, 'review' as const, 'relearning' as const),
+          state: fc.constantFrom(
+            'new' as const,
+            'learning' as const,
+            'review' as const,
+            'relearning' as const,
+          ),
           scheduledDays: fc.integer({ min: 0, max: 400 }),
         }),
         ({ state, scheduledDays }) => {
@@ -479,7 +590,9 @@ describe('Theta: bounded, and capped per session', () => {
             ability = { theta: u.theta, se: u.se };
             delta = u.sessionDelta;
           }
-          expect(Math.abs(ability.theta - start)).toBeLessThanOrEqual(C.ability.maxSessionDelta + 1e-9);
+          expect(Math.abs(ability.theta - start)).toBeLessThanOrEqual(
+            C.ability.maxSessionDelta + 1e-9,
+          );
         },
       ),
     );
@@ -510,11 +623,16 @@ describe('Theta: bounded, and capped per session', () => {
 describe('Wilt: vigour is floored, and nothing earned ever changes (I4)', () => {
   it('never returns vigour below the floor, for any absence', () => {
     fc.assert(
-      fc.property(fc.integer({ min: -10, max: 10_000 }), fc.boolean(), fc.boolean(), (days, vac, frozen) => {
-        const v = wiltVigour(days, vac, frozen);
-        expect(v).toBeGreaterThanOrEqual(VIGOUR_FLOOR);
-        expect(v).toBeLessThanOrEqual(100);
-      }),
+      fc.property(
+        fc.integer({ min: -10, max: 10_000 }),
+        fc.boolean(),
+        fc.boolean(),
+        (days, vac, frozen) => {
+          const v = wiltVigour(days, vac, frozen);
+          expect(v).toBeGreaterThanOrEqual(VIGOUR_FLOOR);
+          expect(v).toBeLessThanOrEqual(100);
+        },
+      ),
     );
   });
 
@@ -549,11 +667,15 @@ describe('Wilt: vigour is floored, and nothing earned ever changes (I4)', () => 
     // The strongest statement of I4 available in a unit test: wilt's entire surface
     // is a number in and a number out. There is no path from it to the tree.
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 500 }), fc.integer({ min: 0, max: 5000 }), (days, gp) => {
-        const before = treeVisual(gp);
-        wiltVigour(days, false, false);
-        expect(treeVisual(gp)).toEqual(before);
-      }),
+      fc.property(
+        fc.integer({ min: 0, max: 500 }),
+        fc.integer({ min: 0, max: 5000 }),
+        (days, gp) => {
+          const before = treeVisual(gp);
+          wiltVigour(days, false, false);
+          expect(treeVisual(gp)).toEqual(before);
+        },
+      ),
     );
   });
 });
@@ -574,13 +696,17 @@ describe('Tree and forest: derived, monotonic, and unbuyable', () => {
 
   it('is monotonic in GP — more GP is never a smaller tree', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 5000 }), fc.integer({ min: 0, max: 500 }), (gp, add) => {
-        const a = treeVisual(gp);
-        const b = treeVisual(gp + add);
-        expect(b.stage).toBeGreaterThanOrEqual(a.stage);
-        expect(b.scale).toBeGreaterThanOrEqual(a.scale);
-        expect(b.leafCount).toBeGreaterThanOrEqual(a.leafCount);
-      }),
+      fc.property(
+        fc.integer({ min: 0, max: 5000 }),
+        fc.integer({ min: 0, max: 500 }),
+        (gp, add) => {
+          const a = treeVisual(gp);
+          const b = treeVisual(gp + add);
+          expect(b.stage).toBeGreaterThanOrEqual(a.stage);
+          expect(b.scale).toBeGreaterThanOrEqual(a.scale);
+          expect(b.leafCount).toBeGreaterThanOrEqual(a.leafCount);
+        },
+      ),
     );
   });
 
@@ -589,7 +715,12 @@ describe('Tree and forest: derived, monotonic, and unbuyable', () => {
       fc.property(
         fc.array(
           fc.record({
-            species: fc.constantFrom('hijol' as const, 'koroch' as const, 'sundari' as const, 'bot' as const),
+            species: fc.constantFrom(
+              'hijol' as const,
+              'koroch' as const,
+              'sundari' as const,
+              'bot' as const,
+            ),
             stage: fc.integer({ min: 0, max: 5 }),
             sealed: fc.boolean(),
             gp: fc.integer({ min: 0, max: 3000 }),
@@ -606,10 +737,16 @@ describe('Tree and forest: derived, monotonic, and unbuyable', () => {
 
   it('is monotonic in matured words, so the number only ever grows with learning', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 5000 }), fc.integer({ min: 0, max: 500 }), (words, more) => {
-        const base = forestScore({ trees: [], totalMaturedWords: words });
-        expect(forestScore({ trees: [], totalMaturedWords: words + more })).toBeGreaterThanOrEqual(base);
-      }),
+      fc.property(
+        fc.integer({ min: 0, max: 5000 }),
+        fc.integer({ min: 0, max: 500 }),
+        (words, more) => {
+          const base = forestScore({ trees: [], totalMaturedWords: words });
+          expect(
+            forestScore({ trees: [], totalMaturedWords: words + more }),
+          ).toBeGreaterThanOrEqual(base);
+        },
+      ),
     );
   });
 });
@@ -667,14 +804,19 @@ describe('Selection: never three consecutive items of the same type', () => {
   it('breaks every run of three after repair, when a different type exists', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.constantFrom('mcq_text', 'fill_blank', 'tap_build', 'dictation'), { minLength: 12, maxLength: 18 }),
+        fc.array(fc.constantFrom('mcq_text', 'fill_blank', 'tap_build', 'dictation'), {
+          minLength: 12,
+          maxLength: 18,
+        }),
         (types) => {
           // Only assert where a repair is possible at all: a queue whose dominant
           // type has too few separators cannot be fixed by any reordering, and
           // `runLimitFeasible` is the condition for that.
           fc.pre(runLimitFeasible(types));
           const repaired = breakTypeRuns(types.map((t, i) => item(i, t)));
-          const runViolations = checkInterleaving(repaired).filter((v) => v.rule === 'maxSameTypeRun');
+          const runViolations = checkInterleaving(repaired).filter(
+            (v) => v.rule === 'maxSameTypeRun',
+          );
           expect(runViolations).toEqual([]);
         },
       ),
@@ -684,7 +826,10 @@ describe('Selection: never three consecutive items of the same type', () => {
   it('preserves the item set exactly — repair must not drop or duplicate an item', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.constantFrom('mcq_text', 'fill_blank', 'tap_build'), { minLength: 12, maxLength: 18 }),
+        fc.array(fc.constantFrom('mcq_text', 'fill_blank', 'tap_build'), {
+          minLength: 12,
+          maxLength: 18,
+        }),
         (types) => {
           const queue = types.map((t, i) => item(i, t));
           const repaired = breakTypeRuns(queue);
@@ -755,15 +900,35 @@ describe('Placement: always lands inside Beginner in v0.1 (20 §6.2)', () => {
   it('is monotonic: more correct answers never place you lower', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 14 }), (n) => {
-        const worse = placeSimple([...Array(n).fill(true), ...Array(15 - n).fill(false)].slice(0, 15));
-        const better = placeSimple([...Array(n + 1).fill(true), ...Array(14 - n).fill(false)].slice(0, 15));
+        const worse = placeSimple(
+          [...Array(n).fill(true), ...Array(15 - n).fill(false)].slice(0, 15),
+        );
+        const better = placeSimple(
+          [...Array(n + 1).fill(true), ...Array(14 - n).fill(false)].slice(0, 15),
+        );
         expect(better.subLevel).toBeGreaterThanOrEqual(worse.subLevel);
       }),
     );
   });
 
   it('stops early after three consecutive wrong, rather than battering a beginner', () => {
-    const r = placeSimple([false, false, false, true, true, true, true, true, true, true, true, true, true, true, true]);
+    const r = placeSimple([
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
     expect(r.stoppedEarly).toBe(true);
     expect(r.itemsAnswered).toBe(3);
   });

@@ -1,0 +1,41 @@
+name: MVP task
+description: A task from docs/22-MVP-TASKS.md
+title: '[T-000] '
+labels: ['mvp']
+body:
+  - type: input
+    id: task-id
+    attributes:
+      label: Task ID
+      description: The row in docs/22-MVP-TASKS.md this implements.
+      placeholder: T-012
+    validations:
+      required: true
+  - type: input
+    id: milestone
+    attributes:
+      label: Milestone
+      placeholder: M2 — the learning loop
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Copied from the task's row. R1 — do not invent product behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: read
+    attributes:
+      label: Read first
+      description: The doc sections from the task's Read column.
+      placeholder: |
+        - docs/07-ALGORITHMS.md §2
+        - docs/06-DATABASE.md §7
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes

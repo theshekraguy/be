@@ -17,7 +17,11 @@ export const PLACEMENT_ITEM_COUNT = 15;
 /** Stop early rather than batter a true beginner with twelve more hard items. */
 export const EARLY_STOP_CONSECUTIVE_WRONG = 3;
 
-const BANDS: readonly { readonly maxScore: number; readonly subLevel: number; readonly theta: number }[] = [
+const BANDS: readonly {
+  readonly maxScore: number;
+  readonly subLevel: number;
+  readonly theta: number;
+}[] = [
   { maxScore: 3, subLevel: 1, theta: -2.0 },
   { maxScore: 6, subLevel: 2, theta: -1.5 },
   { maxScore: 9, subLevel: 3, theta: -1.0 },

@@ -105,5 +105,8 @@ export function gpHeadroom(alreadyAwardedToday: number): number {
  * somebody books a bad correction.
  */
 export function sumGpEvents(events: readonly { amount: number }[]): number {
-  return Math.max(0, events.reduce((sum, e) => sum + e.amount, 0));
+  return Math.max(
+    0,
+    events.reduce((sum, e) => sum + e.amount, 0),
+  );
 }

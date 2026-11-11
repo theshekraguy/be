@@ -55,9 +55,25 @@ const base = {
 /** Instruction text is always bilingual (I1). */
 const prompt = { prompt: LocalisedText };
 
-export const McqTextExercise = z.object({ ...base, ...prompt, type: z.literal('mcq_text'), options: z.array(Option).min(3).max(4) });
-export const McqImageExercise = z.object({ ...base, ...prompt, type: z.literal('mcq_image'), options: z.array(Option).min(3).max(4) });
-export const McqAudioExercise = z.object({ ...base, ...prompt, type: z.literal('mcq_audio'), audio: MediaRef, options: z.array(Option).min(3).max(4) });
+export const McqTextExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('mcq_text'),
+  options: z.array(Option).min(3).max(4),
+});
+export const McqImageExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('mcq_image'),
+  options: z.array(Option).min(3).max(4),
+});
+export const McqAudioExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('mcq_audio'),
+  audio: MediaRef,
+  options: z.array(Option).min(3).max(4),
+});
 
 export const MatchPairsExercise = z.object({
   ...base,
@@ -72,14 +88,33 @@ export const TapBuildExercise = z.object({
   ...prompt,
   type: z.literal('tap_build'),
   /** Tiles include distractors; the answer key names the correct sequence. */
-  tiles: z.array(z.object({ id: z.string().min(1), text: z.string().min(1) })).min(2).max(14),
+  tiles: z
+    .array(z.object({ id: z.string().min(1), text: z.string().min(1) }))
+    .min(2)
+    .max(14),
   sourceText: z.string().optional(),
 });
 
-export const TypeTranslateEnExercise = z.object({ ...base, ...prompt, type: z.literal('type_translate_en'), sourceBn: z.string().min(1) });
-export const TypeTranslateBnExercise = z.object({ ...base, ...prompt, type: z.literal('type_translate_bn'), sourceEn: z.string().min(1) });
+export const TypeTranslateEnExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('type_translate_en'),
+  sourceBn: z.string().min(1),
+});
+export const TypeTranslateBnExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('type_translate_bn'),
+  sourceEn: z.string().min(1),
+});
 
-export const DictationExercise = z.object({ ...base, ...prompt, type: z.literal('dictation'), audio: MediaRef, maxReplays: z.number().int().min(1).max(5).default(3) });
+export const DictationExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('dictation'),
+  audio: MediaRef,
+  maxReplays: z.number().int().min(1).max(5).default(3),
+});
 
 export const FillBlankExercise = z.object({
   ...base,
@@ -88,7 +123,11 @@ export const FillBlankExercise = z.object({
   /** The sentence with a single `___` marking the gap. */
   template: z.string().min(1).includes('___'),
   /** Present when the gap is answered by tapping rather than typing. */
-  chips: z.array(z.object({ id: z.string().min(1), text: z.string().min(1) })).min(2).max(6).optional(),
+  chips: z
+    .array(z.object({ id: z.string().min(1), text: z.string().min(1) }))
+    .min(2)
+    .max(6)
+    .optional(),
 });
 
 export const FillBlankMultiExercise = z.object({
@@ -123,28 +162,80 @@ export const SentenceTransformExercise = z.object({
   ...prompt,
   type: z.literal('sentence_transform'),
   sentence: z.string().min(1),
-  transform: z.enum(['active_to_passive', 'passive_to_active', 'direct_to_indirect', 'indirect_to_direct', 'affirmative_to_negative', 'statement_to_question', 'tense_change']),
+  transform: z.enum([
+    'active_to_passive',
+    'passive_to_active',
+    'direct_to_indirect',
+    'indirect_to_direct',
+    'affirmative_to_negative',
+    'statement_to_question',
+    'tense_change',
+  ]),
 });
 
 export const OrderParagraphExercise = z.object({
   ...base,
   ...prompt,
   type: z.literal('order_paragraph'),
-  sentences: z.array(z.object({ id: z.string().min(1), text: z.string().min(1) })).min(3).max(8),
+  sentences: z
+    .array(z.object({ id: z.string().min(1), text: z.string().min(1) }))
+    .min(3)
+    .max(8),
 });
 
-const speakBase = { ...base, ...prompt, referenceText: z.string().min(1), referenceAudio: MediaRef.optional(), maxDurationMs: z.number().int().positive() };
+const speakBase = {
+  ...base,
+  ...prompt,
+  referenceText: z.string().min(1),
+  referenceAudio: MediaRef.optional(),
+  maxDurationMs: z.number().int().positive(),
+};
 export const SpeakRepeatExercise = z.object({ ...speakBase, type: z.literal('speak_repeat') });
-export const SpeakMinimalPairExercise = z.object({ ...speakBase, type: z.literal('speak_minimal_pair'), pair: z.tuple([z.string().min(1), z.string().min(1)]), targetIndex: z.number().int().min(0).max(1) });
-export const SpeakAnswerExercise = z.object({ ...speakBase, type: z.literal('speak_answer'), question: LocalisedText });
-export const SpeakDescribeExercise = z.object({ ...speakBase, type: z.literal('speak_describe'), image: MediaRef });
-export const SpeakMonologueExercise = z.object({ ...speakBase, type: z.literal('speak_monologue'), cueCard: LocalisedText, prepSeconds: z.number().int().min(0).max(120) });
-export const ShadowExercise = z.object({ ...speakBase, type: z.literal('shadow'), audio: MediaRef });
+export const SpeakMinimalPairExercise = z.object({
+  ...speakBase,
+  type: z.literal('speak_minimal_pair'),
+  pair: z.tuple([z.string().min(1), z.string().min(1)]),
+  targetIndex: z.number().int().min(0).max(1),
+});
+export const SpeakAnswerExercise = z.object({
+  ...speakBase,
+  type: z.literal('speak_answer'),
+  question: LocalisedText,
+});
+export const SpeakDescribeExercise = z.object({
+  ...speakBase,
+  type: z.literal('speak_describe'),
+  image: MediaRef,
+});
+export const SpeakMonologueExercise = z.object({
+  ...speakBase,
+  type: z.literal('speak_monologue'),
+  cueCard: LocalisedText,
+  prepSeconds: z.number().int().min(0).max(120),
+});
+export const ShadowExercise = z.object({
+  ...speakBase,
+  type: z.literal('shadow'),
+  audio: MediaRef,
+});
 
-const writeBase = { ...base, ...prompt, minWords: z.number().int().positive(), maxWords: z.number().int().positive(), rubricId: Uuid.optional() };
+const writeBase = {
+  ...base,
+  ...prompt,
+  minWords: z.number().int().positive(),
+  maxWords: z.number().int().positive(),
+  rubricId: Uuid.optional(),
+};
 export const WriteSentenceExercise = z.object({ ...writeBase, type: z.literal('write_sentence') });
-export const WriteParagraphExercise = z.object({ ...writeBase, type: z.literal('write_paragraph') });
-export const WriteEssayExercise = z.object({ ...writeBase, type: z.literal('write_essay'), taskType: z.enum(['task1', 'task2', 'general']).optional() });
+export const WriteParagraphExercise = z.object({
+  ...writeBase,
+  type: z.literal('write_paragraph'),
+});
+export const WriteEssayExercise = z.object({
+  ...writeBase,
+  type: z.literal('write_essay'),
+  taskType: z.enum(['task1', 'task2', 'general']).optional(),
+});
 
 const SubQuestion = z.object({
   id: z.string().min(1),
@@ -153,17 +244,44 @@ const SubQuestion = z.object({
   options: z.array(Option).optional(),
 });
 
-export const ReadPassageQExercise = z.object({ ...base, ...prompt, type: z.literal('read_passage_q'), passageId: Uuid, questions: z.array(SubQuestion).min(1).max(10) });
-export const ListenTrackQExercise = z.object({ ...base, ...prompt, type: z.literal('listen_track_q'), audio: MediaRef, questions: z.array(SubQuestion).min(1).max(10) });
-export const StoryTapExercise = z.object({ ...base, ...prompt, type: z.literal('story_tap'), storyId: Uuid, lineIndex: z.number().int().min(0), questions: z.array(SubQuestion).max(3) });
+export const ReadPassageQExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('read_passage_q'),
+  passageId: Uuid,
+  questions: z.array(SubQuestion).min(1).max(10),
+});
+export const ListenTrackQExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('listen_track_q'),
+  audio: MediaRef,
+  questions: z.array(SubQuestion).min(1).max(10),
+});
+export const StoryTapExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('story_tap'),
+  storyId: Uuid,
+  lineIndex: z.number().int().min(0),
+  questions: z.array(SubQuestion).max(3),
+});
 
 export const LabelImageExercise = z.object({
   ...base,
   ...prompt,
   type: z.literal('label_image'),
   image: MediaRef,
-  hotspots: z.array(z.object({ id: z.string().min(1), x: z.number().min(0).max(1), y: z.number().min(0).max(1) })).min(2).max(8),
-  labels: z.array(z.object({ id: z.string().min(1), text: z.string().min(1) })).min(2).max(8),
+  hotspots: z
+    .array(
+      z.object({ id: z.string().min(1), x: z.number().min(0).max(1), y: z.number().min(0).max(1) }),
+    )
+    .min(2)
+    .max(8),
+  labels: z
+    .array(z.object({ id: z.string().min(1), text: z.string().min(1) }))
+    .min(2)
+    .max(8),
 });
 
 export const MnemonicRecallExercise = z.object({
@@ -175,8 +293,21 @@ export const MnemonicRecallExercise = z.object({
   mnemonicText: z.string().min(1),
 });
 
-export const CollocationPickExercise = z.object({ ...base, ...prompt, type: z.literal('collocation_pick'), stem: z.string().min(1), options: z.array(Option).min(3).max(4) });
-export const AddaTurnExercise = z.object({ ...base, ...prompt, type: z.literal('adda_turn'), scenarioId: Uuid, turnIndex: z.number().int().min(0), inputMode: z.enum(['mic', 'keyboard']) });
+export const CollocationPickExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('collocation_pick'),
+  stem: z.string().min(1),
+  options: z.array(Option).min(3).max(4),
+});
+export const AddaTurnExercise = z.object({
+  ...base,
+  ...prompt,
+  type: z.literal('adda_turn'),
+  scenarioId: Uuid,
+  turnIndex: z.number().int().min(0),
+  inputMode: z.enum(['mic', 'keyboard']),
+});
 
 export const Exercise = z.discriminatedUnion('type', [
   McqTextExercise,
@@ -223,7 +354,10 @@ export const ExerciseAnswerKey = z.object({
   /** Option ids, token sequence, or text, depending on the scoring strategy. */
   correct: z.union([z.string(), z.array(z.string())]),
   /** Accepted variants. `07 §3.2`: `tap_build` allows up to 3 alternate orders. */
-  alternates: z.array(z.union([z.string(), z.array(z.string())])).max(16).default([]),
+  alternates: z
+    .array(z.union([z.string(), z.array(z.string())]))
+    .max(16)
+    .default([]),
   /** `error_correct`: the character span of the mistake. */
   span: z.object({ start: z.number().int().min(0), end: z.number().int().min(0) }).optional(),
   /** `match_pairs`, `label_image`: left id -> right id. */

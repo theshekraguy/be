@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { C, FOREST_SCORE, GP_WEIGHTS } from '../../constants.js';
 import { EMPTY_DAY, computeDailyGp, gpHeadroom, sumGpEvents } from '../gp.js';
-import { MAX_STAGE, STAGE_THRESHOLDS, crossedStage, gpToNextStage, speciesForOrdinal, treeVisual } from '../tree.js';
+import {
+  MAX_STAGE,
+  STAGE_THRESHOLDS,
+  crossedStage,
+  gpToNextStage,
+  speciesForOrdinal,
+  treeVisual,
+} from '../tree.js';
 import { VIGOUR_FLOOR, daysToFullVigour, recoverVigour, wiltVigour } from '../wilt.js';
 import { forestScore } from '../forestScore.js';
 
@@ -11,8 +18,16 @@ describe('computeDailyGp — 07 §13.1', () => {
     // (20 §9), so it outweighs anything a learner can do repeatedly. The two heavier
     // weights are one-off gates, not daily actions: a checkpoint (15) happens once
     // per unit and a milestone exam (60) once per band.
-    const repeatable = ['lesson', 'perfect_lesson', 'review', 'speaking', 'writing',
-      'daily_goal', 'all_quests', 'streak'] as const;
+    const repeatable = [
+      'lesson',
+      'perfect_lesson',
+      'review',
+      'speaking',
+      'writing',
+      'daily_goal',
+      'all_quests',
+      'streak',
+    ] as const;
     for (const k of repeatable) {
       expect(GP_WEIGHTS.word_matured, k).toBeGreaterThan(GP_WEIGHTS[k]);
     }
@@ -25,7 +40,10 @@ describe('computeDailyGp — 07 §13.1', () => {
   });
 
   it('sums the documented weights', () => {
-    const award = computeDailyGp({ ...EMPTY_DAY, lessons: 2, wordsMatured: 1, dailyGoalMet: true }, 0);
+    const award = computeDailyGp(
+      { ...EMPTY_DAY, lessons: 2, wordsMatured: 1, dailyGoalMet: true },
+      0,
+    );
     expect(award.raw).toBe(2 * GP_WEIGHTS.lesson + GP_WEIGHTS.word_matured + GP_WEIGHTS.daily_goal);
   });
 

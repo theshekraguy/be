@@ -111,7 +111,9 @@ describe('GET /v1/health with the database down', () => {
   });
 
   it('reports degraded with a null latency rather than claiming to be healthy', async () => {
-    const body = HealthResponse.parse((await app.inject({ method: 'GET', url: '/v1/health' })).json());
+    const body = HealthResponse.parse(
+      (await app.inject({ method: 'GET', url: '/v1/health' })).json(),
+    );
     expect(body.status).toBe('degraded');
     expect(body.checks.database).toEqual({ status: 'error', latencyMs: null });
   });

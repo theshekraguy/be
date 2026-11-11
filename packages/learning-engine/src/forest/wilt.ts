@@ -34,5 +34,8 @@ export function recoverVigour(current: number): number {
 
 /** Days of activity needed to get back to full from here. */
 export function daysToFullVigour(current: number): number {
-  return Math.max(0, Math.ceil((VIGOUR_FULL - Math.max(VIGOUR_FLOOR, current)) / C.forest.recoverPerDay));
+  return Math.max(
+    0,
+    Math.ceil((VIGOUR_FULL - Math.max(VIGOUR_FLOOR, current)) / C.forest.recoverPerDay),
+  );
 }

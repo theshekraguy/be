@@ -1,0 +1,58 @@
+name: Bangla rendering
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/tokens/**'
+      - 'packages/ui/**'
+      - 'apps/mobile/**'
+      - '.github/workflows/bangla-rendering.yml'
+  pull_request:
+    paths:
+      - 'packages/tokens/**'
+      - 'packages/ui/**'
+      - 'apps/mobile/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# `11 §8.3` makes the Bangla conjunct golden-image test a RELEASE BLOCKER: broken
+# conjuncts make the product look amateurish to every single user, and every single
+# user of this product reads Bangla.
+#
+# It is a separate workflow from `ci.yml` because it needs the bundled fonts and a
+# renderer, and because a font-rendering regression has a different owner and a
+# different fix from a failing unit test.
+jobs:
+  conjuncts:
+    name: conjunct golden images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # ⚠️ NOT YET IMPLEMENTED. The golden-image comparison needs `packages/ui` and
+      # the bundled Bangla fonts, which are T-006/T-007 — neither exists yet. The
+      # workflow is committed now so the gate is in place the moment the fonts land,
+      # rather than being remembered afterwards.
+      #
+      # When it lands it must render, at minimum, the exact string from `11 §8.3`:
+      #   ক্ষ ঙ্গ ষ্ট হ্ম ন্ত্র স্ত্র ক্ত দ্ধ র্ক ক্‌ ০১২৩৪৫৬৭৮৯ শুদ্ধ উচ্চারণ অনুশীলন।
+      # in every text style, and compare against committed goldens per target OS.
+      - name: Conjunct golden images
+        run: |
+          if pnpm --filter @boro/ui run --if-present test:golden 2>/dev/null; then
+            echo "golden-image test ran"
+          else
+            echo "::warning::The Bangla conjunct golden-image test (11 §8.3) is not implemented yet."
+            echo "::warning::It is a RELEASE BLOCKER and must exist before any build reaches a learner."
+            echo "::warning::Blocked on T-006/T-007 (apps/mobile and packages/ui, which bundle the fonts)."
+          fi

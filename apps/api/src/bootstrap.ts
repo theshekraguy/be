@@ -27,9 +27,13 @@ export async function createApp(env: Env, version: string): Promise<NestFastifyA
     bodyLimit: 2 * 1024 * 1024,
   });
 
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(env, version), adapter, {
-    bufferLogs: true,
-  });
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule.forRoot(env, version),
+    adapter,
+    {
+      bufferLogs: true,
+    },
+  );
 
   await app.register(helmet, {
     // The API serves JSON only; a CSP would apply to the Swagger UI alone and its

@@ -134,11 +134,16 @@ describe('the problem envelope', () => {
       traceId: 'abc123',
     });
     expect(ok.success).toBe(true);
-    expect(Problem.safeParse({ type: 'x', title: 'y', status: 409, code: 'SRS_CARD_NOT_DUE' }).success).toBe(false);
+    expect(
+      Problem.safeParse({ type: 'x', title: 'y', status: 409, code: 'SRS_CARD_NOT_DUE' }).success,
+    ).toBe(false);
   });
 
   it('rejects an unknown code so error copy cannot be invented ad hoc', () => {
-    expect(Problem.safeParse({ type: 'x', title: 'y', status: 400, code: 'SOMETHING_NEW', traceId: 't' }).success).toBe(false);
+    expect(
+      Problem.safeParse({ type: 'x', title: 'y', status: 400, code: 'SOMETHING_NEW', traceId: 't' })
+        .success,
+    ).toBe(false);
   });
 
   it('carries no learner-facing prose field (I1)', () => {

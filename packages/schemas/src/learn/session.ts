@@ -4,11 +4,27 @@ import { Exercise } from '../content/exercise.js';
 
 /** Lesson session DTOs — `05 §4.4`. All three mutations require `Idempotency-Key`. */
 
-export const SessionMode = z.enum(['normal', 'practice', 'legendary', 'timed', 'review', 'repair', 'checkpoint', 'placement']);
+export const SessionMode = z.enum([
+  'normal',
+  'practice',
+  'legendary',
+  'timed',
+  'review',
+  'repair',
+  'checkpoint',
+  'placement',
+]);
 export type SessionMode = z.infer<typeof SessionMode>;
 
 /** Why an item is in the queue. Drives the UI label and the GP/XP attribution. */
-export const QueueItemSource = z.enum(['new', 'srs_due', 'mistake_ledger', 'phoneme_drill', 'warmup', 'challenge']);
+export const QueueItemSource = z.enum([
+  'new',
+  'srs_due',
+  'mistake_ledger',
+  'phoneme_drill',
+  'warmup',
+  'challenge',
+]);
 
 export const QueueItem = z.object({
   itemId: z.string().min(1),
@@ -87,7 +103,15 @@ export const SubmitAnswerRequest = z.object({
 export type SubmitAnswerRequest = z.infer<typeof SubmitAnswerRequest>;
 
 /** How an answer matched. A `typo` is correct but maps to FSRS HARD (`07 §3.3`). */
-export const MatchKind = z.enum(['exact', 'typo', 'spelling', 'transliterated', 'partial', 'wrong', 'unscored']);
+export const MatchKind = z.enum([
+  'exact',
+  'typo',
+  'spelling',
+  'transliterated',
+  'partial',
+  'wrong',
+  'unscored',
+]);
 export type MatchKind = z.infer<typeof MatchKind>;
 
 export const SrsUpdate = z.object({
@@ -181,9 +205,23 @@ export const CompleteSessionResponse = z.object({
   pearls: z.number().int().min(0),
   streak: StreakState,
   tree: TreeDelta.nullable(),
-  questProgress: z.array(z.object({ questId: Uuid, progress: z.number().int().min(0), target: z.number().int().positive(), complete: z.boolean() })),
+  questProgress: z.array(
+    z.object({
+      questId: Uuid,
+      progress: z.number().int().min(0),
+      target: z.number().int().positive(),
+      complete: z.boolean(),
+    }),
+  ),
   achievementsUnlocked: z.array(Uuid),
-  dailyGoal: z.object({ targetXp: z.number().int().positive(), earnedXp: z.number().int().min(0), met: z.boolean() }),
-  nextSuggestion: z.object({ kind: z.enum(['lesson', 'review', 'mistake_ledger', 'rest']), lessonId: Uuid.nullable() }),
+  dailyGoal: z.object({
+    targetXp: z.number().int().positive(),
+    earnedXp: z.number().int().min(0),
+    met: z.boolean(),
+  }),
+  nextSuggestion: z.object({
+    kind: z.enum(['lesson', 'review', 'mistake_ledger', 'rest']),
+    lessonId: Uuid.nullable(),
+  }),
 });
 export type CompleteSessionResponse = z.infer<typeof CompleteSessionResponse>;

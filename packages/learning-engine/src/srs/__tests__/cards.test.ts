@@ -19,50 +19,83 @@ const at = (state: Card['state']): Card => ({ ...newCard(T0), state });
 
 describe('progressive direction introduction — 07 §2.3', () => {
   it('starts with recognition and nothing else', () => {
-    expect(nextDirectionToIntroduce({ existing: {}, inSpeakingPack: true, speakingEnabled: true })).toBe('recognition');
+    expect(
+      nextDirectionToIntroduce({ existing: {}, inSpeakingPack: true, speakingEnabled: true }),
+    ).toBe('recognition');
   });
 
   it('waits for recognition to reach review before unlocking listening', () => {
     // Introducing all four at once quadruples the daily load — the classic way
     // Anki-style systems bury beginners.
     expect(
-      nextDirectionToIntroduce({ existing: { recognition: at('learning') }, inSpeakingPack: false, speakingEnabled: false }),
+      nextDirectionToIntroduce({
+        existing: { recognition: at('learning') },
+        inSpeakingPack: false,
+        speakingEnabled: false,
+      }),
     ).toBeNull();
     expect(
-      nextDirectionToIntroduce({ existing: { recognition: at('review') }, inSpeakingPack: false, speakingEnabled: false }),
+      nextDirectionToIntroduce({
+        existing: { recognition: at('review') },
+        inSpeakingPack: false,
+        speakingEnabled: false,
+      }),
     ).toBe('listening');
   });
 
   it('unlocks one direction at a time, in order', () => {
     const existing = { recognition: at('review'), listening: at('review') };
-    expect(nextDirectionToIntroduce({ existing, inSpeakingPack: false, speakingEnabled: false })).toBe('production');
+    expect(
+      nextDirectionToIntroduce({ existing, inSpeakingPack: false, speakingEnabled: false }),
+    ).toBe('production');
   });
 
   it('gates speaking on production reaching review AND a speaking pack', () => {
-    const existing = { recognition: at('review'), listening: at('review'), production: at('learning') };
-    expect(nextDirectionToIntroduce({ existing, inSpeakingPack: true, speakingEnabled: true })).toBeNull();
+    const existing = {
+      recognition: at('review'),
+      listening: at('review'),
+      production: at('learning'),
+    };
+    expect(
+      nextDirectionToIntroduce({ existing, inSpeakingPack: true, speakingEnabled: true }),
+    ).toBeNull();
 
     const ready = { ...existing, production: at('review') };
-    expect(nextDirectionToIntroduce({ existing: ready, inSpeakingPack: true, speakingEnabled: true })).toBe('speaking');
-    expect(nextDirectionToIntroduce({ existing: ready, inSpeakingPack: false, speakingEnabled: true })).toBeNull();
+    expect(
+      nextDirectionToIntroduce({ existing: ready, inSpeakingPack: true, speakingEnabled: true }),
+    ).toBe('speaking');
+    expect(
+      nextDirectionToIntroduce({ existing: ready, inSpeakingPack: false, speakingEnabled: true }),
+    ).toBeNull();
   });
 
   it('keeps speaking closed in v0.1, which ships no speech scoring (20 §4)', () => {
     const ready = { recognition: at('review'), listening: at('review'), production: at('review') };
-    expect(nextDirectionToIntroduce({ existing: ready, inSpeakingPack: true, speakingEnabled: false })).toBeNull();
+    expect(
+      nextDirectionToIntroduce({ existing: ready, inSpeakingPack: true, speakingEnabled: false }),
+    ).toBeNull();
   });
 
   it('returns null once every direction exists', () => {
     const all = {
-      recognition: at('review'), listening: at('review'), production: at('review'), speaking: at('review'),
+      recognition: at('review'),
+      listening: at('review'),
+      production: at('review'),
+      speaking: at('review'),
     };
-    expect(nextDirectionToIntroduce({ existing: all, inSpeakingPack: true, speakingEnabled: true })).toBeNull();
+    expect(
+      nextDirectionToIntroduce({ existing: all, inSpeakingPack: true, speakingEnabled: true }),
+    ).toBeNull();
   });
 
   it('counts a suspended card as having reached review', () => {
     // A leech got suspended by lapsing OUT of review, so it has been there.
     expect(
-      nextDirectionToIntroduce({ existing: { recognition: at('suspended') }, inSpeakingPack: false, speakingEnabled: false }),
+      nextDirectionToIntroduce({
+        existing: { recognition: at('suspended') },
+        inSpeakingPack: false,
+        speakingEnabled: false,
+      }),
     ).toBe('listening');
   });
 

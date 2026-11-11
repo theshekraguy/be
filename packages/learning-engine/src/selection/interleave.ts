@@ -39,7 +39,11 @@ export function checkInterleaving(queue: readonly Interleavable[]): InterleaveVi
     if (queue[i]?.type === queue[i - 1]?.type) {
       run++;
       if (run > MAX_SAME_TYPE_RUN) {
-        violations.push({ rule: 'maxSameTypeRun', at: i, detail: `${run} consecutive ${queue[i]?.type}` });
+        violations.push({
+          rule: 'maxSameTypeRun',
+          at: i,
+          detail: `${run} consecutive ${queue[i]?.type}`,
+        });
       }
     } else run = 1;
   }
@@ -49,8 +53,17 @@ export function checkInterleaving(queue: readonly Interleavable[]): InterleaveVi
     const a = queue[i - 1];
     const b = queue[i];
     if (a === undefined || b === undefined) continue;
-    if (a.source === 'srs_due' && b.source === 'srs_due' && a.skillId !== null && a.skillId === b.skillId) {
-      violations.push({ rule: 'noConsecutiveSameSkillReview', at: i, detail: `skill ${a.skillId}` });
+    if (
+      a.source === 'srs_due' &&
+      b.source === 'srs_due' &&
+      a.skillId !== null &&
+      a.skillId === b.skillId
+    ) {
+      violations.push({
+        rule: 'noConsecutiveSameSkillReview',
+        at: i,
+        detail: `skill ${a.skillId}`,
+      });
     }
   }
 
@@ -66,7 +79,11 @@ export function checkInterleaving(queue: readonly Interleavable[]): InterleaveVi
   for (let start = 0; start + PRODUCTION_EVERY <= queue.length; start += PRODUCTION_EVERY) {
     const window = queue.slice(start, start + PRODUCTION_EVERY);
     if (!window.some((q) => q.isProduction)) {
-      violations.push({ rule: 'productionEveryFive', at: start, detail: 'no production item in window' });
+      violations.push({
+        rule: 'productionEveryFive',
+        at: start,
+        detail: 'no production item in window',
+      });
     }
   }
 

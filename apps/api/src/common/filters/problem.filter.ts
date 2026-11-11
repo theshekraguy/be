@@ -1,4 +1,10 @@
-import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
+import {
+  Catch,
+  HttpException,
+  Logger,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from '@nestjs/common';
 import { PROBLEM_STATUS, type Problem, type ProblemCode } from '@boro/schemas';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';

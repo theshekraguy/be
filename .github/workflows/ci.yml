@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push supersedes an in-flight run on the same ref. `main` is excluded so a
+# merge is never cancelled halfway through.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  # Turborepo prints progress per task rather than a live TUI, which is unreadable
+  # in a log.
+  TURBO_UI: 'false'
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  # ── Fast feedback. Everything here is static and needs no services. ──────────
+  static:
+    name: lint · typecheck · format
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      # CLAUDE.md §3.1 calls the ring model lint-enforced. This proves the rule is
+      # actually firing, not merely configured — it silently stopped working once.
+      - name: Architecture — the ring dependency rule is enforced
+        run: pnpm --filter @boro/architecture-tests test
+
+      # docs/04 §3.4 and §3.6. Fails on any NEW contrast or perceptual violation;
+      # the tracked ones in docs/04 §11.1 print but do not block.
+      - name: Design tokens — contrast and perceptual gate
+        run: pnpm tokens:contrast
+
+      # docs/06 is the source of truth for the schema, and the migration is extracted
+      # from it. A hand-edited migration would silently diverge from the doc.
+      - name: Schema — migration is in sync with docs/06
+        run: node tools/extract-schema.mjs --check
+
+  # ── Unit and property tests. Coverage floors are CLAUDE.md §9. ───────────────
+  test:
+    name: test · coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The engine floor is 95% and the property tests in docs/11 §8.2 are mandatory,
+      # not optional — these are the invariants users notice.
+      - name: Test with coverage thresholds
+        run: pnpm test:coverage
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: '**/coverage/**'
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # ── The migration against a real Postgres. docs/20 §5: Postgres only, no Redis. ─
+  migrate:
+    name: migration dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # PostgreSQL 18 is not optional: uuidv7() is built in only from 18 and every
+        # primary key in docs/06 defaults to it. pgvector is needed for the two hnsw
+        # indexes on words.embedding and mnemonics.embedding.
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: boro
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d boro"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/boro
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install extensions
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/postgres-extensions.sql
+
+      # One transaction across every pending migration, rolled back at the end. This
+      # is what catches a migration that only works against an empty database.
+      - name: Dry run
+        run: pnpm db:migrate -- --dry-run
+
+      - name: Apply
+        run: pnpm db:migrate
+
+      - name: Apply again — migrations must be idempotent
+        run: pnpm db:migrate
+
+      - name: Create partitions
+        run: pnpm db:partitions
+
+      # Asserts the structural claims docs/06 §0 makes about the applied schema:
+      # 125 tables, 20 enums, a primary key on every table, a partition covering
+      # today, and append-only enforcement on all six ledgers.
+      - name: Verify the schema against its own documentation
+        run: pnpm db:verify
+
+      - name: Prove the append-only ledgers reject a mutation (I4)
+        run: |
+          set -e
+          if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+               -c "UPDATE gp_events SET amount = amount - 100;" 2>/dev/null; then
+            echo "::error::UPDATE on gp_events was accepted. Append-only enforcement is missing (06 §0, I4)."
+            exit 1
+          fi
+          echo "gp_events correctly rejected an UPDATE."

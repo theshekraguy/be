@@ -57,7 +57,10 @@ export class MemoryIdempotencyStore implements IdempotencyStore, OnModuleDestroy
       if (this.entries.size >= this.maxEntries) {
         const oldest = this.entries.keys().next();
         if (oldest.done !== true) this.entries.delete(oldest.value);
-        this.logger.warn({ size: this.entries.size }, 'idempotency store at capacity, evicting oldest');
+        this.logger.warn(
+          { size: this.entries.size },
+          'idempotency store at capacity, evicting oldest',
+        );
       }
     }
     this.entries.set(key, { record, expiresAt: this.now() + this.ttlMs });

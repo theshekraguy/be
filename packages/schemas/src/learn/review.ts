@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { IdempotencyKey, IsoDateTime, LocalisedText, SkillKey, TzOffsetMinutes, Uuid } from '../common/primitives.js';
+import {
+  IdempotencyKey,
+  IsoDateTime,
+  LocalisedText,
+  SkillKey,
+  TzOffsetMinutes,
+  Uuid,
+} from '../common/primitives.js';
 import { Exercise } from '../content/exercise.js';
 import { SrsUpdate } from './session.js';
 
@@ -36,7 +43,11 @@ export const SrsCard = z.object({
 });
 export type SrsCard = z.infer<typeof SrsCard>;
 
-export const SrsCardWithItem = z.object({ card: SrsCard, exercise: Exercise, itemId: z.string().min(1) });
+export const SrsCardWithItem = z.object({
+  card: SrsCard,
+  exercise: Exercise,
+  itemId: z.string().min(1),
+});
 
 export const ReviewQueueQuery = z.object({
   /** `07 §14` srs.maxReviewsPerSession = 40. The cap is the point: never show "487 due". */

@@ -5,7 +5,10 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
 import { Idempotent } from '../common/decorators/idempotent.decorator.js';
-import { IdempotencyInterceptor, fingerprintOf } from '../common/interceptors/idempotency.interceptor.js';
+import {
+  IdempotencyInterceptor,
+  fingerprintOf,
+} from '../common/interceptors/idempotency.interceptor.js';
 import { MemoryIdempotencyStore } from '../common/interceptors/memory-idempotency.store.js';
 import { IDEMPOTENCY_TTL_MS } from '../common/interceptors/idempotency.types.js';
 
@@ -134,11 +137,15 @@ describe('body fingerprinting', () => {
 
   it('distinguishes array order, which IS meaningful', () => {
     // `tap_build` answers are ordered token sequences; [t1,t2] is not [t2,t1].
-    expect(fingerprintOf({ tokens: ['t1', 't2'] })).not.toBe(fingerprintOf({ tokens: ['t2', 't1'] }));
+    expect(fingerprintOf({ tokens: ['t1', 't2'] })).not.toBe(
+      fingerprintOf({ tokens: ['t2', 't1'] }),
+    );
   });
 
   it('handles nested objects, null and undefined', () => {
-    expect(fingerprintOf({ a: { b: [1, { c: null }] } })).toBe(fingerprintOf({ a: { b: [1, { c: null }] } }));
+    expect(fingerprintOf({ a: { b: [1, { c: null }] } })).toBe(
+      fingerprintOf({ a: { b: [1, { c: null }] } }),
+    );
     expect(fingerprintOf({ a: 1, b: undefined })).toBe(fingerprintOf({ a: 1 }));
     expect(fingerprintOf(null)).toBe(fingerprintOf(null));
   });

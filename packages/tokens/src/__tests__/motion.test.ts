@@ -57,7 +57,9 @@ describe('durations', () => {
 describe('easing curves', () => {
   it('are all valid cubic-bezier declarations', () => {
     for (const [name, value] of Object.entries(easing)) {
-      expect(value, name).toMatch(/^cubic-bezier\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)$/);
+      expect(value, name).toMatch(
+        /^cubic-bezier\(\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\)$/,
+      );
     }
   });
 });

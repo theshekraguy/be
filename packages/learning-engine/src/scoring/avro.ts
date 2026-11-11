@@ -120,7 +120,11 @@ const VOWELS_DEPENDENT: ReadonlyArray<readonly [string, string]> = [
 
 const HASANTA = '্';
 
-function matchAt(table: ReadonlyArray<readonly [string, string]>, s: string, i: number): readonly [string, string] | null {
+function matchAt(
+  table: ReadonlyArray<readonly [string, string]>,
+  s: string,
+  i: number,
+): readonly [string, string] | null {
   for (const entry of table) {
     if (s.startsWith(entry[0], i)) return entry;
   }

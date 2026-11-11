@@ -30,7 +30,10 @@ export class AppError extends Error {
       cause?: unknown;
     } = {},
   ) {
-    super(options.detail ?? code, options.cause !== undefined ? { cause: options.cause } : undefined);
+    super(
+      options.detail ?? code,
+      options.cause !== undefined ? { cause: options.cause } : undefined,
+    );
     this.name = new.target.name;
     this.code = code;
     this.status = PROBLEM_STATUS[code];

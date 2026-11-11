@@ -54,7 +54,11 @@ export interface ReviewQueue {
  * the ones that get in; diversifying third keeps the session from feeling like a
  * drill on one grammar point.
  */
-export function buildReviewQueue(due: readonly DueCard[], now: number, opts: QueueOptions = {}): ReviewQueue {
+export function buildReviewQueue(
+  due: readonly DueCard[],
+  now: number,
+  opts: QueueOptions = {},
+): ReviewQueue {
   const limit = opts.limit ?? C.srs.maxReviewsPerSession;
 
   const eligible = due.filter((d) => d.card.state !== 'suspended' && d.card.due <= now);

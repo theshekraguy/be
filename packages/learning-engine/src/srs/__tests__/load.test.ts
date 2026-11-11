@@ -80,8 +80,14 @@ describe('buildReviewQueue — 07 §2.6', () => {
 
   it('diversifies so one skill cannot dominate the session', () => {
     const cards = [
-      ...Array.from({ length: 20 }, (_, i) => ({ card: card({ due: T0 - (30 - i) * DAY, scheduledDays: 5 }), skillKey: 'grammar' })),
-      ...Array.from({ length: 5 }, () => ({ card: card({ due: T0 - DAY, scheduledDays: 5 }), skillKey: 'vocab' })),
+      ...Array.from({ length: 20 }, (_, i) => ({
+        card: card({ due: T0 - (30 - i) * DAY, scheduledDays: 5 }),
+        skillKey: 'grammar',
+      })),
+      ...Array.from({ length: 5 }, () => ({
+        card: card({ due: T0 - DAY, scheduledDays: 5 }),
+        skillKey: 'vocab',
+      })),
     ];
     const q = buildReviewQueue(cards, T0, { limit: 10, maxPerSkill: 4 });
     const grammar = q.cards.filter((c) => c.skillKey === 'grammar').length;

@@ -15,7 +15,10 @@ function fontSizes(): Record<string, [string, { lineHeight: string; letterSpacin
   return Object.fromEntries(
     Object.entries(typography).map(([k, v]) => [
       k,
-      [`${v.fontSize}px`, { lineHeight: `${v.lineHeight}px`, letterSpacing: `${v.letterSpacing}px` }],
+      [
+        `${v.fontSize}px`,
+        { lineHeight: `${v.lineHeight}px`, letterSpacing: `${v.letterSpacing}px` },
+      ],
     ]),
   );
 }
@@ -32,16 +35,30 @@ export const tailwindPreset = {
     extend: {
       colors: {
         ...palette,
-        brand: { fill: 'var(--boro-brand-fill)', text: 'var(--boro-brand-text)', tint: 'var(--boro-brand-tint)' },
-        surface: { DEFAULT: 'var(--boro-bg-surface)', sunken: 'var(--boro-bg-surface-sunken)', raised: 'var(--boro-bg-surface-raised)' },
+        brand: {
+          fill: 'var(--boro-brand-fill)',
+          text: 'var(--boro-brand-text)',
+          tint: 'var(--boro-brand-tint)',
+        },
+        surface: {
+          DEFAULT: 'var(--boro-bg-surface)',
+          sunken: 'var(--boro-bg-surface-sunken)',
+          raised: 'var(--boro-bg-surface-raised)',
+        },
         page: 'var(--boro-bg-page)',
-        ink: { DEFAULT: 'var(--boro-text-primary)', secondary: 'var(--boro-text-secondary)', tertiary: 'var(--boro-text-tertiary)' },
+        ink: {
+          DEFAULT: 'var(--boro-text-primary)',
+          secondary: 'var(--boro-text-secondary)',
+          tertiary: 'var(--boro-text-tertiary)',
+        },
         hairline: 'var(--boro-border-hairline)',
       },
       spacing: spaceScale(),
       borderRadius: Object.fromEntries(Object.entries(radius).map(([k, v]) => [k, `${v}px`])),
       fontSize: fontSizes(),
-      transitionDuration: Object.fromEntries(Object.entries(duration).map(([k, v]) => [k, `${v}ms`])),
+      transitionDuration: Object.fromEntries(
+        Object.entries(duration).map(([k, v]) => [k, `${v}ms`]),
+      ),
       fontFamily: {
         sans: ['Inter', 'Hind Siliguri', 'system-ui', 'sans-serif'],
         display: ['Baloo 2', 'Baloo Da 2', 'sans-serif'],

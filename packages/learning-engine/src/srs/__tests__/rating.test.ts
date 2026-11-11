@@ -31,7 +31,9 @@ describe('deriveRating — 07 §2.2, the most important product decision in the 
   });
 
   it('maps a typo match to HARD, never EASY (07 §3.3)', () => {
-    expect(deriveRating({ ...base, productionType: true, elapsedMs: 500, typoMatch: true }, T)).toBe(RATINGS.HARD);
+    expect(
+      deriveRating({ ...base, productionType: true, elapsedMs: 500, typoMatch: true }, T),
+    ).toBe(RATINGS.HARD);
   });
 
   it('maps slow recall to HARD', () => {
@@ -51,7 +53,9 @@ describe('deriveRating — 07 §2.2, the most important product decision in the 
 
   it('treats the thresholds as strict bounds', () => {
     expect(deriveRating({ ...base, elapsedMs: T.slowThresholdMs }, T)).toBe(RATINGS.GOOD);
-    expect(deriveRating({ ...base, elapsedMs: T.fastThresholdMs, productionType: true }, T)).toBe(RATINGS.GOOD);
+    expect(deriveRating({ ...base, elapsedMs: T.fastThresholdMs, productionType: true }, T)).toBe(
+      RATINGS.GOOD,
+    );
   });
 });
 
@@ -76,7 +80,13 @@ describe('thresholds — derived per exercise, never global (07 §2.2)', () => {
   });
 
   it('covers every type the catalogue defines', () => {
-    for (const t of ['mcq_text', 'speak_monologue', 'write_essay', 'mnemonic_recall', 'error_correct']) {
+    for (const t of [
+      'mcq_text',
+      'speak_monologue',
+      'write_essay',
+      'mnemonic_recall',
+      'error_correct',
+    ]) {
       expect(defaultMedian(t)).toBeGreaterThan(0);
     }
   });
@@ -84,6 +94,11 @@ describe('thresholds — derived per exercise, never global (07 §2.2)', () => {
 
 describe('ratingFor', () => {
   it('derives from an outcome plus the item stats in one call', () => {
-    expect(ratingFor({ ...base, elapsedMs: 1_000, productionType: true }, { type: 'type_translate_en', medianElapsedMs: 10_000 })).toBe(RATINGS.EASY);
+    expect(
+      ratingFor(
+        { ...base, elapsedMs: 1_000, productionType: true },
+        { type: 'type_translate_en', medianElapsedMs: 10_000 },
+      ),
+    ).toBe(RATINGS.EASY);
   });
 });

@@ -12,7 +12,9 @@ const DOC = readFileSync(join(ROOT, 'docs/06-DATABASE.md'), 'utf8');
 /** Every table name `docs/06` declares, in document order. */
 function docTables(): string[] {
   const sqlBlocks = [...DOC.matchAll(/```sql\n([\s\S]*?)\n```/g)].map((m) => m[1] ?? '');
-  return [...sqlBlocks.join('\n').matchAll(/CREATE TABLE (?:IF NOT EXISTS )?([a-z0-9_]+)/g)].map((m) => m[1] ?? '');
+  return [...sqlBlocks.join('\n').matchAll(/CREATE TABLE (?:IF NOT EXISTS )?([a-z0-9_]+)/g)].map(
+    (m) => m[1] ?? '',
+  );
 }
 
 function exportedTables(): string[] {
@@ -41,7 +43,11 @@ describe('the Drizzle schema against docs/06', () => {
   });
 
   it('hand-writes exactly the three partitioned tables, since pull omits them', () => {
-    expect([...PARTITIONED_TABLES].sort()).toEqual(['analytics_events', 'exercise_attempts', 'notification_sends']);
+    expect([...PARTITIONED_TABLES].sort()).toEqual([
+      'analytics_events',
+      'exercise_attempts',
+      'notification_sends',
+    ]);
     for (const t of PARTITIONED_TABLES) expect(docTables(), t).toContain(t);
   });
 
@@ -89,18 +95,29 @@ describe('the generated migration', () => {
     // The column is declared without the FK...
     expect(migration).toMatch(/host_ad_event_id\s+uuid/);
     // ...and the constraint is added later, not dropped (06 §0).
-    expect(migration).toMatch(/ALTER TABLE tournaments[\s\S]*?host_ad_event_id[\s\S]*?REFERENCES ad_events/);
+    expect(migration).toMatch(
+      /ALTER TABLE tournaments[\s\S]*?host_ad_event_id[\s\S]*?REFERENCES ad_events/,
+    );
   });
 
   it('numbers migrations so filename order is apply order', () => {
-    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();
+    const files = readdirSync(MIGRATIONS)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
     expect(files[0]).toBe('0001_initial.sql');
     for (const f of files) expect(f, f).toMatch(/^\d{4}_[a-z0-9_]+\.sql$/);
   });
 
   it('enforces append-only on all six ledgers named in CLAUDE.md §5', () => {
     const sql = readFileSync(join(MIGRATIONS, '0002_append_only_enforcement.sql'), 'utf8');
-    for (const t of ['xp_events', 'gp_events', 'srs_reviews', 'wallet_transactions', 'audit_log', 'tree_word_journal']) {
+    for (const t of [
+      'xp_events',
+      'gp_events',
+      'srs_reviews',
+      'wallet_transactions',
+      'audit_log',
+      'tree_word_journal',
+    ]) {
       expect(sql, t).toContain(`'${t}'`);
     }
   });

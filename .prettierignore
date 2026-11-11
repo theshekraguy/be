@@ -4,5 +4,15 @@ build
 coverage
 .turbo
 .expo
-packages/db/src/generated
-docs/legacy
+
+# Prose owned by the founder. Prettier reflows Markdown tables and prose, which would
+# bury a real change to a document in hundreds of lines of rewrapping — and these are
+# the source of truth that code is checked against (`06 §0`), so their diffs have to
+# stay readable.
+docs/
+PLAN.md
+CLAUDE.md
+README.md
+
+# Generated from docs/06-DATABASE.md by tools/extract-schema.mjs.
+packages/db/migrations/

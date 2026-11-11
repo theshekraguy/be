@@ -1,7 +1,12 @@
-import { Injectable, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
+import {
+  Injectable,
+  type CallHandler,
+  type ExecutionContext,
+  type NestInterceptor,
+} from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
-import type { Observable} from 'rxjs';
+import type { Observable } from 'rxjs';
 import { from, of, switchMap, tap } from 'rxjs';
 import { AppError } from '../errors/app-error.js';
 import { IDEMPOTENT_METADATA, type IdempotencyStore } from './idempotency.types.js';
@@ -36,7 +41,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     if (key === null || key.length < 8) {
       throw new AppError('IDEMPOTENCY_KEY_REQUIRED', {
-        detail: 'This endpoint awards a reward and requires an Idempotency-Key header of at least 8 characters',
+        detail:
+          'This endpoint awards a reward and requires an Idempotency-Key header of at least 8 characters',
       });
     }
 

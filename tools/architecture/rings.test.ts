@@ -38,32 +38,132 @@ const RING_RULES = ['boundaries/dependencies', 'no-restricted-imports'] as const
 
 const PROBES: readonly Probe[] = [
   // ── outward imports must be blocked, in BOTH import spellings ────────────────
-  { from: `packages/tokens/${SCRATCH}`, importSpecifier: '@boro/db', expect: 'blocked', why: 'ring 0 may not reach ring 3' },
-  { from: `packages/tokens/${SCRATCH}`, importSpecifier: '../../db/src/index.js', expect: 'blocked', why: 'the same violation spelled as a relative path' },
-  { from: `packages/tokens/${SCRATCH}`, importSpecifier: '@boro/learning-engine', expect: 'blocked', why: 'ring 0 may not reach ring 1' },
-  { from: `packages/schemas/${SCRATCH}`, importSpecifier: '@boro/learning-engine', expect: 'blocked', why: 'ring 0 may not reach ring 1' },
-  { from: `packages/learning-engine/${SCRATCH}`, importSpecifier: '@boro/db', expect: 'blocked', why: 'the domain is pure: no database' },
-  { from: `packages/learning-engine/${SCRATCH}`, importSpecifier: '../../db/src/index.js', expect: 'blocked', why: 'relative path out of the domain' },
-  { from: `packages/learning-engine/${SCRATCH}`, importSpecifier: '../../ui/src/index.js', expect: 'blocked', why: 'the domain may not reach delivery' },
-  { from: `packages/db/${SCRATCH}`, importSpecifier: '@boro/api', expect: 'blocked', why: 'packages/* may NEVER import apps/*' },
-  { from: `packages/db/${SCRATCH}`, importSpecifier: '../../../apps/api/src/main.js', expect: 'blocked', why: 'the same, as a relative path' },
+  {
+    from: `packages/tokens/${SCRATCH}`,
+    importSpecifier: '@boro/db',
+    expect: 'blocked',
+    why: 'ring 0 may not reach ring 3',
+  },
+  {
+    from: `packages/tokens/${SCRATCH}`,
+    importSpecifier: '../../db/src/index.js',
+    expect: 'blocked',
+    why: 'the same violation spelled as a relative path',
+  },
+  {
+    from: `packages/tokens/${SCRATCH}`,
+    importSpecifier: '@boro/learning-engine',
+    expect: 'blocked',
+    why: 'ring 0 may not reach ring 1',
+  },
+  {
+    from: `packages/schemas/${SCRATCH}`,
+    importSpecifier: '@boro/learning-engine',
+    expect: 'blocked',
+    why: 'ring 0 may not reach ring 1',
+  },
+  {
+    from: `packages/learning-engine/${SCRATCH}`,
+    importSpecifier: '@boro/db',
+    expect: 'blocked',
+    why: 'the domain is pure: no database',
+  },
+  {
+    from: `packages/learning-engine/${SCRATCH}`,
+    importSpecifier: '../../db/src/index.js',
+    expect: 'blocked',
+    why: 'relative path out of the domain',
+  },
+  {
+    from: `packages/learning-engine/${SCRATCH}`,
+    importSpecifier: '../../ui/src/index.js',
+    expect: 'blocked',
+    why: 'the domain may not reach delivery',
+  },
+  {
+    from: `packages/db/${SCRATCH}`,
+    importSpecifier: '@boro/api',
+    expect: 'blocked',
+    why: 'packages/* may NEVER import apps/*',
+  },
+  {
+    from: `packages/db/${SCRATCH}`,
+    importSpecifier: '../../../apps/api/src/main.js',
+    expect: 'blocked',
+    why: 'the same, as a relative path',
+  },
 
   // ── the domain is pure (CLAUDE.md §3.2) ─────────────────────────────────────
-  { from: `packages/learning-engine/${SCRATCH}`, importSpecifier: 'drizzle-orm', expect: 'blocked', why: 'no database client in the engine' },
-  { from: `packages/learning-engine/${SCRATCH}`, importSpecifier: '@nestjs/common', expect: 'blocked', why: 'no framework in the engine' },
-  { from: `packages/learning-engine/${SCRATCH}`, importSpecifier: 'react-native', expect: 'blocked', why: 'no UI framework in the engine' },
+  {
+    from: `packages/learning-engine/${SCRATCH}`,
+    importSpecifier: 'drizzle-orm',
+    expect: 'blocked',
+    why: 'no database client in the engine',
+  },
+  {
+    from: `packages/learning-engine/${SCRATCH}`,
+    importSpecifier: '@nestjs/common',
+    expect: 'blocked',
+    why: 'no framework in the engine',
+  },
+  {
+    from: `packages/learning-engine/${SCRATCH}`,
+    importSpecifier: 'react-native',
+    expect: 'blocked',
+    why: 'no UI framework in the engine',
+  },
 
   // ── inward imports must be allowed ──────────────────────────────────────────
-  { from: `apps/api/${SCRATCH}`, importSpecifier: '@boro/db', expect: 'allowed', why: 'delivery may use an adapter' },
-  { from: `apps/api/${SCRATCH}`, importSpecifier: '@boro/learning-engine', expect: 'allowed', why: 'delivery may use the domain' },
-  { from: `apps/api/${SCRATCH}`, importSpecifier: '@boro/schemas', expect: 'allowed', why: 'everything may use the contracts' },
-  { from: `packages/db/${SCRATCH}`, importSpecifier: '@boro/schemas', expect: 'allowed', why: 'an adapter may use the contracts' },
+  {
+    from: `apps/api/${SCRATCH}`,
+    importSpecifier: '@boro/db',
+    expect: 'allowed',
+    why: 'delivery may use an adapter',
+  },
+  {
+    from: `apps/api/${SCRATCH}`,
+    importSpecifier: '@boro/learning-engine',
+    expect: 'allowed',
+    why: 'delivery may use the domain',
+  },
+  {
+    from: `apps/api/${SCRATCH}`,
+    importSpecifier: '@boro/schemas',
+    expect: 'allowed',
+    why: 'everything may use the contracts',
+  },
+  {
+    from: `packages/db/${SCRATCH}`,
+    importSpecifier: '@boro/schemas',
+    expect: 'allowed',
+    why: 'an adapter may use the contracts',
+  },
 
   // ── intra-package imports must never be caught ──────────────────────────────
-  { from: `packages/db/${SCRATCH}`, importSpecifier: './client.js', expect: 'allowed', why: 'same directory' },
-  { from: 'packages/db/src/schema/__arch_probe__.ts', importSpecifier: '../client.js', expect: 'allowed', why: 'one level up, same package' },
-  { from: 'packages/learning-engine/src/scoring/__tests__/__arch_probe__.ts', importSpecifier: '../../constants.js', expect: 'allowed', why: 'two levels up from a co-located test, same package' },
-  { from: 'packages/learning-engine/src/srs/__arch_probe__.ts', importSpecifier: '../rng.js', expect: 'allowed', why: 'sibling directory, same package' },
+  {
+    from: `packages/db/${SCRATCH}`,
+    importSpecifier: './client.js',
+    expect: 'allowed',
+    why: 'same directory',
+  },
+  {
+    from: 'packages/db/src/schema/__arch_probe__.ts',
+    importSpecifier: '../client.js',
+    expect: 'allowed',
+    why: 'one level up, same package',
+  },
+  {
+    from: 'packages/learning-engine/src/scoring/__tests__/__arch_probe__.ts',
+    importSpecifier: '../../constants.js',
+    expect: 'allowed',
+    why: 'two levels up from a co-located test, same package',
+  },
+  {
+    from: 'packages/learning-engine/src/srs/__arch_probe__.ts',
+    importSpecifier: '../rng.js',
+    expect: 'allowed',
+    why: 'sibling directory, same package',
+  },
 ];
 
 const written = new Set<string>();
@@ -124,7 +224,10 @@ describe('the ring dependency rule is enforced, not merely configured', () => {
     it(`${verb} ${probe.from.split('/').slice(0, 2).join('/')} -> ${probe.importSpecifier} (${probe.why})`, () => {
       const hits = violationsFor(probe);
       if (probe.expect === 'blocked') {
-        expect(hits, `expected a ring violation but lint was clean — ${probe.why}`).not.toHaveLength(0);
+        expect(
+          hits,
+          `expected a ring violation but lint was clean — ${probe.why}`,
+        ).not.toHaveLength(0);
       } else {
         expect(hits, `expected no ring violation — ${probe.why}`).toHaveLength(0);
       }
@@ -161,10 +264,22 @@ describe('the boundaries plugin is wired to its current API', () => {
     const settings = config.settings as { 'boundaries/elements'?: { pattern: string }[] };
     const patterns = (settings['boundaries/elements'] ?? []).map((e) => e.pattern);
     for (const pkg of [
-      'packages/tokens', 'packages/schemas', 'packages/learning-engine', 'packages/db',
-      'packages/api-client', 'packages/analytics', 'packages/speech', 'packages/config',
-      'packages/content-kit', 'packages/ui', 'packages/forest-scene', 'packages/i18n',
-      'packages/testing', 'apps/api', 'apps/admin', 'apps/mobile',
+      'packages/tokens',
+      'packages/schemas',
+      'packages/learning-engine',
+      'packages/db',
+      'packages/api-client',
+      'packages/analytics',
+      'packages/speech',
+      'packages/config',
+      'packages/content-kit',
+      'packages/ui',
+      'packages/forest-scene',
+      'packages/i18n',
+      'packages/testing',
+      'apps/api',
+      'apps/admin',
+      'apps/mobile',
     ]) {
       expect(patterns, `${pkg} has no element classification`).toContain(`${pkg}/**`);
     }

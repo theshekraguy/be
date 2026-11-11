@@ -7,7 +7,15 @@ export interface SessionSummary {
   readonly completed: boolean;
   readonly mistakes: number;
   readonly comboMultiplierAvg: number;
-  readonly mode: 'normal' | 'practice' | 'legendary' | 'timed' | 'review' | 'repair' | 'checkpoint' | 'placement';
+  readonly mode:
+    | 'normal'
+    | 'practice'
+    | 'legendary'
+    | 'timed'
+    | 'review'
+    | 'repair'
+    | 'checkpoint'
+    | 'placement';
   readonly isFirstSessionToday: boolean;
 }
 

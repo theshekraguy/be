@@ -170,7 +170,9 @@ describe('the problem filter maps every error shape', () => {
   });
 
   it('carries retryAfterSeconds on a rate limit', async () => {
-    expect((await app.inject({ method: 'GET', url: '/v1/err/rate-limited' })).json().retryAfterSeconds).toBe(42);
+    expect(
+      (await app.inject({ method: 'GET', url: '/v1/err/rate-limited' })).json().retryAfterSeconds,
+    ).toBe(42);
   });
 
   it('reports Zod issue paths rather than a generic failure', async () => {

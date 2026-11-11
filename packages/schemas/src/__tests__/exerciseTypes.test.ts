@@ -31,7 +31,14 @@ describe('the exercise type catalogue', () => {
   it('never classifies a multiple choice as a production type (07 §2.2)', () => {
     // EASY is only awarded on production types. A fast tap on a 3-option MCQ is not
     // evidence of strong memory, and treating it as such inflates intervals.
-    for (const t of ['mcq_text', 'mcq_image', 'mcq_audio', 'match_pairs', 'label_image', 'collocation_pick'] as const) {
+    for (const t of [
+      'mcq_text',
+      'mcq_image',
+      'mcq_audio',
+      'match_pairs',
+      'label_image',
+      'collocation_pick',
+    ] as const) {
       expect(isProductionType(t), t).toBe(false);
     }
   });
@@ -52,7 +59,13 @@ describe('the exercise type catalogue', () => {
     // 20 §6.1 names what is NOT in v0.1. Speech and writing cost money per call.
     const mvp = new Set<string>(MVP_EXERCISE_TYPES);
     for (const t of SPEAKING_EXERCISE_TYPES) expect(mvp.has(t), t).toBe(false);
-    for (const t of ['write_sentence', 'write_paragraph', 'write_essay', 'mcq_image', 'label_image'] as const) {
+    for (const t of [
+      'write_sentence',
+      'write_paragraph',
+      'write_essay',
+      'mcq_image',
+      'label_image',
+    ] as const) {
       expect(mvp.has(t), t).toBe(false);
     }
   });

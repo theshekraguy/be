@@ -104,7 +104,9 @@ export function evaluateSequential(): CheckRow[] {
 }
 
 function format(r: CheckRow): string {
-  return r.unit === 'ratio' ? `${String(r.measured).padStart(6)}:1` : `ΔE ${String(r.measured).padStart(5)}`;
+  return r.unit === 'ratio'
+    ? `${String(r.measured).padStart(6)}:1`
+    : `ΔE ${String(r.measured).padStart(5)}`;
 }
 
 function main(): void {
@@ -132,7 +134,9 @@ function main(): void {
   }
 
   if (blocking.length > 0) {
-    console.error(`\n${blocking.length} contrast violation(s). See docs/04-DESIGN-SYSTEM.md §3.4 and §3.6.`);
+    console.error(
+      `\n${blocking.length} contrast violation(s). See docs/04-DESIGN-SYSTEM.md §3.4 and §3.6.`,
+    );
     for (const b of blocking) console.error(`  - ${b.name}: ${format(b).trim()} (min ${b.min})`);
     process.exit(1);
   }

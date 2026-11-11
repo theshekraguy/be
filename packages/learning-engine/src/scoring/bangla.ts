@@ -53,9 +53,9 @@ export function normalizeBn(s: string): string {
  * forms are in Unicode's composition-exclusion list. A per-character map silently
  * misses all three.
  */
-const VARIANT_TO_CANONICAL: ReadonlyArray<readonly [string, string]> = EQUIV_CLASSES
-  .flatMap((cls) => cls.slice(1).map((v) => [v, cls[0] as string] as const))
-  .sort((a, b) => b[0].length - a[0].length);
+const VARIANT_TO_CANONICAL: ReadonlyArray<readonly [string, string]> = EQUIV_CLASSES.flatMap(
+  (cls) => cls.slice(1).map((v) => [v, cls[0] as string] as const),
+).sort((a, b) => b[0].length - a[0].length);
 
 /** U+09CD, the virama that binds a conjunct. */
 const HASANTA = '\u09CD';

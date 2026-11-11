@@ -167,6 +167,12 @@ export {
   treeVisual,
 } from './forest/tree.js';
 export type { TreeVisual } from './forest/tree.js';
-export { VIGOUR_FLOOR, VIGOUR_FULL, daysToFullVigour, recoverVigour, wiltVigour } from './forest/wilt.js';
+export {
+  VIGOUR_FLOOR,
+  VIGOUR_FULL,
+  daysToFullVigour,
+  recoverVigour,
+  wiltVigour,
+} from './forest/wilt.js';
 export { forestScore } from './forest/forestScore.js';
 export type { Forest, ScoredTree } from './forest/forestScore.js';

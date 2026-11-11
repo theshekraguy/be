@@ -21,7 +21,12 @@ export const I_KAR_VECTORS: readonly BanglaVector[] = [
   { label: 'i-kar for ii-kar', given: 'নদি', targets: ['নদী'], expect: 'spelling' },
   { label: 'ii-kar for i-kar', given: 'আমী', targets: ['আমি'], expect: 'spelling' },
   { label: 'both kars correct', given: 'নদী', targets: ['নদী'], expect: 'exact' },
-  { label: 'i-kar in a longer word', given: 'বাংলাদেশি', targets: ['বাংলাদেশী'], expect: 'spelling' },
+  {
+    label: 'i-kar in a longer word',
+    given: 'বাংলাদেশি',
+    targets: ['বাংলাদেশী'],
+    expect: 'spelling',
+  },
 ];
 
 /** 2. The three sibilants, and ু/ূ while we are here. */
@@ -49,14 +54,34 @@ export const HASANTA_VECTORS: readonly BanglaVector[] = [
 
 /** 4. Romanised (Avro-style phonetic) input. */
 export const ROMANISED_VECTORS: readonly BanglaVector[] = [
-  { label: 'the doc’s own example', given: 'ami bhat khai', targets: ['আমি ভাত খাই'], expect: 'transliterated' },
+  {
+    label: 'the doc’s own example',
+    given: 'ami bhat khai',
+    targets: ['আমি ভাত খাই'],
+    expect: 'transliterated',
+  },
   { label: 'single word', given: 'ami', targets: ['আমি'], expect: 'transliterated' },
   { label: 'aspirated consonant', given: 'bhat', targets: ['ভাত'], expect: 'transliterated' },
   { label: 'u-kar', given: 'tumi', targets: ['তুমি'], expect: 'transliterated' },
   { label: 'inherent vowel', given: 'kolom', targets: ['কলম'], expect: 'transliterated' },
-  { label: 'trailing o as o-kar (ambiguous)', given: 'bhalo', targets: ['ভালো'], expect: 'transliterated' },
-  { label: 'ch read as chh (ambiguous)', given: 'mach', targets: ['মাছ'], expect: 'transliterated' },
-  { label: 'oi as independent vowel (ambiguous)', given: 'boi', targets: ['বই'], expect: 'transliterated' },
+  {
+    label: 'trailing o as o-kar (ambiguous)',
+    given: 'bhalo',
+    targets: ['ভালো'],
+    expect: 'transliterated',
+  },
+  {
+    label: 'ch read as chh (ambiguous)',
+    given: 'mach',
+    targets: ['মাছ'],
+    expect: 'transliterated',
+  },
+  {
+    label: 'oi as independent vowel (ambiguous)',
+    given: 'boi',
+    targets: ['বই'],
+    expect: 'transliterated',
+  },
   { label: 'the brand itself', given: 'ilish', targets: ['ইলিশ'], expect: 'transliterated' },
   { label: 'ja', given: 'bazar', targets: ['বাজার'], expect: 'transliterated' },
   { label: 'syllable separator', given: "b'i", targets: ['বই'], expect: 'transliterated' },

@@ -22,11 +22,15 @@ describe('environment validation — 05 §10', () => {
   it('refuses to boot without a database URL', () => {
     // A server that boots half-configured fails later, under load, looking like a bug
     // in whatever happened to touch the missing value first.
-    expect(() => loadEnv({ JWT_SECRET: 'x'.repeat(32) } as NodeJS.ProcessEnv)).toThrow(/DATABASE_URL/);
+    expect(() => loadEnv({ JWT_SECRET: 'x'.repeat(32) } as NodeJS.ProcessEnv)).toThrow(
+      /DATABASE_URL/,
+    );
   });
 
   it('refuses a JWT secret short enough to brute-force', () => {
-    expect(() => loadEnv({ ...MINIMAL, JWT_SECRET: 'short' } as NodeJS.ProcessEnv)).toThrow(/JWT_SECRET/);
+    expect(() => loadEnv({ ...MINIMAL, JWT_SECRET: 'short' } as NodeJS.ProcessEnv)).toThrow(
+      /JWT_SECRET/,
+    );
   });
 
   it('gives neither DATABASE_URL nor JWT_SECRET a default', () => {
@@ -46,7 +50,9 @@ describe('environment validation — 05 §10', () => {
   });
 
   it('treats only the literal string "false" as disabling cron', () => {
-    expect(loadEnv({ ...MINIMAL, ENABLE_CRON: 'false' } as NodeJS.ProcessEnv).ENABLE_CRON).toBe(false);
+    expect(loadEnv({ ...MINIMAL, ENABLE_CRON: 'false' } as NodeJS.ProcessEnv).ENABLE_CRON).toBe(
+      false,
+    );
     expect(loadEnv({ ...MINIMAL, ENABLE_CRON: 'yes' } as NodeJS.ProcessEnv).ENABLE_CRON).toBe(true);
   });
 
@@ -56,12 +62,16 @@ describe('environment validation — 05 §10', () => {
   });
 
   it('rejects a malformed problem base URL', () => {
-    expect(() => loadEnv({ ...MINIMAL, PROBLEM_BASE_URL: 'not-a-url' } as NodeJS.ProcessEnv)).toThrow();
+    expect(() =>
+      loadEnv({ ...MINIMAL, PROBLEM_BASE_URL: 'not-a-url' } as NodeJS.ProcessEnv),
+    ).toThrow();
   });
 
   it('names every offending variable in one message, not just the first', () => {
     // An operator fixing a misconfigured deploy should not have to iterate.
-    expect(() => loadEnv({ PORT: 'x', LOG_LEVEL: 'shout' } as NodeJS.ProcessEnv)).toThrow(/DATABASE_URL[\s\S]*JWT_SECRET/);
+    expect(() => loadEnv({ PORT: 'x', LOG_LEVEL: 'shout' } as NodeJS.ProcessEnv)).toThrow(
+      /DATABASE_URL[\s\S]*JWT_SECRET/,
+    );
   });
 });
 
@@ -84,7 +94,11 @@ describe('the Zod validation pipe — CLAUDE.md §5', () => {
       const e = err as ValidationError;
       expect(e.code).toBe('VALIDATION_FAILED');
       expect(e.status).toBe(422);
-      expect(e.fields?.map((f) => f.path).sort()).toEqual(['clientStartedAt', 'lessonId', 'tzOffsetMinutes']);
+      expect(e.fields?.map((f) => f.path).sort()).toEqual([
+        'clientStartedAt',
+        'lessonId',
+        'tzOffsetMinutes',
+      ]);
     }
   });
 

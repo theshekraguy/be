@@ -30,7 +30,10 @@ const FAMILY_BY_ROLE: Record<FontRole, { latin: string; bangla: string }> = {
 };
 
 /** `script` picks the family AND the line height — Bangla needs the taller one. */
-export function textStyle(token: TypeToken, script: 'latin' | 'bangla' = 'latin'): ResolvedTextStyle {
+export function textStyle(
+  token: TypeToken,
+  script: 'latin' | 'bangla' = 'latin',
+): ResolvedTextStyle {
   const t = typography[token];
   const isBangla = script === 'bangla' && t.lineHeightBn !== null;
   const family = FAMILY_BY_ROLE[t.role as FontRole][isBangla ? 'bangla' : 'latin'];

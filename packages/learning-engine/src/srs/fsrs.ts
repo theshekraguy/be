@@ -1,6 +1,14 @@
 import { State, createEmptyCard, fsrs, generatorParameters, type Card as LibCard } from 'ts-fsrs';
 import { C } from '../constants.js';
-import { RATINGS, type Card, type CardState, type Rating, type ReviewLogEntry, type ScheduleResult, type SrsConfig } from './types.js';
+import {
+  RATINGS,
+  type Card,
+  type CardState,
+  type Rating,
+  type ReviewLogEntry,
+  type ScheduleResult,
+  type SrsConfig,
+} from './types.js';
 
 /**
  * The `ts-fsrs` adapter — deliberately the only file in the repo that imports it.
@@ -162,9 +170,10 @@ export function scheduleCard(
         }
       : raw;
 
-  const matured = card.maturedAt === null
-    && LIB_TO_STATE[next.state] === 'review'
-    && next.scheduled_days >= C.srs.maturityDays;
+  const matured =
+    card.maturedAt === null &&
+    LIB_TO_STATE[next.state] === 'review' &&
+    next.scheduled_days >= C.srs.maturityDays;
 
   const becameLeech = next.lapses >= C.srs.leechLapses && card.lapses < C.srs.leechLapses;
 
