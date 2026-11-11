@@ -41,7 +41,7 @@ const DATABASE_URL = process.env['DATABASE_URL'];
  * including a cascade from `users` — so "clean up afterwards" is not available here
  * (and that is DBQ5: account deletion does not currently work at all).
  */
-let LEARNER = SEED_IDS.devUser;
+let LEARNER: string = SEED_IDS.devUser;
 
 const describeDb = DATABASE_URL === undefined ? describe.skip : describe;
 
