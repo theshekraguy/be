@@ -9,6 +9,7 @@ import {
 } from '../contrast/perceptual.js';
 import { palette, semantic } from '../colors.js';
 import { fontFamily, typography } from '../typography.js';
+import { BANGLA_FAMILIES, FONT_FACES, MOBILE_FAMILIES, allFaces, fontFace } from '../fontFaces.js';
 import { resolveTheme, textStyle } from '../exporters/native.js';
 
 describe('contrast primitives', () => {
@@ -220,20 +221,20 @@ describe('the native exporter', () => {
     const latin = textStyle('body-l', 'latin');
     const bangla = textStyle('body-l', 'bangla');
     expect(bangla.lineHeight).toBeGreaterThan(latin.lineHeight);
-    expect(bangla.fontFamily).toBe(fontFamily.uiBangla);
-    expect(latin.fontFamily).toBe(fontFamily.uiLatin);
+    expect(bangla.fontFamily).toBe(fontFace(fontFamily.uiBangla, 400));
+    expect(latin.fontFamily).toBe(fontFace(fontFamily.uiLatin, 400));
   });
 
   it('never resolves a Bangla run to a Latin family (04 §4.1)', () => {
-    const latinFaces = new Set<string>([
-      fontFamily.uiLatin,
-      fontFamily.displayLatin,
-      fontFamily.readLatin,
-    ]);
+    // Asserted by PREFIX, not set membership: a face name now carries its weight
+    // suffix, so `has('Inter_400Regular')` would be false for every input and the
+    // test would pass while Bangla rendered in Inter.
     for (const token of Object.keys(typography) as Array<keyof typeof typography>) {
       // Latin-only styles (IPA, hero numbers) legitimately keep their own face.
       if (typography[token].lineHeightBn === null) continue;
-      expect(latinFaces.has(textStyle(token, 'bangla').fontFamily), token).toBe(false);
+      const face = textStyle(token, 'bangla').fontFamily;
+      const family = face.slice(0, face.lastIndexOf('_'));
+      expect(BANGLA_FAMILIES, `${token} resolved to ${face}`).toContain(family);
     }
   });
 
@@ -244,8 +245,8 @@ describe('the native exporter', () => {
   });
 
   it('uses the IPA face for phonetics, in both scripts', () => {
-    expect(textStyle('ipa', 'latin').fontFamily).toBe(fontFamily.ipa);
-    expect(textStyle('ipa', 'bangla').fontFamily).toBe(fontFamily.ipa);
+    expect(textStyle('ipa', 'latin').fontFamily).toBe(fontFace(fontFamily.ipa, 400));
+    expect(textStyle('ipa', 'bangla').fontFamily).toBe(fontFace(fontFamily.ipa, 400));
   });
 
   it('resolves both themes to a full set of string values', () => {
@@ -257,5 +258,57 @@ describe('the native exporter', () => {
         expect(v.length, k).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('font faces (04 §4.1)', () => {
+  it('resolves a family and weight to the asset name @expo-google-fonts ships', () => {
+    expect(fontFace(fontFamily.uiLatin, 600)).toBe('Inter_600SemiBold');
+    expect(fontFace(fontFamily.displayBangla, 700)).toBe('BalooDa2_700Bold');
+    expect(fontFace(fontFamily.readBangla, 400)).toBe('NotoSerifBengali_400Regular');
+  });
+
+  it('emits a face, never a bare family, so Android cannot fake a weight', () => {
+    for (const token of Object.keys(typography) as Array<keyof typeof typography>) {
+      for (const script of ['latin', 'bangla'] as const) {
+        expect(textStyle(token, script).fontFamily, token).toMatch(
+          /^[A-Za-z0-9]+_(400Regular|500Medium|600SemiBold|700Bold)$/,
+        );
+      }
+    }
+  });
+
+  it('declares every face the type scale actually asks for', () => {
+    // The real guard: if a token asks for Baloo 500 and we ship only 600/700, the
+    // fallback hides it. This asserts no token needs a fallback at all.
+    const shipped = new Set(allFaces(Object.keys(FONT_FACES) as never));
+    for (const token of Object.keys(typography) as Array<keyof typeof typography>) {
+      for (const script of ['latin', 'bangla'] as const) {
+        const style = textStyle(token, script);
+        const want = `${style.fontFamily.slice(0, style.fontFamily.lastIndexOf('_'))}_${
+          { 400: '400Regular', 500: '500Medium', 600: '600SemiBold', 700: '700Bold' }[
+            style.fontWeight as '400' | '500' | '600' | '700'
+          ]
+        }`;
+        expect(shipped, `${token}/${script} wants ${want}`).toContain(want);
+        expect(style.fontFamily, `${token}/${script} fell back`).toBe(want);
+      }
+    }
+  });
+
+  it('falls back to a heavier face rather than to another family', () => {
+    // Baloo ships 600/700 only (`04 §4.1`). A 400 request must stay in Baloo.
+    expect(fontFace(fontFamily.displayLatin, 400)).toBe('Baloo2_600SemiBold');
+    // And a request above everything shipped takes the heaviest, not a Latin face.
+    expect(fontFace(fontFamily.readBangla, 700)).toBe('NotoSerifBengali_400Regular');
+  });
+
+  it('keeps the admin-only mono face out of the mobile bundle (04 §4.1)', () => {
+    expect(MOBILE_FAMILIES).not.toContain(fontFamily.mono);
+    expect(allFaces()).not.toContain('JetBrainsMono_400Regular');
+    // 15 faces: Baloo2 2, BalooDa2 2, Inter 4, HindSiliguri 4, SourceSerif4 1,
+    // NotoSerifBengali 1, CharisSIL 1. Hardcoded as a bundle-size tripwire — the
+    // APK budget is 45 MB (`04 §7.1`) and Bangla faces cannot be subset.
+    expect(allFaces().length).toBe(15);
   });
 });

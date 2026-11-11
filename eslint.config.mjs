@@ -1,6 +1,7 @@
 // @ts-check
 import tseslint from 'typescript-eslint';
 import boundaries from 'eslint-plugin-boundaries';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 /**
  * The dependency rule (CLAUDE.md §3.1) is lint-enforced here, not just documented.
@@ -22,7 +23,17 @@ const RINGS = {
 };
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/build/**', '**/coverage/**', '**/.turbo/**', '**/.expo/**', '**/*.d.ts', 'packages/db/src/generated/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/build/**',
+      '**/coverage/**',
+      '**/.turbo/**',
+      '**/.expo/**',
+      '**/*.d.ts',
+      'packages/db/src/generated/**',
+    ],
+  },
 
   tseslint.configs.recommended,
 
@@ -61,7 +72,9 @@ export default tseslint.config(
         { type: 'shared', pattern: 'packages/i18n/**' },
         { type: 'shared', pattern: 'packages/testing/**' },
       ],
-      'boundaries/files': [{ pattern: ['**/__tests__/**', '**/*.test.*', '**/*.spec.*'], category: 'test' }],
+      'boundaries/files': [
+        { pattern: ['**/__tests__/**', '**/*.test.*', '**/*.spec.*'], category: 'test' },
+      ],
     },
     rules: {
       /**
@@ -140,12 +153,33 @@ export default tseslint.config(
                 'Import another package by its name (@boro/<name>), not by a relative path — a relative path bypasses the ring rule (CLAUDE.md §3.1).',
             },
             {
-              group: ['**/apps/*', '../../../apps/**', '../../../../apps/**', '@boro/api', '@boro/mobile', '@boro/admin'],
+              group: [
+                '**/apps/*',
+                '../../../apps/**',
+                '../../../../apps/**',
+                '@boro/api',
+                '@boro/mobile',
+                '@boro/admin',
+              ],
               message: 'packages/* may never import apps/* (CLAUDE.md §3.1).',
             },
           ],
         },
       ],
+    },
+  },
+
+  /**
+   * React component code. The hooks rules are not style: a conditional hook or a
+   * stale dependency array is a correctness bug, and Reanimated's `useAnimatedStyle`
+   * silently degrades without an explicit dependency array outside Metro.
+   */
+  {
+    files: ['packages/ui/**/*.{ts,tsx}', 'apps/mobile/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
 
@@ -156,21 +190,33 @@ export default tseslint.config(
     rules: {
       'no-restricted-globals': [
         'error',
-        { name: 'fetch', message: 'The engine is pure: no I/O. Take data as an argument (CLAUDE.md §3.2).' },
+        {
+          name: 'fetch',
+          message: 'The engine is pure: no I/O. Take data as an argument (CLAUDE.md §3.2).',
+        },
         { name: 'process', message: 'The engine is pure: no environment access.' },
         { name: 'setTimeout', message: 'The engine is pure: no timers. Inject a Clock.' },
         { name: 'setInterval', message: 'The engine is pure: no timers. Inject a Clock.' },
       ],
       'no-restricted-properties': [
         'error',
-        { object: 'Date', property: 'now', message: 'The engine is pure: inject a Clock instead of Date.now() (CLAUDE.md §7).' },
-        { object: 'Math', property: 'random', message: 'The engine is pure: take a seed instead of Math.random() (CLAUDE.md §3.2).' },
+        {
+          object: 'Date',
+          property: 'now',
+          message: 'The engine is pure: inject a Clock instead of Date.now() (CLAUDE.md §7).',
+        },
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'The engine is pure: take a seed instead of Math.random() (CLAUDE.md §3.2).',
+        },
       ],
       'no-restricted-syntax': [
         'error',
         {
           selector: "NewExpression[callee.name='Date'][arguments.length=0]",
-          message: 'The engine is pure: `new Date()` reads the wall clock. Inject a Clock (CLAUDE.md §3.2).',
+          message:
+            'The engine is pure: `new Date()` reads the wall clock. Inject a Clock (CLAUDE.md §3.2).',
         },
       ],
       /**
@@ -184,8 +230,21 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@nestjs/*', 'fastify', 'react', 'react-native', 'drizzle-orm', 'pg', 'postgres', 'axios', '@boro/db', '@boro/api-client', '@boro/ui'],
-              message: 'The engine is pure: no framework, database or network imports (CLAUDE.md §3.2).',
+              group: [
+                '@nestjs/*',
+                'fastify',
+                'react',
+                'react-native',
+                'drizzle-orm',
+                'pg',
+                'postgres',
+                'axios',
+                '@boro/db',
+                '@boro/api-client',
+                '@boro/ui',
+              ],
+              message:
+                'The engine is pure: no framework, database or network imports (CLAUDE.md §3.2).',
             },
             {
               group: ['../../*/src/**', '../../../packages/**', '../../../../packages/**'],

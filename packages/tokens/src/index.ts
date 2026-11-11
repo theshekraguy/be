@@ -10,8 +10,20 @@ export {
 } from './typography.js';
 export type { TypeToken, TypeStyle, FontRole } from './typography.js';
 
+export {
+  FONT_WEIGHT_FACE,
+  FONT_FACES,
+  BANGLA_FAMILIES,
+  MOBILE_FAMILIES,
+  fontFace,
+  allFaces,
+} from './fontFaces.js';
+export type { FontWeight, FontFamilyName } from './fontFaces.js';
+
 export { space, layout, radius, elevation, breakpoints } from './space.js';
 export type { SpaceStep, RadiusToken, ElevationToken, Breakpoint } from './space.js';
+
+export { LITE_MODE, PERF_BUDGET } from './perf.js';
 
 export { spring, duration, easing, moment, haptics } from './motion.js';
 export type { SpringToken, DurationToken, HapticToken } from './motion.js';

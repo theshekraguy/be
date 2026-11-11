@@ -4,6 +4,7 @@
  */
 import { semantic, type SemanticToken, type ThemeName } from '../colors.js';
 import { fontFamily, typography, type FontRole, type TypeToken } from '../typography.js';
+import { fontFace, type FontFamilyName, type FontWeight } from '../fontFaces.js';
 import { radius, space, layout } from '../space.js';
 
 export interface ResolvedTextStyle {
@@ -20,7 +21,7 @@ export interface ResolvedTextStyle {
  * role to `FontRole` is a compile error here until it is handled — the families are
  * not interchangeable, and Bangla must never fall back to a Latin face (`04 §4.1`).
  */
-const FAMILY_BY_ROLE: Record<FontRole, { latin: string; bangla: string }> = {
+const FAMILY_BY_ROLE: Record<FontRole, { latin: FontFamilyName; bangla: FontFamilyName }> = {
   display: { latin: fontFamily.displayLatin, bangla: fontFamily.displayBangla },
   ui: { latin: fontFamily.uiLatin, bangla: fontFamily.uiBangla },
   read: { latin: fontFamily.readLatin, bangla: fontFamily.readBangla },
@@ -39,7 +40,10 @@ export function textStyle(
   const family = FAMILY_BY_ROLE[t.role as FontRole][isBangla ? 'bangla' : 'latin'];
 
   const style: ResolvedTextStyle = {
-    fontFamily: family,
+    // The registered FACE, not the bare family: Android does not synthesise a
+    // weight from a family name, so `{ fontFamily: 'Inter', fontWeight: '600' }`
+    // renders the regular face with fake bold. See `fontFaces.ts`.
+    fontFamily: fontFace(family, t.fontWeight as FontWeight),
     fontSize: t.fontSize,
     lineHeight: isBangla && t.lineHeightBn !== null ? t.lineHeightBn : t.lineHeight,
     fontWeight: String(t.fontWeight),

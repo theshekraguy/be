@@ -1,0 +1,45 @@
+{
+  "name": "@boro/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build -o storybook-static"
+  },
+  "dependencies": {
+    "@boro/i18n": "workspace:*",
+    "@boro/tokens": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-native": ">=0.88",
+    "react-native-reanimated": ">=4",
+    "react-native-svg": ">=15"
+  },
+  "devDependencies": {
+    "@storybook/react-native-web-vite": "10.6.7",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "@vitest/coverage-v8": "5.1.0",
+    "jsdom": "31.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-svg": "15.16.1",
+    "react-native-web": "0.21.4",
+    "storybook": "10.6.7",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0",
+    "@storybook/react": "10.6.7"
+  }
+}
