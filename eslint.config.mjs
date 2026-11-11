@@ -170,6 +170,15 @@ export default tseslint.config(
   },
 
   /**
+   * Metro and Babel config are CommonJS by contract — Metro loads them with
+   * `require`, before any transform, so they cannot be ESM.
+   */
+  {
+    files: ['apps/mobile/metro.config.js', 'apps/mobile/babel.config.js'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+
+  /**
    * React component code. The hooks rules are not style: a conditional hook or a
    * stale dependency array is a correctness bug, and Reanimated's `useAnimatedStyle`
    * silently degrades without an explicit dependency array outside Metro.
@@ -272,7 +281,8 @@ export default tseslint.config(
       '**/*.config.{ts,js,mjs}',
       'packages/*/src/**/check.ts',
       'packages/*/scripts/**/*.ts',
-      'apps/*/scripts/**/*.ts',
+      'apps/*/scripts/**/*.{ts,mjs}',
+      'tools/**/*.mjs',
     ],
     rules: {
       'no-console': 'off',

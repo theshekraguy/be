@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { HapticsProvider, ThemeProvider } from '@boro/ui';
+import { FONT_ASSETS } from '../src/fonts/fonts';
+import { playHaptic } from '../src/platform/haptics';
+import { analytics, startAnalyticsSession } from '../src/analytics/analytics';
+
+// Held until the fonts are registered. Showing a frame of Latin fallback and then
+// swapping to Hind Siliguri is the FOUT `04 §4.1` bundles fonts to avoid.
+void SplashScreen.preventAutoHideAsync();
+
+/**
+ * TanStack Query for server state (`05 §3.1`). The defaults are set for Dhaka 3G
+ * rather than a desk: data stays fresh for a minute so a back-navigation does not
+ * refetch, and a failed query retries twice before surfacing.
+ */
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 60_000, retry: 2, refetchOnWindowFocus: false },
+  },
+});
+
+export default function RootLayout(): React.ReactElement | null {
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+  const [sessionStarted, setSessionStarted] = useState(false);
+
+  useEffect(() => {
+    if (sessionStarted) return;
+    startAnalyticsSession();
+    setSessionStarted(true);
+  }, [sessionStarted]);
+
+  const onReady = useCallback(() => {
+    void SplashScreen.hideAsync();
+    analytics.emit('app.session_started', { coldStart: true, startupMs: 0 });
+  }, []);
+
+  useEffect(() => {
+    // A font that fails to register is not a reason to hold the splash screen
+    // forever — the learner gets the app with a system face rather than nothing.
+    if (fontsLoaded || fontError !== null) onReady();
+  }, [fontsLoaded, fontError, onReady]);
+
+  if (!fontsLoaded && fontError === null) return null;
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider appearance="system">
+        <HapticsProvider play={playHaptic}>
+          <StatusBar style="auto" />
+          <Stack screenOptions={{ headerShown: false }} />
+        </HapticsProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+}

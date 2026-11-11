@@ -39,12 +39,21 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # ⚠️ NOT YET IMPLEMENTED. The golden-image comparison needs `packages/ui` and
-      # the bundled Bangla fonts, which are T-006/T-007 — neither exists yet. The
-      # workflow is committed now so the gate is in place the moment the fonts land,
-      # rather than being remembered afterwards.
+      # The CI-runnable half, and the one that catches the realistic failure.
+      # HarfBuzz is the shaper Android uses, so if a conjunct does not collapse to a
+      # single glyph here it will not render as a ligature on a phone either. This
+      # catches a subset Bangla face, or a family swapped for one without the
+      # Bengali shaping features — after which every conjunct in the app decomposes
+      # into letters with visible hasantas.
+      - name: Conjunct shaping against the bundled fonts
+        run: pnpm --filter @boro/mobile test
+
+      # ⚠️ STILL OUTSTANDING: the pixel comparison. `11 §8.3` asks for golden images
+      # per target OS version, which needs an emulator or a device — shaping proves
+      # the shaper picks the conjunct glyphs, not that Android 10 positions them
+      # correctly at every size. Until this exists, no build has passed §8.3 in full.
       #
-      # When it lands it must render, at minimum, the exact string from `11 §8.3`:
+      # It must render, at minimum, the exact string from `11 §8.3`:
       #   ক্ষ ঙ্গ ষ্ট হ্ম ন্ত্র স্ত্র ক্ত দ্ধ র্ক ক্‌ ০১২৩৪৫৬৭৮৯ শুদ্ধ উচ্চারণ অনুশীলন।
       # in every text style, and compare against committed goldens per target OS.
       - name: Conjunct golden images
@@ -52,7 +61,7 @@ jobs:
           if pnpm --filter @boro/ui run --if-present test:golden 2>/dev/null; then
             echo "golden-image test ran"
           else
-            echo "::warning::The Bangla conjunct golden-image test (11 §8.3) is not implemented yet."
+            echo "::warning::The pixel half of the Bangla conjunct test (11 §8.3) is not implemented."
+            echo "::warning::Shaping is verified in CI; per-OS rendering needs an emulator or device."
             echo "::warning::It is a RELEASE BLOCKER and must exist before any build reaches a learner."
-            echo "::warning::Blocked on T-006/T-007 (apps/mobile and packages/ui, which bundle the fonts)."
           fi

@@ -91,6 +91,38 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # ── The Android JS bundle. Metro resolution in a pnpm workspace is its own class
+  # of failure: it typechecks and then fails to bundle, so an export is the only
+  # thing that proves the app builds. It also measures what actually went into it.
+  mobile-bundle:
+    name: android bundle · font budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Exports the bundle, then asserts the bundled font set is exactly the faces
+      # `packages/tokens` declares. Importing a font package by its root pulls every
+      # weight and italic it ships — 62 TTFs instead of 15, tens of megabytes
+      # against the 45 MB APK budget (04 §7.1).
+      - name: Export and check the bundle
+        run: pnpm --filter @boro/mobile run build
+
+      - name: Upload the export metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-bundle-metadata
+          path: apps/mobile/.expo/export/metadata.json
+          retention-days: 7
+          if-no-files-found: ignore
+
   # ── The migration against a real Postgres. docs/20 §5: Postgres only, no Redis. ─
   migrate:
     name: migration dry-run
