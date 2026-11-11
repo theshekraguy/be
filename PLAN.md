@@ -44,6 +44,7 @@ docs/
   21-CONTENT-SOURCING.md         Exact sources + licences + runnable pipeline to fill the database
   22-MVP-TASKS.md                73 ordered, agent-sized tasks with acceptance criteria
   23-GETTING-STARTED.md          Day 1, the agent working rhythm, honest time estimates, the Play gate
+  24-PROGRESS.md                 What is built and what verifies it; decisions taken outside these docs
 ```
 
 > **Building v0.1? Start at [`docs/20-MVP-SCOPE.md`](docs/20-MVP-SCOPE.md), then live in

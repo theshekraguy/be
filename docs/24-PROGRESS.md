@@ -1,0 +1,158 @@
+# 24 · Progress and handoff
+
+> **Read this second**, after `PLAN.md` and before `22-MVP-TASKS.md`. It is the state of the build:
+> what exists, what is verified and by what, what is deliberately missing, and every decision taken
+> that is not written in `docs/01`–`13` or `20`–`23`.
+>
+> **Keep it current.** A session that lands a task updates §2's row and, if it decided anything the
+> docs do not cover, adds a row to §5. A stale progress file is worse than none — the next agent will
+> trust it.
+
+**Last updated:** 2026-11-11 · **Head:** `feat(mobile): add the Expo app shell with every font bundled`
+· **13 commits, 768 tests.**
+
+---
+
+## 1. Where this stands in one paragraph
+
+The foundation is built and the vertical slice is not. Every ring-0 and ring-1 package exists and is
+tested hard — tokens, schemas, the full 125-table database, the pure learning engine, i18n, analytics.
+The API boots with `problem+json` and idempotency but serves only `/health`. The mobile app builds a
+real Android bundle, renders Bangla correctly and mounts the design system, but no learner can do
+anything in it yet. **T-008 — one `mcq_text` exercise seeded, served and answered — is the next task
+and the first point where all four layers meet.** Nothing has been run on a physical Android phone,
+which `22 §12` requires for anything user-facing.
+
+---
+
+## 2. Task status
+
+Task ids are `22-MVP-TASKS.md`'s. "Verified by" is literal — if it is not listed, it was not checked.
+
+| Task | State | Verified by | Not verified |
+|---|---|---|---|
+| T-001 monorepo scaffold | ✅ done | `pnpm install`, all 16 turbo tasks green | — |
+| T-002 `packages/tokens` | ✅ done | 59 tests, 100% statements; contrast + CIE Lab ΔE gate in CI | the palette on a real phone screen |
+| T-003 `packages/schemas` | ✅ done | 68 tests; all 30 exercise types as a discriminated union | — |
+| T-004 `packages/db` | ✅ done | 125 tables applied clean; 37 tests; `verify` 13/14 strict | **pgvector `hnsw` indexes never exercised**; applied on PG 16.15 with `06 §0`'s two shims, not PG 18 |
+| T-005 `apps/api` skeleton | ✅ done | 73 tests; problem+json, Zod pipe, idempotency interceptor | only `/health` exists; no auth, no learn routes |
+| T-023/024/025 engine core | ✅ done | 353 tests incl. the `11 §8.2` property tests | **no constant is tuned** — `07 §15` says every one is a reasoned default awaiting an A/B test |
+| T-035/040/041 XP, streak, hearts, GP, forest | ✅ done | part of the 353 | same |
+| T-009 CI + Actions | 🟡 partial | workflows, templates and a README are committed | **CI has never run** — see §7 |
+| T-060 `packages/analytics` | ✅ done | 32 tests, 96.6% | no sink is wired; events go to `nullSink` |
+| T-061 `packages/i18n` | ✅ done | 48 tests; bn/en parity is a compile error | no learner has read a string of it |
+| T-007 `packages/ui` | ✅ done | 60 tests, 94.8%; `storybook build` compiles every story | **native rendering** — tested through `react-native-web` in jsdom |
+| T-006 `apps/mobile` | ✅ done | 38 tests; a real Metro export + font-budget check | **everything visual.** No screen, font, frame budget or cold start has run on a device |
+| **T-008 one exercise end to end** | ⬜ **next** | — | — |
+| T-011→T-018 content pipeline | ⬜ not started | — | fetch steps need network the container's allowlist blocks |
+| T-070→T-074 admin CMS | ⬜ not started | — | — |
+
+---
+
+## 3. How to run things
+
+```bash
+pnpm install                      # pnpm 10, node 22.19 (.nvmrc)
+pnpm lint && pnpm typecheck       # 16 workspace tasks
+pnpm test                         # 768 tests
+pnpm format:check
+
+pnpm --filter @boro/tokens tokens:contrast     # the 04 §3.4 gate
+pnpm --filter @boro/db db:migrate -- --dry-run # one transaction, rolled back
+pnpm --filter @boro/db db:verify -- --strict   # counts every object against docs/06
+pnpm --filter @boro/ui storybook                # both themes, 100/130/200% type, lite, reduced motion
+pnpm --filter @boro/mobile build                # real Metro export + font budget check
+```
+
+`DATABASE_URL` is the only variable anything needs so far. **Never commit a `.env`.**
+
+---
+
+## 4. What each package is for
+
+| Package | Ring | Holds | Watch out for |
+|---|---|---|---|
+| `packages/tokens` | 0 | colour, type, space, motion, **font faces**, perf thresholds | imports nothing; `textStyle` emits a FACE (`Inter_600SemiBold`), never a bare family |
+| `packages/schemas` | 0 | every DTO, the 57 problem codes, all 30 exercise types | a change here bumps the API version |
+| `packages/learning-engine` | 1 | FSRS, θ/IRT, XP, streak, hearts, GP, forest, selection | **pure** — no clock, no RNG, no I/O; lint-enforced |
+| `packages/db` | 3 | Drizzle schema for 125 tables, migrations, partitions | schema files are generated from `docs/06` by `tools/extract-schema.mjs` — edit the doc, re-run, don't hand-patch |
+| `packages/i18n` | 3 | bn + en catalogue, problem-code copy, Bangla numerals | `en` is typed `Record<BnKey, string>`, so a missing translation will not compile |
+| `packages/analytics` | 3 | 40-event typed registry, sinks | `emit()` will not compile for an unregistered name |
+| `packages/ui` | 4 | primitives, theme provider, lite mode | the theme provider lives here, not in the app — see §5 |
+| `apps/api` | 2/4 | NestJS on Fastify | only `/health` |
+| `apps/mobile` | 4 | Expo SDK 58 + Expo Router | local imports are EXTENSIONLESS here, unlike `packages/*` — see §5 |
+
+---
+
+## 5. Decisions taken that are not in the docs
+
+Each of these was forced by something real. If one is wrong, change it — but read the reason first.
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| P1 | `textStyle` emits a registered face name, not a family | Android does not synthesise weights: `{fontFamily:'Inter', fontWeight:'600'}` loads Regular and fakes bold, which is worse on conjuncts than on Latin | `packages/tokens/src/fontFaces.ts` |
+| P2 | `Text` splits mixed-script runs into one node per script | `04 §4.1` prescribes a CSS font stack, which React Native has no equivalent for. Without this, Bangla inside a Latin run falls to an OS font and loses `lineHeightBn` | `packages/ui/src/text/script.ts` |
+| P3 | দাড়ি (U+0964) is treated as neutral, not Bangla | It lives in the DEVANAGARI block. Classifying it by block put the Bangla full stop in Inter | same |
+| P4 | The theme provider lives in `packages/ui` | The primitives need the theme at render time and `packages/*` may never import `apps/*` (§3.1). `apps/mobile` mounts it | `packages/ui/src/theme/` |
+| P5 | Haptics are injected into `packages/ui`, not imported | A device module is a ring-3 adapter concern (§3.3). The MVP implementation is inert | `apps/mobile/src/platform/haptics.ts` |
+| P6 | Fonts are imported by per-weight subpath | The package root re-exports every weight and italic; importing it bundled **62 TTFs instead of 15** | `apps/mobile/src/fonts/fonts.ts` |
+| P7 | `disableHierarchicalLookup` stays OFF in Metro | The usual monorepo setting, but pnpm's isolated store needs the upward walk — with it on, `react-native` cannot resolve its own `invariant` | `apps/mobile/metro.config.js` |
+| P8 | A Metro resolver rewrites `.js` specifiers to their `.ts` source | `packages/*` use the `.js` suffix TS and Node ESM want; Metro will not map it | same |
+| P9 | `apps/mobile` local imports are extensionless | Metro resolves extensionless; the `.js` convention stays in `packages/*` | same |
+| P10 | `react-native-svg` is stubbed in the web test and story pipelines | Its entry reaches Flow-typed RN internals the `react-native-web` alias does not cover | `packages/ui/src/__tests__/svgWeb.tsx` |
+| P11 | `eslint-plugin-react-hooks` added with both rules as errors | Not style: Reanimated's `useAnimatedStyle` throws outside Metro without an explicit dependency array | `eslint.config.mjs` |
+| P12 | The buffered analytics sink is bounded at 500, oldest dropped | A week offline is normal under I2; progress lives in Postgres regardless | `packages/analytics/src/sinks.ts` |
+| P13 | `apps/mobile` coverage threshold is 0, with reasons recorded | Nothing here runs outside Metro yet; testing no-ops would raise the number and prove nothing. **Raise to 70 when T-008 lands.** | `apps/mobile/vitest.config.ts` |
+| P14 | Five of my own analytics event names were renamed | They lacked an object and broke `05 §11.1`'s `domain.object_action` convention | `packages/analytics/src/events.ts` |
+
+---
+
+## 6. Defects found and fixed — so they are not reintroduced
+
+All of these were mine unless marked. Each has a test now.
+
+| What | Why it mattered |
+|---|---|
+| `clientTs` alone is not a total order | Two reviews in the same millisecond replayed differently, so `11 §8.2`'s "replay reproduces the card" was false. Fixed with a `sequence` tiebreaker — **`11 §8.2` should say "(clientTs, id) order"** |
+| `updateTheta` dropped the prior precision | One 50/50 item moved θ by 1.7 and saturated the ±0.35 session cap on the *first* item of every session, so θ ratcheted regardless of evidence |
+| `ts-fsrs@6` ignores `maximum_interval` on `fsrs().next()` | An `EASY` on a very late card returned 375 days against a 365 policy. Clamped in the adapter |
+| `isExpired('')` returned true | `Number('') === 0`. The partition prune step would have **dropped a partition it could not identify** |
+| The migration dry run rolled back per migration | `0002` could not see `0001`'s tables on a fresh DB, so CI would have failed for its own reasons |
+| The ring dependency rule enforced nothing | Three holes at once: a v5 API that matched nothing, `checkAllOrigins` needed for pnpm symlinks, and relative paths unchecked. `tools/architecture/rings.test.ts` now runs ESLint as a subprocess and proves it |
+| `breakTypeRuns` could not fix a run it had passed | Found by a property test with a 6+5+1 queue |
+| `levenshtein` measured UTF-16 length before splitting code points | Would have over-penalised Bangla conjuncts |
+| `canonicalizeBn` missed ড়/ঢ়/য় | Bangla nukta forms are composition-excluded, so they are 2 code points under NFC |
+| A 5xx `HttpException` message leaked as `detail` | An upstream error string reached the client. `detail` is 4xx-only now |
+| `name in EVENTS` walked the prototype chain | A client posting `{"name":"toString"}` passed the registry check and crashed on `.safeParse` |
+| Importing a font package root | 62 TTFs in the APK instead of 15 |
+| The "Bangla never resolves to a Latin family" test went vacuous | Once faces carried a weight suffix, set membership was false for every input — it would have passed while Bangla rendered in Inter |
+
+---
+
+## 7. Blocked, and on whom
+
+| Blocker | Owner | Detail |
+|---|---|---|
+| **GitHub access** | founder | The repo exists at `sagormahtab/boro-eilish`, but the Claude GitHub App was installed with "Only select repositories" and does not include it. Fix: **github.com/settings/installations → Claude → Repository access → add `boro-eilish`**. Until then 13 commits are unpushed and **CI has never run once** |
+| **Physical Android phone** | founder | `22 §12` requires one for anything user-facing. T-006 and T-007 are complete by every other measure and unverified on this one |
+| **`11 §8.3` golden images** | — | A **release blocker**. The shaping half now runs in CI (HarfBuzz, all 8 conjuncts, all 3 Bangla families). The pixel comparison per OS version needs an emulator or device and does not exist |
+| DSQ1–DSQ5 | founder | `04 §11.1`. **DSQ4 first** — `§3.4` tells feature code to put white on `kelp.600`, which is 4.43:1 and fails AA |
+| DBQ1, DBQ4 | founder | `06 §17`. Both have verified migrations written and deliberately **not applied** (`0003`, `0004`, `.proposed`). DBQ4 is the one that bites: without `learning_steps`, cards never graduate, so the Forest never fills |
+| AQ4, AQ7 | founder | `07 §15.1`. AQ7 is FSRS-5 vs FSRS-6 and changes learner-visible scheduling |
+| Doc wording | founder | `06 §0` lists five append-only ledgers, `CLAUDE.md §5` lists six; `11 §8.2` needs "(clientTs, id) order"; `PLAN.md §10`'s object counts are stale (DBQ3) |
+
+---
+
+## 8. What to do next, in order
+
+1. **T-008** — one `mcq_text` end to end. Seed the minimum content rows, add
+   `POST /v1/learn/lesson-sessions` and `.../answers` (idempotent, engine-scored, `srs_reviews`
+   appended before the card is derived), and a mobile screen that answers it. Raise P13's coverage
+   threshold to 70 in the same PR.
+2. **T-009 finish** — once GitHub access lands: push, open the issue board from `22`, let CI run.
+3. **T-026/T-027** — the real lesson session and review queue, on T-008's foundation.
+4. **T-011→T-018** — the content pipeline. Licensing is I5 territory; read `21 §2` before fetching
+   anything.
+
+Before starting any of them: `PLAN.md`, then `20-MVP-SCOPE.md`, then your task's **Read** column in
+`22-MVP-TASKS.md`, then this file.

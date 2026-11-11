@@ -40,7 +40,7 @@ touches; the set is split so you don't have to load all of it.
 
 | Task | Read |
 |---|---|
-| **Any MVP task** | `20-MVP-SCOPE.md` → `22-MVP-TASKS.md` (your task's row) → this file |
+| **Any MVP task** | `20-MVP-SCOPE.md` → `22-MVP-TASKS.md` (your task's row) → `24-PROGRESS.md` → this file |
 | A screen or component | `04-DESIGN-SYSTEM.md` → `03-FEATURES.md` (the feature) |
 | An API endpoint | `05-ARCHITECTURE.md §4` → `06-DATABASE.md` |
 | A migration | `06-DATABASE.md` (incl. `§0` conventions) |
@@ -379,4 +379,5 @@ API conventions ........... docs/05 §4.3          Schema + indexes ............
 Every constant ............ docs/07 §14           Entitlements ...................... docs/08 §6
 Content quality gates ..... docs/09 §4            Definition of Done ................ docs/22 §12
 Agent conventions, in full  docs/11               Mnemonic style guide .............. docs/13 §4.2
+What is built, and verified  docs/24              Decisions not in the docs .......... docs/24 §5
 ```
