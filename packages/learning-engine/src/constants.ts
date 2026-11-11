@@ -1,0 +1,173 @@
+/**
+ * Every numeric constant in the product — `07 §14`.
+ *
+ * CLAUDE.md R5: this file and `packages/tokens` are the only places a number lives.
+ * A threshold inlined in a feature is a threshold nobody can tune and nobody can find.
+ *
+ * Changing any of these requires a founder-visible note in `10-ROADMAP.md`.
+ * `07 §15` lists which are reasoned defaults awaiting an A/B test rather than tuned
+ * values — which is all of them, as of v0.1.
+ */
+export const C = {
+  srs: {
+    /** `07 §2.4`: a card matures the first time it is scheduled this far out. */
+    maturityDays: 21,
+    requestRetention: 0.9,
+    maxInterval: 365,
+    /** `07 §2.6`: auto-suspend and re-teach rather than keep flogging the card. */
+    leechLapses: 8,
+    maxReviewsPerSession: 40,
+    personaliseAfterReviews: 400,
+  },
+  ability: {
+    thetaMin: -3.5,
+    thetaMax: 3.5,
+    damp: 0.85,
+    maxSessionDelta: 0.35,
+    placementSeStop: 0.35,
+    placementMaxItems: 25,
+    placementCeilingBand: 'medium',
+    placementCeilingSub: 3,
+  },
+  selection: {
+    /** `07 §5.1`: high enough to feel competent, low enough to produce real learning. */
+    targetSuccess: 0.85,
+    successBandLow: 0.8,
+    successBandHigh: 0.88,
+    minItems: 12,
+    maxItems: 18,
+    maxSameTypeRun: 2,
+  },
+  speech: {
+    freeDailyQuota: 20,
+    superDailyQuota: 200,
+    minObsForDisplay: 4,
+    ewmaAlpha: 0.25,
+    weakThreshold: 65,
+    strongThreshold: 80,
+  },
+  writing: { freeDailyQuota: 2, superDailyQuota: 20, maxFixesShown: 3, humanSpotCheckRate: 0.05 },
+  xp: { perCorrect: 2, completion: 10, perfect: 10, comboStart: 5, comboMax: 1.5, firstToday: 5 },
+  goals: { casual: 25, regular: 50, serious: 110, intense: 170 },
+  hearts: {
+    max: 5,
+    /** 2.5 hours per heart — softer than Duolingo's 5 h (`02 §5.4`). */
+    refillMs: 9_000_000,
+    /** A heart is lost only on the SECOND wrong attempt: first mistakes are learning. */
+    loseOnAttemptNo: 2,
+    newUserGraceDays: 3,
+  },
+  streak: {
+    repairWindowHours: 48,
+    freeRepairEveryDays: 30,
+    repairCostPearls: 100,
+    atRiskHourLocal: 20.5,
+    maxVacationDaysPerYear: 14,
+  },
+  gp: { dailyCap: 110, subCaps: { review: 30, speaking: 5, writing: 2 } },
+  forest: {
+    /** Six stages. At a realistic 55–65 GP/day a tree completes in ~44 days. */
+    stageThresholds: [0, 60, 200, 600, 1400, 2600],
+    /** I4: vigour never goes below this. The tree wilts; it never dies. */
+    vigourFloor: 40,
+    recoverPerDay: 10,
+  },
+  league: { divisionSize: 30, promote: 7, demote: 5, tiers: 8, minDivisionSize: 10 },
+  tournament: {
+    targetSuccess: 0.75,
+    sharedReviewRatio: 0.6,
+    recentExposureHours: 48,
+    liveMinPlayers: 2,
+    liveMaxPlayers: 10,
+    windowMinPlayers: 2,
+    windowMaxPlayers: 30,
+    itemCounts: [10, 15, 20, 30],
+    defaultItemCount: 15,
+    durationsS: [120, 180, 300],
+    lobbyExpiryMin: 15,
+    maxWindowHours: 24,
+    countdownRevealLeadS: 10,
+    correctBase: 100,
+    maxSpeedBonus: 50,
+    streakEvery: 5,
+    streakBonus: 50,
+    handicapMultiplier: 1.25,
+    nearBuzzerFraction: 0.7,
+    hostWindowDays: 7,
+    freeHostPerWindow: 3,
+    maxAdGrantsPerWindow: 3,
+    poolHeadroom: 3,
+    defaultTopic: 'mixed',
+    pearls: { first: 25, second: 15, third: 10, finish: 5, host: 5 },
+    maxInvitesPerTournament: 30,
+    streakQualifyingItems: 10,
+    elapsedDivergenceRatio: 0.75,
+    groupMissThreshold: 0.5,
+  },
+  notify: {
+    maxPushPerDay: 2,
+    maxEmailPerWeek: 4,
+    defaultHourLocal: 19,
+    sendTimeMinSessions: 20,
+    quietStart: 0,
+    quietEnd: 6,
+  },
+  integrity: {
+    voidAtSeverity: 8,
+    reviewAtSeverity: 4,
+    fastResponsePctl: 0.15,
+    similarityThreshold: 0.95,
+  },
+} as const;
+
+/** GP weights — `07 §13.1`. `word_matured` is the heaviest term on purpose. */
+export const GP_WEIGHTS = {
+  lesson: 8,
+  perfect_lesson: 4,
+  review: 1,
+  word_matured: 12,
+  speaking: 3,
+  writing: 6,
+  daily_goal: 6,
+  all_quests: 5,
+  streak: 4,
+  milestone_exam: 60,
+  checkpoint: 15,
+} as const;
+
+/** Pearl sources — `07 §9.2`. */
+export const PEARLS = {
+  lessonComplete: 2,
+  perfectLessonBonus: 2,
+  dailyGoalMet: 5,
+  allThreeQuests: 15,
+  weeklyQuest: 40,
+  leagueTop3: 60,
+  league4to7: 35,
+  league8to10: 20,
+  streakMilestone: { 7: 25, 30: 75, 100: 200, 365: 500 },
+  rewardedAd: 8,
+  treeStageUp: 20,
+  treeCompleted: 150,
+} as const;
+
+/** Pearl sinks — `07 §9.2`. Economy is tuned by the cosmetic price band, not by
+ *  nerfing earnings. */
+export const PEARL_COSTS = {
+  heartRefill: 45,
+  streakFreeze: 100,
+  cosmeticMin: 120,
+  cosmeticMax: 600,
+  seasonalColourway: 800,
+  wagerStake: 50,
+} as const;
+
+/** `07 §13.4`. Species weights are what make a late tree worth more than an early one. */
+export const FOREST_SCORE = {
+  stageWeight: [0, 1, 3, 8, 18, 30],
+  speciesWeight: { hijol: 1.0, koroch: 1.4, sundari: 1.9, bot: 3.0 },
+} as const;
+
+/** `07 §13.2`. v0.1 authors hijol only (`20 §3.3`). */
+export const SPECIES_ORDER = ['hijol', 'koroch', 'sundari', 'bot'] as const;
+export type Species = (typeof SPECIES_ORDER)[number];

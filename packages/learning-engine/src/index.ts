@@ -1,0 +1,172 @@
+/**
+ * `packages/learning-engine` — ring 1, the DOMAIN. PURE.
+ *
+ * Every product rule lives here: FSRS scheduling, answer checking, ability
+ * estimation, item selection, XP, streaks, hearts, GP and the Forest.
+ *
+ * It runs TWICE — once on the server, once on the device while offline — and both
+ * runs must produce the identical result from identical inputs, or a learner's XP
+ * goes down after a sync. That is the worst bug this product can ship, and it is an
+ * architecture bug rather than a code bug (CLAUDE.md §3.2). Hence: no I/O, no
+ * `Date.now()`, no `Math.random()`, no framework imports, no database client, no
+ * `fetch`. Time comes from a `Clock`, randomness from a seed, data from arguments.
+ *
+ * Every function here returns the decision AND the events to persist; ring 2 writes
+ * them.
+ */
+
+export { C, GP_WEIGHTS, PEARLS, PEARL_COSTS, FOREST_SCORE, SPECIES_ORDER } from './constants.js';
+export type { Species } from './constants.js';
+
+export { fixedClock, systemClock } from './clock.js';
+export type { Clock } from './clock.js';
+
+export { hashSeed, mulberry32, shuffle } from './rng.js';
+export type { Rng } from './rng.js';
+
+// timing
+export {
+  OFFSET_JUMP_LIMIT_MINUTES,
+  OFFSET_JUMP_WINDOW_MS,
+  addDays,
+  checkOffsetJump,
+  daysBetween,
+  localDate,
+  localDateOf,
+  startOfLocalDayUtc,
+} from './timing/localDay.js';
+export type { LocalDate, OffsetJump } from './timing/localDay.js';
+
+// srs
+export { DEFAULT_SRS, newCard, replayReviews, scheduleCard } from './srs/fsrs.js';
+export { RATINGS } from './srs/types.js';
+export type {
+  Card,
+  CardDirection,
+  CardState,
+  ExerciseStats,
+  Outcome,
+  Rating,
+  ReviewLogEntry,
+  ScheduleResult,
+  SrsConfig,
+} from './srs/types.js';
+export { defaultMedian, deriveRating, ratingFor, thresholds } from './srs/rating.js';
+export type { ResponseThresholds } from './srs/rating.js';
+export { MATURITY_INTERVAL_DAYS, checkMaturity, l1ScaffoldingWithdrawn } from './srs/maturity.js';
+export {
+  DIRECTION_ORDER,
+  DIRECTION_TYPES,
+  NEW_CARDS_MAX,
+  NEW_CARDS_MIN,
+  isLeech,
+  maxNewCardsPerDay,
+  newCardsRemaining,
+  nextDirectionToIntroduce,
+  reintroduceLeech,
+} from './srs/cards.js';
+export type { DirectionAvailability } from './srs/cards.js';
+export { buildReviewQueue, overdueRatio } from './srs/load.js';
+export type { DueCard, QueueOptions, ReviewQueue } from './srs/load.js';
+
+// scoring
+export { normalizeEn, tokenizeEn } from './scoring/normalise.js';
+export { levenshtein, similarity } from './scoring/levenshtein.js';
+export { EN_FUZZY_THRESHOLD, exactMatch, fuzzyMatch } from './scoring/fuzzy.js';
+export {
+  BN_FUZZY_THRESHOLD,
+  EQUIV_CLASSES,
+  canonicalizeBn,
+  checkBnAnswer,
+  normalizeBn,
+} from './scoring/bangla.js';
+export { avroCandidates, avroToUnicode, looksRomanised } from './scoring/avro.js';
+export type { MatchKind, MatchResult } from './scoring/types.js';
+
+// ability
+export {
+  DAMP,
+  PRIOR,
+  RECENT_EXPOSURE_DAYS,
+  UNCALIBRATED_WEIGHT,
+  clampTheta,
+  overallTheta,
+  pCorrect,
+  standardError,
+  updateTheta,
+} from './ability/irt.js';
+export type { Ability, ScoredItem, ThetaUpdate, UpdateContext } from './ability/irt.js';
+export { RANK_NAME_KEYS, hilshaRank, rankBadge } from './ability/level.js';
+export type { HilshaRank, RankBadge, RankNameKey } from './ability/level.js';
+export {
+  EARLY_STOP_CONSECUTIVE_WRONG,
+  PLACEMENT_ITEM_COUNT,
+  placeSimple,
+} from './ability/placementSimple.js';
+export type { Band, PlacementResult } from './ability/types.js';
+
+// selection
+export {
+  ROLLING_WINDOW,
+  TARGET_SUCCESS,
+  TIER_SHIFT_CAP,
+  accuracyVerdict,
+  adaptWithinSession,
+  targetDifficulty,
+} from './selection/difficultyTarget.js';
+export type { SessionAdaptation } from './selection/difficultyTarget.js';
+export {
+  AUDIO_EVERY,
+  MAX_SAME_TYPE_RUN,
+  PRODUCTION_EVERY,
+  breakTypeRuns,
+  checkInterleaving,
+} from './selection/interleave.js';
+export type { Interleavable, InterleaveViolation } from './selection/interleave.js';
+
+// gamification
+export {
+  LEAGUE_EXCLUDED_XP_KINDS,
+  comboMultiplier,
+  countsTowardLeague,
+  dailyGoalXp,
+  sessionXp,
+} from './gamify/xp.js';
+export type { SessionSummary, XpBreakdown } from './gamify/xp.js';
+export {
+  EMPTY_STREAK,
+  MIN_REVIEWS_TO_QUALIFY,
+  applyRepair,
+  atRisk,
+  qualifies,
+  repairEligibility,
+  resolveStreak,
+} from './gamify/streak.js';
+export type { DayActivity, RepairEligibility, StreakState } from './gamify/streak.js';
+export {
+  REVIEWS_TO_HEAL,
+  applyWrongAttempt,
+  currentHearts,
+  grantUnlimited,
+  heartsEnabled,
+  nextRefillAt,
+  refill,
+  spendHeart,
+} from './gamify/hearts.js';
+export type { HeartLoss, HeartsContext, HeartsState } from './gamify/hearts.js';
+
+// forest
+export { EMPTY_DAY, computeDailyGp, gpHeadroom, sumGpEvents } from './forest/gp.js';
+export type { DayEvents, GpAward } from './forest/gp.js';
+export {
+  MAX_STAGE,
+  STAGE_THRESHOLDS,
+  crossedStage,
+  gpToNextStage,
+  speciesForOrdinal,
+  treeVisual,
+} from './forest/tree.js';
+export type { TreeVisual } from './forest/tree.js';
+export { VIGOUR_FLOOR, VIGOUR_FULL, daysToFullVigour, recoverVigour, wiltVigour } from './forest/wilt.js';
+export { forestScore } from './forest/forestScore.js';
+export type { Forest, ScoredTree } from './forest/forestScore.js';
