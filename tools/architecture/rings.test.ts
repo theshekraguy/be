@@ -214,9 +214,19 @@ function violationsFor(probe: Probe): string[] {
     .map((m) => m.ruleId as string);
 }
 
-afterAll(() => {
+/**
+ * Probe files are removed before the suite as well as after it. `afterAll` only
+ * knows about files THIS run wrote, so a run killed partway through leaves one
+ * behind — and a stale `__arch_probe__.ts` importing `@boro/db` then breaks
+ * `pnpm build` in an unrelated package, which is a confusing way to find out.
+ */
+function removeProbes(): void {
+  for (const probe of PROBES) rmSync(join(ROOT, probe.from), { force: true });
   for (const f of written) rmSync(f, { force: true });
-});
+}
+
+beforeAll(removeProbes);
+afterAll(removeProbes);
 
 describe('the ring dependency rule is enforced, not merely configured', () => {
   for (const probe of PROBES) {

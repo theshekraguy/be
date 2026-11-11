@@ -72,6 +72,7 @@ export const en: Record<BnKey, string> = {
 
   // ── review ──────────────────────────────────────────────────────────────────
   'review.todaysSet': "Today's {{count}}",
+  'review.nextDue': 'Next review',
   'review.noneDue': 'Reviews done for today',
   'review.mistakeLedger': 'Mistake ledger',
   'review.mistakeGroup': '{{label}} — {{count}}',
@@ -109,6 +110,7 @@ export const en: Record<BnKey, string> = {
   // ── errors ──────────────────────────────────────────────────────────────────
   'error.offline': 'No internet. You can keep going with what you have downloaded',
   'error.syncPending': 'Your progress will save as soon as you are back online',
+  'error.retry': 'Try again',
   'error.generic': 'Something went wrong. Please try again',
   'error.rateLimited': 'That was a bit fast. Try again in {{seconds}} seconds',
   'error.sessionExpired': 'Please sign in again',

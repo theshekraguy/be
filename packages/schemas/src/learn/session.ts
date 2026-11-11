@@ -1,19 +1,26 @@
 import { z } from 'zod';
-import { IsoDateTime, LocalDate, SkillKey, TzOffsetMinutes, Uuid } from '../common/primitives.js';
+import {
+  CardState,
+  IsoDateTime,
+  LocalDate,
+  SkillKey,
+  TzOffsetMinutes,
+  Uuid,
+} from '../common/primitives.js';
 import { Exercise } from '../content/exercise.js';
 
 /** Lesson session DTOs — `05 §4.4`. All three mutations require `Idempotency-Key`. */
 
-export const SessionMode = z.enum([
-  'normal',
-  'practice',
-  'legendary',
-  'timed',
-  'review',
-  'repair',
-  'checkpoint',
-  'placement',
-]);
+/**
+ * The six values `session_mode` accepts in the database (`06 §7`). This list is one
+ * of the three-sources-of-truth sets `CLAUDE.md §3.5` governs: the DB enum, this Zod
+ * enum and the doc must move together.
+ *
+ * `05 §4.4` shows only `normal | practice | legendary` on the create-session body,
+ * which is the subset that endpoint accepts; `lab`, `review` and `journey` sessions
+ * are created by their own surfaces.
+ */
+export const SessionMode = z.enum(['normal', 'practice', 'legendary', 'lab', 'review', 'journey']);
 export type SessionMode = z.infer<typeof SessionMode>;
 
 /** Why an item is in the queue. Drives the UI label and the GP/XP attribution. */
@@ -119,7 +126,7 @@ export const SrsUpdate = z.object({
   stability: z.number().min(0),
   difficulty: z.number().min(1).max(10),
   due: IsoDateTime,
-  state: z.enum(['new', 'learning', 'review', 'relearning']),
+  state: CardState,
   scheduledDays: z.number().min(0),
   /** `07 §2.4`: true the FIRST time a card is scheduled >= 21 days out. Once, ever. */
   maturedNow: z.boolean(),

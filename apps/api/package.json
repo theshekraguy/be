@@ -18,6 +18,7 @@
     "@boro/learning-engine": "workspace:*",
     "@boro/schemas": "workspace:*",
     "@fastify/helmet": "13.2.0",
+    "@fastify/static": "10.1.10",
     "@nestjs/common": "12.4.2",
     "@nestjs/config": "12.1.1",
     "@nestjs/core": "12.4.2",

@@ -83,6 +83,7 @@ export const bn = {
   /** `07 §2.6`: show today's capped set, never the full backlog. */
   'review.todaysSet': 'আজকের {{count}}টা',
   'review.noneDue': 'আজ রিভিউ শেষ',
+  'review.nextDue': 'পরের রিভিউ',
   'review.mistakeLedger': 'ভুলের খাতা',
   'review.mistakeGroup': '{{label}} — {{count}}টা',
 
@@ -120,6 +121,7 @@ export const bn = {
   'error.offline': 'ইন্টারনেট নেই। যেটুকু নামানো আছে, সেটুকু চালিয়ে যেতে পারো',
   'error.syncPending': 'অগ্রগতি সেভ হবে — ইন্টারনেট এলেই',
   'error.generic': 'কিছু একটা গড়বড় হলো। আরেকবার চেষ্টা করো',
+  'error.retry': 'আবার চেষ্টা করো',
   'error.rateLimited': 'একটু দ্রুত হয়ে গেছে। {{seconds}} সেকেন্ড পরে আবার করো',
   'error.sessionExpired': 'আবার লগইন করতে হবে',
   'error.lessonLocked': 'এই পাঠটা এখনো খোলেনি। আগের পাঠ শেষ করো',

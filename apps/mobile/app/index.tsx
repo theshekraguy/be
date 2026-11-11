@@ -1,6 +1,8 @@
 import { ScrollView } from 'react-native';
+import { Link } from 'expo-router';
 import { Button, Card, HStack, Icon, Stack, Text, useTheme } from '@boro/ui';
 import { translate as t } from '@boro/i18n';
+import { SEED_LESSON_ID } from '../src/api/config';
 
 /**
  * The shell screen for T-006. It exists to prove the stack end to end — fonts,
@@ -35,7 +37,10 @@ export default function Home(): React.ReactElement {
             <Icon name="leaf" color="success/text" />
             <Text token="num-stat">১২</Text>
           </HStack>
-          <Button variant="slab" size="lg" label={t('lesson.continue')} haptic="buttonPress" />
+          {/* T-008's slice: the seeded lesson. The real path screen is T-036. */}
+          <Link href={`/lesson/${SEED_LESSON_ID}`} asChild>
+            <Button variant="slab" size="lg" label={t('lesson.start')} haptic="buttonPress" />
+          </Link>
         </Stack>
       </Card>
 

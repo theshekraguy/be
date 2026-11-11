@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  CardState,
   IdempotencyKey,
   IsoDateTime,
   LocalisedText,
@@ -15,8 +16,6 @@ import { SrsUpdate } from './session.js';
 /** FSRS ratings. The learner never sees these words; they are derived (`07 §2.2`). */
 export const FsrsRating = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 export type FsrsRating = z.infer<typeof FsrsRating>;
-
-export const CardState = z.enum(['new', 'learning', 'review', 'relearning']);
 
 /** `07 §2.3`: up to four cards per word sense, introduced progressively. */
 export const CardDirection = z.enum(['recognition', 'listening', 'production', 'speaking']);

@@ -68,6 +68,25 @@ jobs:
     name: test · coverage
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      # The API's integration tests talk to a real Postgres (`11 §6.2`, Postgres only
+      # for MVP). They SKIP when DATABASE_URL is unset rather than mocking the
+      # database — the things worth testing there are constraints and triggers, which
+      # a mock cannot show.
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: boro
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d boro"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/boro
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -76,6 +95,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      # The schema has to exist before the integration tests run. PG 18 + pgvector
+      # means no shims — `--allow-shims` is a local-development path only.
+      - name: Install extensions
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/postgres-extensions.sql
+
+      - name: Apply the schema
+        run: pnpm --filter @boro/db migrate
 
       # The engine floor is 95% and the property tests in docs/11 §8.2 are mandatory,
       # not optional — these are the invariants users notice.

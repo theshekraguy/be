@@ -1,6 +1,10 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { createDb, ping, type Database } from '@boro/db';
+import { systemClock } from '@boro/learning-engine';
 import { HealthController } from './modules/health/health.controller.js';
+import { LearnController } from './modules/learn/learn.controller.js';
+import { LearnService } from './modules/learn/learn.service.js';
+import { LEARN_SERVICE } from './modules/learn/learn.tokens.js';
 import { HealthService, type DatabaseProbe } from './modules/health/health.service.js';
 import { HEALTH_SERVICE } from './modules/health/health.tokens.js';
 import { MemoryIdempotencyStore } from './common/interceptors/memory-idempotency.store.js';
@@ -21,7 +25,10 @@ export class AppModule {
   static forRoot(env: Env, version: string): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController],
+      // The learn routes are only mounted when the development identity shim is on
+      // (T-008). With it off there is no unauthenticated way to reach a learner's
+      // cards at all, which is the property that matters until T-019 lands auth.
+      controllers: env.DEV_LEARNER_AUTH ? [HealthController, LearnController] : [HealthController],
       providers: [
         { provide: ENV, useValue: env },
         {
@@ -43,6 +50,15 @@ export class AppModule {
             const probe: DatabaseProbe = { ping: () => ping(db) };
             return new HealthService(probe, version);
           },
+          inject: [DATABASE],
+        },
+        {
+          provide: LEARN_SERVICE,
+          useFactory: (db: Database): LearnService =>
+            new LearnService(
+              db,
+              systemClock(() => Date.now()),
+            ),
           inject: [DATABASE],
         },
         MemoryIdempotencyStore,

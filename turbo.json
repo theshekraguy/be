@@ -11,10 +11,26 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
-    "lint": { "outputs": [] },
-    "test": { "dependsOn": ["^build"], "outputs": [] },
-    "test:coverage": { "dependsOn": ["^build"], "outputs": ["coverage/**"] },
-    "contrast": { "outputs": [] },
-    "dev": { "cache": false, "persistent": true }
-  }
+    "lint": {
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "env": ["DATABASE_URL"]
+    },
+    "test:coverage": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"],
+      "env": ["DATABASE_URL"]
+    },
+    "contrast": {
+      "outputs": []
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  },
+  "globalEnv": ["DATABASE_URL", "NODE_ENV", "CI"]
 }

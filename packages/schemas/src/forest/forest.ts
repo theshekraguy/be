@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IsoDateTime, Uuid } from '../common/primitives.js';
+import { CardState, IsoDateTime, Uuid } from '../common/primitives.js';
 import { paginated } from '../common/primitives.js';
 
 /** The Underwater Forest — `05 §4.4`, `07 §13`, `03 §7`. Ships FULL in v0.1. */
@@ -53,7 +53,7 @@ export const JournalEntry = z.object({
   glossBn: z.string(),
   maturedAt: IsoDateTime,
   /** The card's state now — this is how "words I've forgotten" is built. */
-  currentState: z.enum(['new', 'learning', 'review', 'relearning']),
+  currentState: CardState,
   /** True when the word has since lapsed, for the journal filter. */
   forgotten: z.boolean(),
 });

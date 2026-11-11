@@ -85,3 +85,16 @@ export type SkillKey = z.infer<typeof SkillKey>;
 export type Locale = z.infer<typeof Locale>;
 export type LocalisedText = z.infer<typeof LocalisedText>;
 export type CursorQuery = z.infer<typeof CursorQuery>;
+
+/**
+ * The five values `srs_state` accepts (`06 §7.1`). `suspended` belongs here: `07 §2.6`
+ * auto-suspends a card at 8 lapses and sends it to the Mistake Ledger, so a submit or
+ * a grade response can legitimately report it. One of the three-sources-of-truth sets
+ * `CLAUDE.md §3.5` governs — the DB enum, this enum and the doc move together.
+ *
+ * It lives in primitives rather than in `learn/review.ts` because `learn/session.ts`,
+ * `learn/review.ts` and `forest/forest.ts` all need it, and importing it between them
+ * builds an import cycle that throws at runtime (TDZ) while still typechecking.
+ */
+export const CardState = z.enum(['new', 'learning', 'review', 'relearning', 'suspended']);
+export type CardState = z.infer<typeof CardState>;

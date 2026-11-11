@@ -1,6 +1,9 @@
 node_modules/
 dist/
 build/
+# Written by tools/architecture/rings.test.ts; never committed.
+__arch_probe__.ts
+
 coverage/
 storybook-static/
 .turbo/

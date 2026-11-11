@@ -28,10 +28,49 @@ CREATE TABLE IF NOT EXISTS _migrations (
   applied_at  timestamptz NOT NULL DEFAULT now()
 );`;
 
+/**
+ * The two shims `06 §0` names, for a development box without PG 18 or pgvector.
+ *
+ * A database built this way is NOT production-equivalent: `gen_random_uuid()` is not
+ * time-ordered, so index locality and anything relying on id ordering differ, and the
+ * `hnsw` indexes are skipped entirely, so semantic search is untestable. The caller
+ * asked for this explicitly with `--allow-shims`, and each substitution is printed.
+ */
+function applyShims(sql: string): string {
+  let out = sql;
+  const notes: string[] = [];
+
+  if (/CREATE EXTENSION[^;]*vector/i.test(out)) {
+    out = out.replace(
+      /CREATE EXTENSION IF NOT EXISTS vector[^;]*;/gi,
+      "DO $shim$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname='vector') THEN CREATE DOMAIN vector AS real[]; END IF; END $shim$;",
+    );
+    // A DOMAIN takes no type modifier, so `vector(768)` has to lose its dimension.
+    out = out.replace(/\bvector\((\d+)\)/gi, 'vector');
+    // And an hnsw index cannot be built over a real[].
+    out = out.replace(/CREATE INDEX[^;]*USING\s+hnsw[^;]*;/gi, '');
+    notes.push('pgvector → real[] domain; vector(N) dimensions dropped; hnsw indexes SKIPPED');
+  }
+
+  if (/uuidv7\(\)/.test(out)) {
+    out =
+      "CREATE OR REPLACE FUNCTION uuidv7() RETURNS uuid LANGUAGE sql VOLATILE AS 'SELECT gen_random_uuid()';\n" +
+      out;
+    notes.push('uuidv7() → gen_random_uuid() (NOT time-ordered)');
+  }
+
+  for (const note of notes) console.log(`  ⚠ shim: ${note}`);
+  return out;
+}
+
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
   const dryRun = process.argv.includes('--dry-run');
+  // `06 §0` targets PG 18 + pgvector. On a local box with neither, `--allow-shims`
+  // applies exactly the two substitutions the doc prescribes and prints both. Never
+  // on by default, and never used in CI, which runs `pgvector/pgvector:pg18`.
+  const allowShims = process.argv.includes('--allow-shims');
 
   const files = readdirSync(MIGRATIONS)
     .filter((f) => f.endsWith('.sql'))
@@ -89,7 +128,8 @@ async function main(): Promise<void> {
       await begin();
       // The migration carries its own BEGIN/COMMIT; this transaction owns the
       // boundary instead, so a dry run can span every pending migration at once.
-      const inner = body.replace(/^\s*BEGIN;\s*$/m, '').replace(/^\s*COMMIT;\s*$/m, '');
+      let inner = body.replace(/^\s*BEGIN;\s*$/m, '').replace(/^\s*COMMIT;\s*$/m, '');
+      if (allowShims) inner = applyShims(inner);
       await conn.unsafe(inner);
       await conn.unsafe('INSERT INTO _migrations (filename, sha256) VALUES ($1, $2)', [file, sha]);
       // Commit each migration as it succeeds on a real run, so a failure halfway
