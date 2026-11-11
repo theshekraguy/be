@@ -1,0 +1,66 @@
+import { bn, type BnKey } from './locales/bn.js';
+import { en } from './locales/en.js';
+import { formatNumber } from './format.js';
+import { DEFAULT_LOCALE, type InterpolationValues, type Locale } from './types.js';
+
+/**
+ * The translator.
+ *
+ * `01 §9`: all strings live here as a flat catalogue keyed by dotted path, and there
+ * are no hardcoded strings in components. The key type is `BnKey`, so a typo in a key
+ * is a compile error rather than a string that renders as itself in production.
+ */
+export const catalogues: Record<Locale, Record<BnKey, string>> = {
+  bn: bn as unknown as Record<BnKey, string>,
+  en,
+};
+
+export interface TranslateOptions {
+  readonly locale?: Locale;
+  /** `04 §4.3`: interpolated numbers follow the learner's numeral setting. */
+  readonly banglaNumerals?: boolean;
+}
+
+/** `{{name}}`, the whole template syntax. Anything more belongs in a component. */
+const PLACEHOLDER = /\{\{(\w+)\}\}/g;
+
+export function translate(
+  key: BnKey,
+  values: InterpolationValues = {},
+  opts: TranslateOptions = {},
+): string {
+  const locale = opts.locale ?? DEFAULT_LOCALE;
+  // Bangla is the source of truth, so it is the fallback — never English. An English
+  // string appearing in a Bangla UI is a worse failure than a slightly stale one
+  // (I1), and `01 §9` makes bn-BD the default rather than a translation.
+  const template = catalogues[locale][key] ?? bn[key];
+
+  return template.replace(PLACEHOLDER, (whole, name: string) => {
+    const value = values[name];
+    if (value === undefined) return whole;
+    return typeof value === 'number'
+      ? formatNumber(value, {
+          locale,
+          ...(opts.banglaNumerals !== undefined ? { banglaNumerals: opts.banglaNumerals } : {}),
+        })
+      : value;
+  });
+}
+
+/** A translator bound to one locale and one numeral setting, for a render tree. */
+export interface Translator {
+  readonly locale: Locale;
+  readonly t: (key: BnKey, values?: InterpolationValues) => string;
+}
+
+export function createTranslator(locale: Locale, banglaNumerals = false): Translator {
+  return {
+    locale,
+    t: (key, values) => translate(key, values, { locale, banglaNumerals }),
+  };
+}
+
+/** Every placeholder a template expects, for the parity check and for tests. */
+export function placeholdersIn(template: string): string[] {
+  return [...template.matchAll(PLACEHOLDER)].map((m) => m[1] as string);
+}

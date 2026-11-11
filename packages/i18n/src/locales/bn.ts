@@ -1,0 +1,159 @@
+/**
+ * The Bangla catalogue — the SOURCE OF TRUTH for every learner-visible string.
+ *
+ * `01 §9` sets the voice: warm, informal-respectful, **তুমি** throughout — never তুই,
+ * which reads as disrespectful to an adult learner, and never আপনি, which is too
+ * distant for a companion. The mascots may be playful; system messages stay calm.
+ *
+ * Code-switching is allowed and encouraged where it is what Bangladeshis actually
+ * say: streak, XP, level, quiz, exam stay in English rather than being forced into
+ * Bangla nobody uses.
+ *
+ * `01 §9` on errors: always **what happened + what to do next**. Never a bare code.
+ */
+export const bn = {
+  // ── brand ───────────────────────────────────────────────────────────────────
+  'app.name': 'বড় ইলিশ',
+  /**
+   * ⚠️ ইংলিশ, NOT ইংরেজি. `04 §1.1.1`: the line carries a double rhyme — ইলিশ/ইংলিশ
+   * are near-homophones and বড়/গড়ো rhyme too. ইংরেজি is the correct standard word and
+   * a copy editor will want to change it; doing so destroys the pun and the line
+   * becomes ordinary. This is a tagline-only exception — everywhere else ইংরেজি is
+   * correct, and `nav.*` below uses it.
+   */
+  'app.tagline': 'ইলিশ করো বড়, ইংলিশ স্কিল গড়ো',
+
+  // ── navigation ──────────────────────────────────────────────────────────────
+  'nav.learn': 'শেখো',
+  'nav.review': 'রিভিউ',
+  'nav.forest': 'বন',
+  'nav.profile': 'প্রোফাইল',
+  'nav.english': 'ইংরেজি',
+
+  // ── the lesson loop ─────────────────────────────────────────────────────────
+  'lesson.start': 'শুরু করো',
+  'lesson.continue': 'চালিয়ে যাও',
+  'lesson.check': 'মিলিয়ে দেখো',
+  'lesson.next': 'পরবর্তী',
+  'lesson.skip': 'এখন না',
+  'lesson.correct': 'ঠিক আছে!',
+  'lesson.wrong': 'এবার হলো না',
+  /** `07 §3.3`: a typo is CORRECT. The copy must not read as a failure. */
+  'lesson.almost': 'প্রায় ঠিক — বানানটা দেখে নাও',
+  /** `07 §3.4`: a Bangla spelling variant is correct; note it, never penalise it. */
+  'lesson.spellingNote': 'ঠিক আছে। বানানের আরেকটা চল আছে',
+  'lesson.explain': 'বুঝিয়ে দাও',
+  'lesson.complete': 'পাঠ শেষ!',
+  'lesson.perfect': 'পুরো নির্ভুল!',
+  'lesson.xpEarned': '{{xp}} XP পেলে',
+
+  // ── hearts ──────────────────────────────────────────────────────────────────
+  'hearts.remaining': '{{count}}টা হার্ট বাকি',
+  'hearts.empty': 'হার্ট শেষ',
+  /** `02 §5.4`: the four refill paths, with practice-to-heal offered first. */
+  'hearts.refillAt': 'পরের হার্ট {{time}}-এ',
+  'hearts.healByPractice': '{{count}}টা রিভিউ করে হার্ট ফিরে পাও',
+  'hearts.unlimited': 'আনলিমিটেড হার্ট',
+
+  // ── streak ──────────────────────────────────────────────────────────────────
+  'streak.days': '{{count}} দিনের streak',
+  'streak.extended': 'streak আরও বাড়ল!',
+  /** I4: a break is never framed as loss. The repair window is the message. */
+  'streak.atRisk': 'আজকের streak এখনো বাকি',
+  'streak.repairAvailable': 'streak ফিরিয়ে আনতে পারো — {{hours}} ঘণ্টা সময় আছে',
+  'streak.repairFree': 'এবারের মতো ফ্রি',
+  'streak.frozen': 'একটা freeze খরচ হলো',
+  'streak.longest': 'সবচেয়ে লম্বা: {{count}} দিন',
+
+  // ── the forest ──────────────────────────────────────────────────────────────
+  'forest.title': 'পানির নিচের বন',
+  'forest.score': 'বনের স্কোর {{score}}',
+  'forest.stageUp': 'গাছ বড় হলো!',
+  'forest.treeComplete': 'গাছটা পূর্ণ হলো',
+  'forest.gpToday': 'আজ {{gp}} GP',
+  /** `07 §13.1`: the cap is explained, not hidden — the learner should know why. */
+  'forest.gpCapped': 'আজকের GP পূর্ণ হয়ে গেছে। কাল আবার',
+  /** I4 / `07 §13.3`: wilt is visual and reversible. Never "dying". */
+  'forest.wilting': 'গাছটা একটু নেতিয়ে আছে — ফিরে এলে আবার তাজা হবে',
+  'forest.journal': 'শব্দের খাতা',
+  'forest.journalEmpty': 'এখনো কোনো শব্দ পাকা হয়নি। রিভিউ চালিয়ে যাও',
+  'forest.wordMatured': '{{word}} এখন পাকা — খাতায় উঠে গেল',
+
+  // ── review ──────────────────────────────────────────────────────────────────
+  /** `07 §2.6`: show today's capped set, never the full backlog. */
+  'review.todaysSet': 'আজকের {{count}}টা',
+  'review.noneDue': 'আজ রিভিউ শেষ',
+  'review.mistakeLedger': 'ভুলের খাতা',
+  'review.mistakeGroup': '{{label}} — {{count}}টা',
+
+  // ── ranks (`04 §1.2.2`) ─────────────────────────────────────────────────────
+  'rank.jatka': 'জাটকা',
+  'rank.kishor': 'কিশোর ইলিশ',
+  'rank.purno': 'পূর্ণ ইলিশ',
+  'rank.boro': 'বড় ইলিশ',
+
+  // ── levels (D10: three bands, CEFR stays internal) ──────────────────────────
+  'band.beginner': 'শুরুর ধাপ',
+  'band.medium': 'মাঝারি ধাপ',
+  'band.advanced': 'উঁচু ধাপ',
+
+  // ── onboarding ──────────────────────────────────────────────────────────────
+  'onboarding.welcome': 'চলো শুরু করি',
+  'onboarding.whyLearn': 'ইংরেজি কেন শিখতে চাও?',
+  'onboarding.reason.job': 'চাকরির জন্য',
+  'onboarding.reason.study_abroad': 'বিদেশে পড়ার জন্য',
+  'onboarding.reason.exam': 'পরীক্ষার জন্য',
+  'onboarding.reason.travel': 'ঘোরার জন্য',
+  'onboarding.reason.self_improvement': 'নিজের জন্য',
+  'onboarding.dailyGoal': 'রোজ কতটুকু সময় দিতে পারবে?',
+  'onboarding.goal.casual': 'হালকা — ৫ মিনিট',
+  'onboarding.goal.regular': 'নিয়মিত — ১০ মিনিট',
+  'onboarding.goal.serious': 'সিরিয়াস — ২০ মিনিট',
+  'onboarding.goal.intense': 'জোরেশোরে — ৩০ মিনিট',
+
+  // ── placement (`20 §6.2`: honest about the Beginner ceiling) ─────────────────
+  'placement.title': 'তোমার লেভেল দেখে নিই',
+  'placement.result': 'তুমি {{band}}-এ আছ',
+  'placement.hitCeiling': 'তুমি এই কোর্সের জন্য তৈরি — Medium লেভেল শীঘ্রই আসছে',
+
+  // ── errors (`01 §9`: what happened + what to do next, always) ───────────────
+  'error.offline': 'ইন্টারনেট নেই। যেটুকু নামানো আছে, সেটুকু চালিয়ে যেতে পারো',
+  'error.syncPending': 'অগ্রগতি সেভ হবে — ইন্টারনেট এলেই',
+  'error.generic': 'কিছু একটা গড়বড় হলো। আরেকবার চেষ্টা করো',
+  'error.rateLimited': 'একটু দ্রুত হয়ে গেছে। {{seconds}} সেকেন্ড পরে আবার করো',
+  'error.sessionExpired': 'আবার লগইন করতে হবে',
+  'error.lessonLocked': 'এই পাঠটা এখনো খোলেনি। আগের পাঠ শেষ করো',
+  'error.outOfHearts': 'হার্ট শেষ। অপেক্ষা করো, বা রিভিউ করে ফিরিয়ে নাও',
+  'error.credentialsInvalid': 'ইমেইল বা পাসওয়ার্ড মিলছে না',
+  'error.emailAlreadyRegistered': 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগইন করো',
+  /** Speech/writing scoring failed. `20 §4`: never costs a heart, never blocks. */
+  'error.unscored': 'এখন মিলিয়ে দেখা গেল না — পরে আবার দেখা হবে। কোনো হার্ট যায়নি',
+
+  // ── loading and empty states (`04 §5.3`: Chingri, never a spinner) ──────────
+  'loading.default': 'একটু দাঁড়াও',
+  'loading.chingri': 'চিংড়ি খুঁজে দেখছে…',
+
+  // ── settings ────────────────────────────────────────────────────────────────
+  'settings.title': 'সেটিংস',
+  'settings.language': 'ভাষা',
+  'settings.banglaNumerals': 'বাংলা সংখ্যা',
+  'settings.dataSaver': 'ডেটা সেভার',
+  'settings.liteMode': 'লাইট মোড',
+  'settings.haptics': 'কম্পন',
+  'settings.reduceMotion': 'নড়াচড়া কমাও',
+  'settings.theme': 'থিম',
+  'settings.theme.system': 'ফোন যেটা বলে',
+  'settings.theme.light': 'আলো',
+  'settings.theme.dark': 'অন্ধকার',
+  'settings.notifications': 'নোটিফিকেশন',
+  'settings.deleteAccount': 'অ্যাকাউন্ট মুছে ফেলো',
+  'settings.exportData': 'আমার ডেটা নামাও',
+
+  // ── a11y labels, which are learner-visible too (`04 §7`) ────────────────────
+  'a11y.heartsRemaining': '{{count}}টা হার্ট বাকি আছে',
+  'a11y.treeStage': 'গাছ {{stage}} নম্বর ধাপে',
+  'a11y.playAudio': 'শব্দটা শোনো',
+  'a11y.recordAnswer': 'উত্তর বলো',
+} as const;
+
+export type BnKey = keyof typeof bn;
