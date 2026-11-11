@@ -1,0 +1,43 @@
+{
+  "name": "@boro/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "openapi": "tsx scripts/emit-openapi.ts"
+  },
+  "dependencies": {
+    "@boro/db": "workspace:*",
+    "@boro/learning-engine": "workspace:*",
+    "@boro/schemas": "workspace:*",
+    "@fastify/helmet": "13.2.0",
+    "@nestjs/common": "12.4.2",
+    "@nestjs/config": "12.1.1",
+    "@nestjs/core": "12.4.2",
+    "@nestjs/platform-fastify": "12.4.2",
+    "@nestjs/schedule": "12.0.3",
+    "@nestjs/swagger": "12.1.1",
+    "fastify": "5.12.8",
+    "nestjs-pino": "5.3.1",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "12.4.2",
+    "@types/node": "22.19.1",
+    "@vitest/coverage-v8": "5.1.0",
+    "tsx": "4.21.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

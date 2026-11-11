@@ -88,6 +88,7 @@ export const ProblemField = z.object({
   path: z.string(),
   code: z.string(),
 });
+export type ProblemField = z.infer<typeof ProblemField>;
 
 export const Problem = z.object({
   /** A URI reference identifying the problem type. */

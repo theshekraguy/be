@@ -29,5 +29,8 @@ export * from './forest/forest.js';
 // auth
 export * from './auth/auth.js';
 
+// ops
+export * from './ops/health.js';
+
 /** The API version this package describes. `05 §4.3`: additive changes only within v1. */
 export const API_VERSION = 'v1' as const;
