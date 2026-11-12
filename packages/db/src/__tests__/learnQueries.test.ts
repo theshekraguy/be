@@ -203,6 +203,7 @@ describeDb('learn queries', () => {
           lapses: 0,
           elapsedDays: 0,
           scheduledDays: 1,
+          learningSteps: 2,
           maturedNow: false,
         },
       );
@@ -214,6 +215,8 @@ describeDb('learn queries', () => {
       expect(reviews[0]?.stateBefore).toBe('new');
       expect(cards[0]?.state).toBe('review');
       expect(cards[0]?.reps).toBe(1);
+      // DBQ4: the FSRS-6 step index is persisted, not dropped on the way to the row.
+      expect(cards[0]?.learningSteps).toBe(2);
     });
 
     it('keeps the first matured_at when a later review matures again (I4)', async () => {
@@ -273,6 +276,7 @@ describeDb('learn queries', () => {
             lapses: 0,
             elapsedDays: 1,
             scheduledDays: 30,
+            learningSteps: 2,
             maturedNow,
           },
         );
@@ -346,6 +350,7 @@ describeDb('learn queries', () => {
           lapses: 1,
           elapsedDays: 0,
           scheduledDays: 0,
+          learningSteps: 1,
           maturedNow: false,
         },
       );
