@@ -11,10 +11,12 @@
     "test:coverage": "vitest run --coverage",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
-    "openapi": "tsx scripts/emit-openapi.ts"
+    "openapi": "tsx scripts/emit-openapi.ts",
+    "keys:dev": "tsx scripts/dev-keys.ts"
   },
   "dependencies": {
     "@boro/db": "workspace:*",
+    "@boro/identity": "workspace:*",
     "@boro/learning-engine": "workspace:*",
     "@boro/schemas": "workspace:*",
     "@fastify/helmet": "13.2.0",
@@ -25,7 +27,9 @@
     "@nestjs/platform-fastify": "12.4.2",
     "@nestjs/schedule": "12.0.3",
     "@nestjs/swagger": "12.1.1",
+    "@node-rs/argon2": "2.2.2",
     "fastify": "5.12.8",
+    "jose": "6.2.13",
     "nestjs-pino": "5.3.1",
     "pino": "10.4.0",
     "pino-http": "11.0.0",

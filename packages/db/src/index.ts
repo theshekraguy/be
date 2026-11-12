@@ -37,3 +37,26 @@ export {
   suffixOf,
 } from './partitions.js';
 export type { MonthRange, PartitionedTable } from './partitions.js';
+export {
+  createAccount,
+  findRefreshToken,
+  findSessionUser,
+  findUserByEmail,
+  findUserById,
+  findUserByIdentity,
+  insertRefreshToken,
+  revokeAllSessions,
+  revokeRefreshFamily,
+  rotateRefreshToken,
+  upsertDevice,
+} from './queries/auth.js';
+export type {
+  AuthUserRow,
+  CreateAccountResult,
+  IdentityProvider,
+  NewAccount,
+  NewRefreshToken,
+  RefreshTokenRow,
+  SessionUserRow,
+  UserStatus,
+} from './queries/auth.js';
