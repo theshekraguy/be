@@ -9,6 +9,7 @@
  * Usage: DATABASE_URL=... tsx scripts/verify.ts [--strict]
  *   --strict also fails on the tracked known issues in `06 §17`.
  */
+import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
 
 export interface Finding {
@@ -186,7 +187,10 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// `pathToFileURL`, not `file://${argv[1]}`: on Windows the hand-built form is
+// `file://D:\…` against `file:///D:/…`, the guard never matched, and verify printed
+// nothing and exited 0 — a silent pass.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err: unknown) => {
     console.error(err instanceof Error ? err.message : err);
     process.exit(1);

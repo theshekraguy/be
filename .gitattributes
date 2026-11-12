@@ -1,0 +1,11 @@
+# LF in the working tree on every OS, whatever a machine's global `core.autocrlf` says.
+#
+# Not a style preference. Git for Windows installs with `core.autocrlf=true`, which
+# checks every text file out with CRLF, and three things here then break:
+#   - tools/extract-schema.mjs matches ```sql\n fences, finds none in a CRLF
+#     docs/06, and fails ("no SQL blocks found");
+#   - Prettier (endOfLine: lf) flags every file in `pnpm format:check`;
+#   - scripts/migrate.ts checksums each migration's bytes, so a CRLF checkout records
+#     a different sha256 than CI for the same migration.
+# Binary files are detected automatically by `text=auto` and left untouched.
+* text=auto eol=lf
