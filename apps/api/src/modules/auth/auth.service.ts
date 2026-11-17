@@ -147,18 +147,27 @@ export class AuthService {
       uiLocale: toUiLocale('bn'),
       identity: { provider: 'google', providerUid: g.sub },
     });
-    if (created.kind === 'identity_taken') {
-      // Two first sign-ins raced; the other one created the account. Use it.
+    if (created.kind !== 'created') {
+      // Two first sign-ins raced and the other one created the account: use it.
+      //
+      // This has to be checked on `email_taken` too, not only `identity_taken`.
+      // `createAccount` inserts `users` before `auth_identities`, so two racers with
+      // the same Google account collide on the EMAIL first — the identity insert is
+      // never reached. Found by the race test in `auth.spec.ts`.
       const winner = await findUserByIdentity(this.db, 'google', g.sub);
-      if (winner === null) throw new AppError('INTERNAL', { detail: 'google identity vanished' });
-      assertUsable(winner);
-      return this.issueSession(winner.id, req.deviceInstallId, now);
+      if (winner !== null) {
+        assertUsable(winner);
+        return this.issueSession(winner.id, req.deviceInstallId, now);
+      }
+      if (created.kind === 'identity_taken') {
+        throw new AppError('INTERNAL', { detail: 'google identity vanished' });
+      }
     }
     if (created.kind === 'email_taken') {
       // TODO(spec): the email already has a password account. Linking automatically
       // would hand that account to whoever registered the address first — and v0.1
       // cannot verify emails (`20 §5`), so that may not be its owner. Refused until
-      // the founder decides the linking policy (open question in `05`).
+      // the founder decides the linking policy (`05 §16` AQ8).
       throw new ConflictError('EMAIL_ALREADY_REGISTERED');
     }
     return this.issueSession(created.userId, req.deviceInstallId, now);
@@ -177,7 +186,7 @@ export class AuthService {
     if (row === null || row.revokedAt !== null) throw new UnauthenticatedError('UNAUTHENTICATED');
     if (row.rotatedAt !== null) {
       // TODO(spec): `05 §7.2` also says "notify the user". There is no notification
-      // channel in v0.1 beyond push (T-055); recorded as an open question.
+      // channel in v0.1 beyond push (T-055) — `05 §16` AQ9.
       await revokeRefreshFamily(this.db, row.familyId, 'reuse_detected', at);
       throw new UnauthenticatedError('TOKEN_REUSED');
     }

@@ -135,7 +135,7 @@ export async function createAccount(db: Database, a: NewAccount): Promise<Create
  * becoming a second row.
  *
  * `platform` is `'android'` because v0.1 ships on Android only (`20 §1`) and the
- * auth DTOs do not carry a platform. TODO(spec): add it to the request contract
+ * auth DTOs do not carry a platform. TODO(spec) `05 §16` AQ12: add it to the request contract
  * before an iOS or web client exists.
  */
 export async function upsertDevice(

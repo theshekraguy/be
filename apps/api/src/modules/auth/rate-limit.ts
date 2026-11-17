@@ -69,7 +69,7 @@ export function createLimiter(rule: LimitRule): Limiter {
  * credential stuffing but sets no figures.
  *
  * TODO(spec): these numbers are this implementation's conservative defaults, not a
- * documented decision — raised as an open question in `05`. They are deliberately
+ * documented decision — raised as `05 §16` AQ10. They are deliberately
  * generous to a real learner (a typo-prone sign-in on a shared phone) and tight
  * enough that a single IP cannot sweep a password list.
  */
