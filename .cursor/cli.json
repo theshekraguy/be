@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [],
+    "deny": [
+      "Shell(git push)",
+      "Shell(git commit)",
+      "Shell(git reset)",
+      "Shell(git rebase)",
+      "Shell(git merge)",
+      "Shell(git checkout)",
+      "Shell(git switch)",
+      "Shell(git stash)",
+      "Shell(git worktree)",
+      "Shell(git remote)",
+      "Shell(git branch)",
+      "Shell(git tag)",
+      "Shell(git clean)",
+      "Shell(gh)",
+      "Shell(pnpm add)",
+      "Shell(pnpm remove)",
+      "Shell(npm install)",
+      "Shell(npm publish)",
+      "Shell(rm)",
+      "Shell(rmdir)",
+      "Shell(Remove-Item)",
+      "Shell(del)"
+    ]
+  }
+}

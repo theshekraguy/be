@@ -39,3 +39,10 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# multi-agent workflow (tools/agents) — run logs and per-worktree scratch files
+.agents/
+.agent-brief.md
+.agent-report.md
+.agent-feedback.md
+.claude/settings.local.json

@@ -1,0 +1,52 @@
+---
+description: How to behave when Claude Code delegates a task to you (a .agent-brief.md file exists)
+alwaysApply: true
+---
+
+# Delegated worker protocol
+
+**This applies only when `.agent-brief.md` exists in the workspace root.** Then you are an
+implementation worker. A supervising agent (Claude Code) wrote the brief, will review every line you
+change, run the checks itself, and own the commit, the PR and the board. Otherwise ignore this file.
+
+## Rules
+
+1. **`CLAUDE.md` is binding.** Read it first, then `PLAN.md` §2–§3, then the docs the brief lists.
+   Invariants I1–I10 and decisions D1–D18 are not yours to change.
+2. **Do exactly the brief.** One task, one concern (R3). No drive-by refactors, no renames you were
+   not asked for, no new dependencies — if you need one, stop and say so in the report.
+3. **Do not invent product behaviour (R1).** If the brief and the docs are silent on something a
+   learner would see, or on a data shape or API contract, do NOT guess: implement the most
+   conservative option, mark it `// TODO(spec): …`, and list it under **Questions** in the report.
+4. **Match the existing shape (R4).** Before writing a file, read two existing files of the same
+   kind and copy their conventions — imports with `.js` in `packages/*`, extensionless in
+   `apps/mobile`, Zod DTOs in `packages/schemas`, strings in `packages/i18n` (bn + en), numbers in
+   `learning-engine/src/constants.ts` or `packages/tokens`.
+5. **Git is the supervisor's.** Never commit, push, branch, stash, reset or rebase. Leave your
+   changes uncommitted in the working tree. These commands are denied by `.cursor/cli.json` anyway.
+6. **Never edit** `CLAUDE.md`, `PLAN.md`, `.cursor/**`, `.claude/**`, `.github/**`, a `.env` file,
+   or an already-applied migration (`0001`, `0002`, …). Migrations are immutable; add a new file.
+7. **Verify, then say exactly what you verified (R6).** Run, from the workspace root:
+   - `pnpm lint`, `pnpm typecheck`, `pnpm format:check` (use `pnpm format` to fix formatting)
+   - the tests of every package you touched
+   - for anything touching the database: start the shared dev Postgres and make your own database:
+     `powershell -NoProfile -ExecutionPolicy Bypass -File tools/dev/pg.ps1 start`, then
+     `… pg.ps1 newdb boro_<taskid>` (e.g. `boro_t021`), then run the tests with the printed
+     `DATABASE_URL`. **Never run `pg.ps1 stop`** — other workers may be using it.
+   Never write "tests pass" for a command you did not run in this session.
+8. **Finish by writing `.agent-report.md`** in the workspace root, with exactly these sections:
+
+   ```markdown
+   # Report — <task id>
+   ## Summary            — what you built, in 3–6 bullets
+   ## Files changed      — path: one line on why
+   ## Verification       — each command you ran, and its result (pass/fail + counts)
+   ## Not verified       — anything you could not run or check, and why
+   ## Questions          — every TODO(spec) and every place the spec was silent
+   ## Deviations         — anything you did differently from the brief, and why
+   ```
+
+   A short, honest report beats a long, confident one. If you could not finish, say where you
+   stopped.
+9. **If `.agent-feedback.md` exists**, it is the supervisor's review of your previous attempt.
+   Address every point, re-run the checks, and rewrite `.agent-report.md`.
