@@ -182,28 +182,38 @@ All of these were mine unless marked. Each has a test now.
 | ~~GitHub access~~ | — | ✅ Resolved. 16 commits pushed, CI green on `main` |
 | **Physical Android phone** | founder | `22 §12` requires one for anything user-facing. T-006 and T-007 are complete by every other measure and unverified on this one |
 | **`11 §8.3` golden images** | — | A **release blocker**. The shaping half now runs in CI (HarfBuzz, all 8 conjuncts, all 3 Bangla families). The pixel comparison per OS version needs an emulator or device and does not exist |
-| DSQ1–DSQ5 | founder | `04 §11.1`. **DSQ4 first** — `§3.4` tells feature code to put white on `kelp.600`, which is 4.43:1 and fails AA |
-| DBQ1, DBQ4, **DBQ5** | founder | `06 §17`, and issues #79–#81. DBQ1 and DBQ4 have verified migrations written and deliberately **not applied**. **DBQ4 blocks T-026**: without `learning_steps` a card never graduates, so it never matures, so the Forest never fills. **DBQ5 blocks T-058**: account deletion is currently impossible — `DELETE FROM users` is rejected by the append-only trigger via the `xp_events` cascade, and Play requires deletion |
-| AQ4, AQ7 | founder | `07 §15.1`. AQ7 is FSRS-5 vs FSRS-6 and changes learner-visible scheduling |
+| ~~DSQ1–DSQ5~~ | — | ✅ Decided 2026-11-17 (`04 §11.1`): `kelp.700` for white-on-success, `text/tertiary` → `silver.600`, `focus/ring` → `teal.600`, chart series 8 replaced, hairline floor clarified. **Token change pending (FU-3)** |
+| ~~DBQ1, DBQ4, DBQ5~~ | — | ✅ DBQ4 merged (#87). Decided 2026-11-17 (`06 §17`): DBQ1 apply groups 1+2 (**FU-5**); DBQ5 **anonymise** — `T-058` unblocked |
+| ~~AQ4, AQ7 (`07`)~~ | — | ✅ Decided 2026-11-17 (`07 §15.1`): one edit allowed on words ≤ 4 chars (**FU-1**); stay on `fsrs().next()`, `PLAN.md` D6 amended to FSRS-6 |
 | ~~DBQ6~~ | — | ✅ Decided 2026-11-17: server-side guest upgraded in place; an existing account wins over a guest. Built in T-020 |
-| AQ8–AQ12 | founder | `05 §16`, raised by T-019. **AQ8** (Google on an email that has a password account — currently refused, so that learner is stuck) and **AQ11** (password min 8 in the doc vs 10 in the contract; HIBP not built) matter before launch. AQ9 reuse notification, AQ10 throttle numbers, AQ12 `devices.platform` |
-| GQ11, GQ12, DBQ7 | founder | Raised by T-030a. GQ11 (how vocabulary is grouped for the per-skill cap) and GQ12 (a due card with no live exercise) are `07 §15`; DBQ7 (Drizzle default for `skills.prerequisites`) is `06 §17` and is a one-line fix awaiting a go-ahead |
+| ~~AQ8–AQ12 (`05`)~~ | — | ✅ Decided 2026-11-17 (`05 §16`): link Google after one password sign-in; revoke-only until T-055 push; looser per-IP limits; password min 8, HIBP v0.2; optional `platform` field now. **All pending (FU-4)** |
+| ~~GQ11, GQ12, DBQ7~~ | — | ✅ Decided 2026-11-17: group vocab by earliest unit; badge counts only servable cards, orphans to T-072 (**FU-2**); DBQ7 fixed |
 | Doc wording | founder | `06 §0` lists five append-only ledgers, `CLAUDE.md §5` lists six; `11 §8.2` needs "(clientTs, id) order"; `PLAN.md §10`'s object counts are stale (DBQ3) |
 
 ---
 
 ## 8. What to do next, in order
 
-1. **Answer DBQ4** (issue #80). `T-026` cannot ship correctly without it: with no `learning_steps`
-   column a card never leaves `learning`, so it never matures, so the Forest never fills. The
-   migration is written — `0004_srs_learning_steps.sql.proposed`.
-2. **T-010 infra.** `22 §2` says deploy on day ~5, not day 50, and nothing here has run anywhere but
-   a container.
-3. **Merge T-019, then T-020** — push both branches, confirm CI, open the PRs in that order.
-   Then move the learn routes behind `AuthGuard` and delete the P15 shim (P19).
-4. **T-026/T-027** — the real lesson session and the ten exercise components, on T-008's foundation.
-   Raise `apps/mobile`'s coverage threshold to 70 (P13) once there is logic there to cover.
-5. **T-011→T-018** — the content pipeline. Licensing is I5 territory; read `21 §2` before fetching
+Founder decisions of 2026-11-17 are recorded in each doc's open-questions table. They leave these
+implementation follow-ups (**FU**), each small and each one PR:
+
+| FU | What | Docs | Who |
+|---|---|---|---|
+| FU-1 | Engine: review types for the four unplaced MVP types (CQ6), quest backfill from volume (GQ9), one edit on ≤ 4-char words (`07` AQ4) | `02 §6.4`, `07 §9.6`, `07 §3` | delegable |
+| FU-2 | Review queue: group vocab by earliest unit (GQ11); `dueTotal` counts only servable cards (GQ12) | `07 §15` | delegable |
+| FU-3 | Tokens: DSQ1–DSQ5 | `04 §3.4`, `§11.1` | delegable |
+| FU-4 | Auth: link Google after a password sign-in (AQ8), per-IP limits (AQ10), password min 8 (AQ11, contract), optional `platform` (AQ12, contract) | `05 §16` | supervisor (auth) |
+| FU-5 | Migrations: FK indexes groups 1+2 (DBQ1), `quests.metric` CHECK + Zod enum (GQ10) | `06 §17`, `07 §15` | supervisor (migrations) |
+| FU-6 | Entitlements contract rewritten to `08 §6` (MQ10), then `T-056` | `08 §6` | supervisor (money) |
+
+Then, in order:
+
+1. **T-010 infra.** `22 §2` says deploy on day ~5, not day 50 — needs the founder's server choice.
+2. **Move the learn routes behind `AuthGuard`** and delete the P15 shim (P19) — T-019/T-020 are merged.
+3. **T-026** lesson session API (unblocked by DBQ4), then **T-030b** review grading.
+4. **T-058** account deletion by anonymisation (DBQ5).
+5. **T-039** achievements — Claude drafts the 20 into `03 GM-10` for the founder to approve.
+6. **T-011→T-018** — the content pipeline. Licensing is I5 territory; read `21 §2` before fetching
    anything.
 
 Before starting any of them: `PLAN.md`, then `20-MVP-SCOPE.md`, then your task's **Read** column in

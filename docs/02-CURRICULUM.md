@@ -460,8 +460,8 @@ Vocabulary = FREQUENCY SPINE  ∪  FUNCTION PACKS  ∪  BD-CONTEXT PACKS  ∪  E
 | SRS state | Bangla gloss shown? | Audio? | Exercise types used |
 |---|---|---|---|
 | `new` | Always, prominently | Auto-play | `mcq_image`, `match_pairs`, `mcq_audio` |
-| `learning` | Yes, below the English | Auto-play | + `type_translate_en`, `fill_blank` |
-| `review` (interval < 21d) | Behind a tap | On tap | + `dictation`, `collocation_pick`, `speak_repeat` |
+| `learning` | Yes, below the English | Auto-play | + `type_translate_en`, `fill_blank`, `mcq_text`, `tap_build`, `mnemonic_recall` (CQ6) |
+| `review` (interval < 21d) | Behind a tap | On tap | + `dictation`, `collocation_pick`, `speak_repeat`, `word_form` (CQ6) |
 | `mature` (≥ 21d) | Hidden by default | On tap | English-only: `fill_blank`, `error_correct`, `write_sentence`, `speak_answer` |
 | `relearning` | Returns to visible | Auto-play | Back to `learning` set |
 
@@ -785,4 +785,4 @@ why `09` specifies the pipeline tooling as a Phase-1 deliverable, not an afterth
 | CQ3 | Certificate names: "Boro Eilish Beginner" vs something with more perceived weight ("Boro Eilish English Proficiency — Level A2")? | Branding, perceived value |
 | CQ4 | Is a 45-minute Beginner Exit Exam too long for a 19-year-old on a phone? Consider splitting into 2 sittings. | Exam design |
 | CQ5 | Human-voiced audio for stories and IELTS listening, or TTS only at launch? Human is much better but costs. Proposal: TTS for words/sentences, human for stories + IELTS listening from v1.5. | Audio budget |
-| CQ6 | **`§6.4` does not place four of the ten MVP exercise types.** The L1-fade table assigns exercise types per SRS state, but `mcq_text`, `tap_build`, `word_form` and `mnemonic_recall` — all in `T-027`/`T-028` — appear in no row (and `mcq_image`, `collocation_pick`, `speak_*`, `write_*`, which it does list, are not MVP). Raised by T-030a (the review queue): until this is answered, a card with no exercise of an allowed type falls back to any live exercise for its target, marked `TODO(spec)`. Which state does each of the four belong to? | T-030 review queue; T-031 offline packs |
+| CQ6 | **`§6.4` does not place four of the ten MVP exercise types.** The L1-fade table assigns exercise types per SRS state, but `mcq_text`, `tap_build`, `word_form` and `mnemonic_recall` — all in `T-027`/`T-028` — appear in no row (and `mcq_image`, `collocation_pick`, `speak_*`, `write_*`, which it does list, are not MVP). Raised by T-030a (the review queue): until this is answered, a card with no exercise of an allowed type falls back to any live exercise for its target, marked `TODO(spec)`. Which state does each of the four belong to? ✅ **Decided 2026-11-17 (founder):** `mcq_text`, `tap_build` and `mnemonic_recall` join the `learning`/`relearning` set; `word_form` joins the young-`review` set. `§6.4` updated. Engine change (`REVIEW_TYPES_*` in `constants.ts`) pending. | T-030 review queue; T-031 offline packs |

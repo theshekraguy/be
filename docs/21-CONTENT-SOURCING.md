@@ -492,4 +492,4 @@ for you.
 | CSQ1 | Confirm the two NGSL file URLs resolve and that the XLSX "definitions in easy English" covers enough of the A1/A2 range. If coverage is thin, the AI must write definitions too — add ~8 h of review. |
 | CSQ2 | Piper voice choice: audition 3 en_GB models on a cheap Android speaker before committing 4,500 clips. |
 | CSQ3 | Does CEFR-J's lemmatisation line up with NGSL's well enough? If the unmatched rate exceeds ~15%, normalisation needs work before selecting. |
-| CSQ4 | Publish the derived wordlist under CC BY-SA now (satisfies ShareAlike cleanly, good ELT-community PR) or wait for legal review? Recommendation: publish — the list is not the moat, the Bangla content is. |
+| CSQ4 | Publish the derived wordlist under CC BY-SA now (satisfies ShareAlike cleanly, good ELT-community PR) or wait for legal review? Recommendation: publish — the list is not the moat, the Bangla content is. ✅ **Decided 2026-11-17 (founder):** **publish at launch** (`T-018`, `10-attribute`). |

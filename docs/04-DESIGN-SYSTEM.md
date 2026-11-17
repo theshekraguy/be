@@ -305,8 +305,9 @@ build if any pair in `packages/tokens/src/contrast-matrix.ts` drops below its st
 | `silver.900` on `gold.500` (#FFB300) — reward chip | **11.7:1** | ≥ 4.5 | ✅ |
 | white on `gold.500` | 1.8:1 | ≥ 4.5 | ❌ **never do this** |
 | white on `korai.600` (#C21E33) | 5.9:1 | ≥ 4.5 | ✅ |
-| white on `kelp.500` (#15B05C) | 3.2:1 | ≥ 4.5 | ❌ use `kelp.600`+ for white text |
-| white on `kelp.600` (#0E8A47) | 5.0:1 | ≥ 4.5 | ✅ |
+| white on `kelp.500` (#15B05C) | 3.2:1 | ≥ 4.5 | ❌ use `kelp.700`+ for white text (DSQ4) |
+| white on `kelp.600` (#0E8A47) | **4.43:1** (measured; was recorded as 5.0) | ≥ 4.5 | ❌ (DSQ4) |
+| white on `kelp.700` (#0A6836) | 7.0:1 | ≥ 4.5 | ✅ — the success fill for white text |
 | `#EAF2F5` on `meghna.900` (dark body) | 16.1:1 | ≥ 4.5 | ✅ |
 | `#A6BCC8` on `meghna.900` (dark secondary) | 8.4:1 | ≥ 4.5 | ✅ |
 | `teal.300` on `meghna.800` (dark brand text) | 8.9:1 | ≥ 4.5 | ✅ |
@@ -719,11 +720,11 @@ fixing one means changing a token, which is a founder decision (`CLAUDE.md §12`
 
 | # | Question | Measured | `§3.4` claims |
 |---|---|---|---|
-| **DSQ4** ⚠️ | **`white on kelp.600` fails AA.** `§3.4` records 5.0:1 ✅ and instructs "use `kelp.600`+ for white text". The real figure is **4.43:1**, so that instruction produces failing text. Either darken `success/fill`'s white-text step to ~`kelp.700` (#0A6836, 7.0:1) or switch success buttons to dark-on-light like gold. **This one is actively misleading and should be answered first.** | **4.43:1** | 5.0:1 ✅ |
-| **DSQ3** | **`text/tertiary` (`silver.500`) fails AA on white at 3.54:1.** `§3.4` never measured it. It is a real text token offered to feature code. `silver.600` (5.6:1) already exists and passes — is `text/tertiary` meant to be large-text-only, or should it become `silver.600` and `text/secondary` move darker? | **3.54:1** | not measured |
-| **DSQ1** | **`border/hairline` vs `bg/surface` is 1.28:1 light / 1.27:1 dark**, under the 1.4:1 floor `§3.4` asserts. Visually this may well be the intent — a hairline is meant to be quiet. Is the floor wrong, or the token? | 1.28 / 1.27:1 | ≥ 1.4:1 ✅ |
-| **DSQ2** | **`focus/ring` vs `bg/page` is 2.52:1 in light theme**, under the 3:1 WCAG 2.1 SC 1.4.11 requires of a focus indicator. `§3.4` sets no figure for it. `teal.600` would give 4.3:1. Keyboard focus matters for `apps/admin` and for switch-access users on Android. | **2.52:1** | not measured |
-| **DSQ5** | **Dataviz series 1 (`teal.600`) and 8 (`silver.600`) are indistinguishable in deuteranopia** — ΔE*ab **3.6**, against ~2.3 for a just-noticeable difference. `§3.6` claims the sequence is "distinguishable in deuteranopia"; for this one pair it is not. Every other pair of the 28 clears ΔE 10 comfortably. Reorder so 1 and 8 are never adjacent in a legend, or replace series 8. | ΔE 3.6 | "distinguishable" |
+| **DSQ4** ⚠️ | **`white on kelp.600` fails AA.** `§3.4` records 5.0:1 ✅ and instructs "use `kelp.600`+ for white text". The real figure is **4.43:1**, so that instruction produces failing text. Either darken `success/fill`'s white-text step to ~`kelp.700` (#0A6836, 7.0:1) or switch success buttons to dark-on-light like gold. **This one is actively misleading and should be answered first.** ✅ **Decided 2026-11-17 (founder):** white text on success uses **`kelp.700`** (#0A6836, 7.0:1). `§3.4` updated; token change pending. | **4.43:1** | 5.0:1 ✅ |
+| **DSQ3** | **`text/tertiary` (`silver.500`) fails AA on white at 3.54:1.** `§3.4` never measured it. It is a real text token offered to feature code. `silver.600` (5.6:1) already exists and passes — is `text/tertiary` meant to be large-text-only, or should it become `silver.600` and `text/secondary` move darker? ✅ **Decided 2026-11-17 (founder):** `text/tertiary` → **`silver.600`** (5.6:1). Token change pending. | **3.54:1** | not measured |
+| **DSQ1** | **`border/hairline` vs `bg/surface` is 1.28:1 light / 1.27:1 dark**, under the 1.4:1 floor `§3.4` asserts. Visually this may well be the intent — a hairline is meant to be quiet. Is the floor wrong, or the token? ✅ **Decided 2026-11-17 (founder):** the hairline stays quiet by design; the 1.4:1 floor applies to borders that carry meaning (inputs, separators between content), not to `border/hairline`. | 1.28 / 1.27:1 | ≥ 1.4:1 ✅ |
+| **DSQ2** | **`focus/ring` vs `bg/page` is 2.52:1 in light theme**, under the 3:1 WCAG 2.1 SC 1.4.11 requires of a focus indicator. `§3.4` sets no figure for it. `teal.600` would give 4.3:1. Keyboard focus matters for `apps/admin` and for switch-access users on Android. ✅ **Decided 2026-11-17 (founder):** `focus/ring` → **`teal.600`** (4.3:1). Token change pending. | **2.52:1** | not measured |
+| **DSQ5** | **Dataviz series 1 (`teal.600`) and 8 (`silver.600`) are indistinguishable in deuteranopia** — ΔE*ab **3.6**, against ~2.3 for a just-noticeable difference. `§3.6` claims the sequence is "distinguishable in deuteranopia"; for this one pair it is not. Every other pair of the 28 clears ΔE 10 comfortably. Reorder so 1 and 8 are never adjacent in a legend, or replace series 8. ✅ **Decided 2026-11-17 (founder):** replace series 8 with a hue clearly distinct from series 1 in deuteranopia (ΔE ≥ 10, re-run the gate). Token change pending. | ΔE 3.6 | "distinguishable" |
 
 **Six further figures in `§3.4` are mis-stated with no behavioural consequence** — the ✅/❌ verdict is
 unchanged in each case, only the number is wrong. One is correct. `§3.4` should be corrected to the measured

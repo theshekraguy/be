@@ -194,7 +194,7 @@ export const skills = pgTable(
     cefr: cefrLevel().notNull(),
     l1Priority: smallint('l1_priority'),
     cefrjRef: text('cefrj_ref'),
-    prerequisites: uuid().array().default(['']).notNull(),
+    prerequisites: uuid().array().default([]).notNull(),
     status: contentStatus().default('draft').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
