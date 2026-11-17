@@ -4,7 +4,10 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
+# `contents: read` is needed by actions/checkout: naming ANY permission drops the
+# defaults, and on a private repository checkout then fails with "Repository not found".
 permissions:
+  contents: read
   pull-requests: read
 
 # A squash merge takes the PR title as the commit message, so the title has to pass
