@@ -9,7 +9,7 @@ import type { GoogleVerifier, GoogleVerifyResult } from '@boro/identity';
 import { randomUUID } from 'node:crypto';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
 import { AuthController, MeController } from '../modules/auth/auth.controller.js';
-import { AuthGuard } from '../modules/auth/auth.guard.js';
+import { AuthGuard, OptionalAuthGuard } from '../modules/auth/auth.guard.js';
 import { AuthService } from '../modules/auth/auth.service.js';
 import { AUTH_SERVICE } from '../modules/auth/auth.tokens.js';
 import { createTokenIssuer } from '../modules/auth/tokens.js';
@@ -61,6 +61,7 @@ async function buildApp(
           ),
       },
       AuthGuard,
+      OptionalAuthGuard,
     ],
   })
   class TestModule {}
@@ -154,6 +155,36 @@ describeDb('T-019 · auth against a real Postgres', () => {
     deviceInstallId: string,
   ): Promise<{ statusCode: number; body: string; json: () => Record<string, unknown> }> {
     return post('/v1/auth/refresh', { refreshToken, deviceInstallId });
+  }
+
+  /** Registers a Google verdict under a fresh token, so tests cannot see each other's. */
+  const googleToken = (identity: {
+    sub?: string;
+    email?: string;
+    emailVerified?: boolean;
+    name?: string | null;
+  }): { token: string; sub: string; email: string } => {
+    const token = `test-google-${randomUUID()}`;
+    const sub = identity.sub ?? `g-${randomUUID()}`;
+    const email = identity.email ?? freshEmail();
+    googleVerdicts.set(token, {
+      kind: 'ok',
+      identity: {
+        sub,
+        email,
+        emailVerified: identity.emailVerified ?? true,
+        name: identity.name === undefined ? 'গুগল ইলিশ' : identity.name,
+      },
+    });
+    return { token, sub, email };
+  };
+
+  async function startGuest(
+    deviceInstallId: string = randomUUID(),
+  ): Promise<AuthResponse & { deviceInstallId: string }> {
+    const res = await post('/v1/auth/guest', { deviceInstallId });
+    expect(res.statusCode, res.body).toBe(200);
+    return { ...AuthResponse.parse(res.json()), deviceInstallId };
   }
 
   // ─── register ────────────────────────────────────────────────────────────────
@@ -443,27 +474,6 @@ describeDb('T-019 · auth against a real Postgres', () => {
   // ─── Google ──────────────────────────────────────────────────────────────────
 
   describe('POST /v1/auth/google', () => {
-    const googleToken = (identity: {
-      sub?: string;
-      email?: string;
-      emailVerified?: boolean;
-      name?: string | null;
-    }): { token: string; sub: string; email: string } => {
-      const token = `test-google-${randomUUID()}`;
-      const sub = identity.sub ?? `g-${randomUUID()}`;
-      const email = identity.email ?? freshEmail();
-      googleVerdicts.set(token, {
-        kind: 'ok',
-        identity: {
-          sub,
-          email,
-          emailVerified: identity.emailVerified ?? true,
-          name: identity.name === undefined ? 'গুগল ইলিশ' : identity.name,
-        },
-      });
-      return { token, sub, email };
-    };
-
     it('creates an account on first sign-in and returns the same one after', async () => {
       const g = googleToken({});
       const first = await post('/v1/auth/google', {
@@ -552,6 +562,202 @@ describeDb('T-019 · auth against a real Postgres', () => {
       );
       expect(res.statusCode).toBe(503);
       expect(res.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    });
+  });
+
+  // ─── T-020 · guests (03 ON-6, DBQ6) ─────────────────────────────────────────
+
+  describe('T-020 · POST /v1/auth/guest', () => {
+    it('creates a guest with no email that /me accepts', async () => {
+      const g = await startGuest();
+      expect(g.user).toMatchObject({ isGuest: true, email: null, displayName: '', locale: 'bn' });
+
+      const res = await me(g.tokens.accessToken);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(SessionUser.parse(res.json())).toEqual(g.user);
+    });
+
+    it('is idempotent on deviceInstallId — a retry resumes the same guest', async () => {
+      const install = randomUUID();
+      const first = await startGuest(install);
+      const second = await startGuest(install);
+      expect(second.user.id).toBe(first.user.id);
+      // A new session, not a replayed one: each call issues its own refresh family.
+      expect(second.tokens.refreshToken).not.toBe(first.tokens.refreshToken);
+
+      const other = await startGuest();
+      expect(other.user.id).not.toBe(first.user.id);
+    });
+
+    it('makes one guest when two first launches race on one install', async () => {
+      const install = randomUUID();
+      const results = await Promise.all([
+        post('/v1/auth/guest', { deviceInstallId: install }),
+        post('/v1/auth/guest', { deviceInstallId: install }),
+      ]);
+      expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
+      const ids = results.map((r) => AuthResponse.parse(r.json()).user.id);
+      expect(ids[0]).toBe(ids[1]);
+    });
+
+    it('rejects an install id that is not a UUID', async () => {
+      const res = await post('/v1/auth/guest', { deviceInstallId: 'not-a-uuid' });
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toMatchObject({ fields: [{ path: 'deviceInstallId' }] });
+    });
+
+    it('throttles guest starts per IP', async () => {
+      const ip = freshIp();
+      const statuses: number[] = [];
+      // AUTH_LIMITS.guestPerIp is 30 an hour.
+      for (let i = 0; i < 31; i++) {
+        statuses.push(
+          (await post('/v1/auth/guest', { deviceInstallId: randomUUID() }, { ip })).statusCode,
+        );
+      }
+      expect(statuses.slice(0, 30).every((s) => s === 200)).toBe(true);
+      expect(statuses[30]).toBe(429);
+    });
+  });
+
+  describe('T-020 · upgrading a guest in place', () => {
+    const registerAs = async (
+      guest: { tokens: { accessToken: string }; deviceInstallId: string },
+      email: string,
+      password = PASSWORD,
+    ): ReturnType<typeof post> =>
+      post(
+        '/v1/auth/register',
+        { email, password, displayName: 'নতুন নাম', deviceInstallId: guest.deviceInstallId },
+        { bearer: guest.tokens.accessToken },
+      );
+
+    it('register keeps the guest’s id — so everything it earned comes with it', async () => {
+      const g = await startGuest();
+      const email = freshEmail();
+      const res = await registerAs(g, email);
+      expect(res.statusCode, res.body).toBe(201);
+      const after = AuthResponse.parse(res.json());
+      expect(after.user).toMatchObject({
+        id: g.user.id,
+        isGuest: false,
+        email,
+        displayName: 'নতুন নাম',
+      });
+
+      // And the account is a real one: the password signs into the SAME id.
+      const login = await post('/v1/auth/login', {
+        email,
+        password: PASSWORD,
+        deviceInstallId: randomUUID(),
+      });
+      expect(AuthResponse.parse(login.json()).user.id).toBe(g.user.id);
+    });
+
+    it('the install id stops being a credential once the guest is upgraded', async () => {
+      const g = await startGuest();
+      await registerAs(g, freshEmail());
+      // Same install, guest start again: a NEW guest — never the upgraded account.
+      const again = await startGuest(g.deviceInstallId);
+      expect(again.user.id).not.toBe(g.user.id);
+      expect(again.user.isGuest).toBe(true);
+    });
+
+    it('a retried upgrade answers with the same account, not a 409', async () => {
+      const g = await startGuest();
+      const email = freshEmail();
+      const first = await registerAs(g, email);
+      const retry = await registerAs(g, email);
+      expect(retry.statusCode, retry.body).toBe(201);
+      expect(AuthResponse.parse(retry.json()).user.id).toBe(
+        AuthResponse.parse(first.json()).user.id,
+      );
+    });
+
+    it('...but a retry with the wrong password is a 409, not a sign-in', async () => {
+      const g = await startGuest();
+      const email = freshEmail();
+      await registerAs(g, email);
+      const retry = await registerAs(g, email, 'a different password');
+      expect(retry.statusCode).toBe(409);
+      expect(retry.json()).toMatchObject({ code: 'EMAIL_ALREADY_REGISTERED' });
+    });
+
+    it('an email that belongs to someone else is a 409, and the guest stays a guest', async () => {
+      const someone = await register();
+      const g = await startGuest();
+      const res = await registerAs(g, someone.email);
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ code: 'EMAIL_ALREADY_REGISTERED' });
+
+      const still = SessionUser.parse((await me(g.tokens.accessToken)).json());
+      expect(still).toMatchObject({ id: g.user.id, isGuest: true, email: null });
+    });
+
+    it('a bad guest token is a 401 — never a silent sign-up into a new account', async () => {
+      const res = await post(
+        '/v1/auth/register',
+        {
+          email: freshEmail(),
+          password: PASSWORD,
+          displayName: 'x',
+          deviceInstallId: randomUUID(),
+        },
+        { bearer: 'expired-or-garbage' },
+      );
+      expect(res.statusCode).toBe(401);
+      expect(res.json()['code']).toBe('UNAUTHENTICATED');
+    });
+
+    it('a new Google account upgrades the guest, with a verified email and Google’s name', async () => {
+      const g = await startGuest();
+      const google = googleToken({});
+      const res = await post(
+        '/v1/auth/google',
+        { idToken: google.token, deviceInstallId: g.deviceInstallId },
+        { bearer: g.tokens.accessToken },
+      );
+      expect(res.statusCode, res.body).toBe(200);
+      expect(AuthResponse.parse(res.json()).user).toMatchObject({
+        id: g.user.id,
+        isGuest: false,
+        email: google.email,
+        displayName: 'গুগল ইলিশ',
+      });
+    });
+
+    it('an EXISTING Google account wins, and the guest is left untouched', async () => {
+      const google = googleToken({});
+      const owner = AuthResponse.parse(
+        (
+          await post('/v1/auth/google', { idToken: google.token, deviceInstallId: randomUUID() })
+        ).json(),
+      ).user;
+
+      const g = await startGuest();
+      const again = googleToken({ sub: google.sub, email: google.email });
+      const res = await post(
+        '/v1/auth/google',
+        { idToken: again.token, deviceInstallId: g.deviceInstallId },
+        { bearer: g.tokens.accessToken },
+      );
+      expect(res.statusCode, res.body).toBe(200);
+      expect(AuthResponse.parse(res.json()).user.id).toBe(owner.id);
+
+      const guestNow = SessionUser.parse((await me(g.tokens.accessToken)).json());
+      expect(guestNow).toMatchObject({ id: g.user.id, isGuest: true });
+    });
+
+    it('signing in with a password as a guest also leaves the guest untouched', async () => {
+      const account = await register();
+      const g = await startGuest();
+      const res = await post(
+        '/v1/auth/login',
+        { email: account.email, password: PASSWORD, deviceInstallId: g.deviceInstallId },
+        { bearer: g.tokens.accessToken },
+      );
+      expect(AuthResponse.parse(res.json()).user.id).toBe(account.user.id);
+      expect(SessionUser.parse((await me(g.tokens.accessToken)).json()).isGuest).toBe(true);
     });
   });
 });

@@ -48,11 +48,14 @@ export {
   revokeAllSessions,
   revokeRefreshFamily,
   rotateRefreshToken,
+  upgradeGuest,
   upsertDevice,
 } from './queries/auth.js';
 export type {
   AuthUserRow,
   CreateAccountResult,
+  GuestUpgrade,
+  UpgradeGuestResult,
   IdentityProvider,
   NewAccount,
   NewRefreshToken,

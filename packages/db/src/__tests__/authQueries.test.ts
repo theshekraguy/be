@@ -12,9 +12,13 @@ import {
   revokeAllSessions,
   revokeRefreshFamily,
   rotateRefreshToken,
+  upgradeGuest,
   upsertDevice,
+  type GuestUpgrade,
   type NewAccount,
 } from '../queries/auth.js';
+import { eq } from 'drizzle-orm';
+import { users } from '../schema/identity.js';
 
 /**
  * T-019's identity queries against a REAL Postgres; skips loudly without one.
@@ -230,6 +234,111 @@ describeDb('auth queries', () => {
 
       expect((await findRefreshToken(db, hash(bystander.token)))?.revokedAt).toBeNull();
       expect((await findUserById(db, other))?.tokenVersion).toBe(1);
+    });
+  });
+
+  // ─── T-020 · guests (DBQ6, `0005_guest_users.sql`) ──────────────────────────
+
+  describe('guests', () => {
+    async function newGuest(): Promise<{ id: string; installId: string }> {
+      const installId = randomUUID();
+      const r = await createAccount(db, {
+        email: null,
+        passwordHash: null,
+        emailVerifiedAt: null,
+        displayName: '',
+        uiLocale: 'bn-BD',
+        identity: { provider: 'guest', providerUid: installId },
+        isGuest: true,
+      });
+      if (r.kind !== 'created') throw new Error(`setup: ${r.kind}`);
+      return { id: r.userId, installId };
+    }
+
+    const upgrade = (guestUserId: string, over: Partial<GuestUpgrade> = {}): GuestUpgrade => {
+      const e = over.email ?? email();
+      return {
+        guestUserId,
+        email: e,
+        passwordHash: 'not-a-real-hash',
+        emailVerifiedAt: null,
+        displayName: 'নতুন',
+        at: ISO(),
+        identity: { provider: 'email', providerUid: e },
+        ...over,
+      };
+    };
+
+    it('a guest row exists with no email, flagged, behind a guest identity', async () => {
+      const g = await newGuest();
+      const row = await findUserByIdentity(db, 'guest', g.installId);
+      expect(row).toMatchObject({ id: g.id, isGuest: true, passwordHash: null });
+      expect(await findSessionUser(db, g.id)).toMatchObject({ email: null, isGuest: true });
+    });
+
+    it('the CHECKs: no anonymous non-guest, and no guest with an email', async () => {
+      const g = await newGuest();
+      // Setting the email WITHOUT clearing the flag — the half-upgrade the second
+      // CHECK exists to forbid.
+      await expect(
+        db.update(users).set({ email: email() }).where(eq(users.id, g.id)),
+      ).rejects.toMatchObject({ cause: { constraint_name: 'users_guest_has_no_identity' } });
+      // Clearing the flag WITHOUT an email: an account with no way to sign in.
+      await expect(
+        db.update(users).set({ isGuest: false }).where(eq(users.id, g.id)),
+      ).rejects.toMatchObject({ cause: { constraint_name: 'users_identity_present' } });
+    });
+
+    it('upgrades in place: same id, an email identity in, the guest identity out', async () => {
+      const g = await newGuest();
+      const u = upgrade(g.id);
+      expect(await upgradeGuest(db, u)).toEqual({ kind: 'upgraded' });
+
+      expect(await findSessionUser(db, g.id)).toMatchObject({
+        email: u.email,
+        isGuest: false,
+        displayName: 'নতুন',
+      });
+      expect((await findUserByIdentity(db, 'email', u.email))?.id).toBe(g.id);
+      // The install id no longer signs anyone into this account.
+      expect(await findUserByIdentity(db, 'guest', g.installId)).toBeNull();
+    });
+
+    it('a null display name keeps the guest’s', async () => {
+      const g = await newGuest();
+      await upgradeGuest(db, upgrade(g.id, { displayName: null }));
+      expect((await findSessionUser(db, g.id))?.displayName).toBe('');
+    });
+
+    it('is not_guest the second time — and changes nothing', async () => {
+      const g = await newGuest();
+      const first = upgrade(g.id);
+      await upgradeGuest(db, first);
+      expect(await upgradeGuest(db, upgrade(g.id))).toEqual({ kind: 'not_guest' });
+      expect((await findSessionUser(db, g.id))?.email).toBe(first.email);
+      expect(await upgradeGuest(db, upgrade(randomUUID()))).toEqual({ kind: 'not_guest' });
+    });
+
+    it('email_taken leaves the guest a guest', async () => {
+      const taken = account();
+      await createAccount(db, taken);
+      const g = await newGuest();
+      expect(await upgradeGuest(db, upgrade(g.id, { email: taken.email as string }))).toEqual({
+        kind: 'email_taken',
+      });
+      expect(await findUserByIdentity(db, 'guest', g.installId)).toMatchObject({ isGuest: true });
+    });
+
+    it('identity_taken rolls the whole upgrade back', async () => {
+      const sub = `g-${randomUUID()}`;
+      await createAccount(db, account({ identity: { provider: 'google', providerUid: sub } }));
+      const g = await newGuest();
+      const u = upgrade(g.id, { identity: { provider: 'google', providerUid: sub } });
+      expect(await upgradeGuest(db, u)).toEqual({ kind: 'identity_taken' });
+
+      // The UPDATE that set the email had already run inside the transaction.
+      expect(await findSessionUser(db, g.id)).toMatchObject({ email: null, isGuest: true });
+      expect(await findUserByIdentity(db, 'guest', g.installId)).not.toBeNull();
     });
   });
 });

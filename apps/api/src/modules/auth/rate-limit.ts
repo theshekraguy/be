@@ -80,4 +80,10 @@ export const AUTH_LIMITS = {
   failuresPerAccount: { limit: 5, windowMs: 15 * 60_000 },
   /** New accounts from one IP. A household or a campus shares one IP, so not 1. */
   registerPerIp: { limit: 10, windowMs: 60 * 60_000 },
+  /**
+   * Guest starts from one IP (T-020). Looser than `registerPerIp`: a guest start is
+   * every learner's FIRST launch, and a classroom or a carrier NAT launches together.
+   * A retry for the same install returns the same guest, so it creates nothing.
+   */
+  guestPerIp: { limit: 30, windowMs: 60 * 60_000 },
 } as const satisfies Record<string, LimitRule>;

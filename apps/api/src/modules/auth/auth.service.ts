@@ -3,6 +3,7 @@ import type { Clock } from '@boro/learning-engine';
 import type {
   AuthResponse,
   GoogleSignInRequest,
+  GuestStartRequest,
   LoginRequest,
   LogoutRequest,
   RefreshRequest,
@@ -21,8 +22,11 @@ import {
   revokeAllSessions,
   revokeRefreshFamily,
   rotateRefreshToken,
+  upgradeGuest,
   upsertDevice,
   type AuthUserRow,
+  type GuestUpgrade,
+  type UpgradeGuestResult,
   type Database,
   type SessionUserRow,
 } from '@boro/db';
@@ -62,6 +66,7 @@ export class AuthService {
   private readonly loginPerIp = createLimiter(AUTH_LIMITS.loginPerIp);
   private readonly failuresPerAccount = createLimiter(AUTH_LIMITS.failuresPerAccount);
   private readonly registerPerIp = createLimiter(AUTH_LIMITS.registerPerIp);
+  private readonly guestPerIp = createLimiter(AUTH_LIMITS.guestPerIp);
 
   constructor(
     private readonly db: Database,
@@ -72,21 +77,97 @@ export class AuthService {
     private readonly cfg: AuthServiceConfig,
   ) {}
 
-  async register(req: RegisterRequest, ip: string): Promise<AuthResponse> {
+  /**
+   * Starts — or resumes — the guest bound to this install (`03 ON-6`, DBQ6).
+   *
+   * Idempotent on `deviceInstallId`: a retry, or a relaunch that lost its tokens,
+   * gets a new session for the SAME guest rather than a second one. The install id is
+   * therefore the guest's only credential. That is acceptable for a guest — it is a
+   * random UUID that never leaves the device except to this API — and it stops being
+   * a credential the moment the guest is upgraded, because `upgradeGuest` deletes the
+   * `guest` identity.
+   */
+  async startGuest(req: GuestStartRequest, ip: string): Promise<AuthResponse> {
+    const now = this.clock.now();
+    this.throttle(this.guestPerIp.hit(ip, now));
+
+    const existing = await this.findGuest(req.deviceInstallId);
+    if (existing !== null) return this.issueSession(existing.id, req.deviceInstallId, now);
+
+    const created = await createAccount(this.db, {
+      email: null,
+      passwordHash: null,
+      emailVerifiedAt: null,
+      // `user_profiles.display_name` is NOT NULL. The client shows its own placeholder
+      // until onboarding asks for a name — as for a Google account with no name.
+      displayName: '',
+      uiLocale: toUiLocale(req.locale),
+      identity: { provider: 'guest', providerUid: req.deviceInstallId },
+      isGuest: true,
+    });
+    if (created.kind === 'created') {
+      return this.issueSession(created.userId, req.deviceInstallId, now);
+    }
+    // Two first launches raced on one install (a double tap, a retry): use the winner.
+    const winner = await this.findGuest(req.deviceInstallId);
+    if (winner === null) throw new AppError('INTERNAL', { detail: 'guest identity vanished' });
+    return this.issueSession(winner.id, req.deviceInstallId, now);
+  }
+
+  /**
+   * Creates an email/password account — or, when the caller is signed in as a guest,
+   * turns THAT guest into the account in place, keeping everything it earned (DBQ6).
+   */
+  async register(
+    req: RegisterRequest,
+    ip: string,
+    caller: AuthenticatedLearner | null = null,
+  ): Promise<AuthResponse> {
     const now = this.clock.now();
     this.throttle(this.registerPerIp.hit(ip, now));
+    const passwordHash = await hashPassword(req.password);
+
+    if (caller !== null) {
+      const upgraded = await this.upgrade(caller, {
+        email: req.email,
+        passwordHash,
+        // No email is sent in v0.1 (`20 §5`), so nothing can verify it yet.
+        emailVerifiedAt: null,
+        displayName: req.displayName,
+        identity: { provider: 'email', providerUid: req.email },
+        now,
+      });
+      if (upgraded.kind === 'upgraded') {
+        return this.issueSession(caller.userId, req.deviceInstallId, now);
+      }
+      if (upgraded.kind === 'email_taken') throw new ConflictError('EMAIL_ALREADY_REGISTERED');
+      // `not_guest`: the caller is a full account already — most likely a retry of an
+      // upgrade that committed. Fall through; the replay check below recognises it.
+    }
 
     const created = await createAccount(this.db, {
       email: req.email,
-      passwordHash: await hashPassword(req.password),
-      // No email is sent in v0.1 (`20 §5`), so nothing can verify it yet.
+      passwordHash,
       emailVerifiedAt: null,
       displayName: req.displayName,
       uiLocale: toUiLocale(req.locale),
       identity: { provider: 'email', providerUid: req.email },
     });
-    if (created.kind !== 'created') throw new ConflictError('EMAIL_ALREADY_REGISTERED');
-    return this.issueSession(created.userId, req.deviceInstallId, now);
+    if (created.kind === 'created') {
+      return this.issueSession(created.userId, req.deviceInstallId, now);
+    }
+
+    // A retried upgrade whose first response was lost: the email now belongs to the
+    // caller's own account. `03 ON-6` asks for idempotency, so answer it as a sign-in
+    // — but only with the password, so a leftover guest token alone proves nothing.
+    if (caller !== null) {
+      const owner = await findUserByEmail(this.db, req.email);
+      if (owner?.id === caller.userId && (await verifyPassword(owner.passwordHash, req.password))) {
+        assertUsable(owner);
+        return this.issueSession(owner.id, req.deviceInstallId, now);
+      }
+    }
+    throw new ConflictError('EMAIL_ALREADY_REGISTERED');
   }
 
   async login(req: LoginRequest, ip: string): Promise<AuthResponse> {
@@ -109,7 +190,17 @@ export class AuthService {
     return this.issueSession(user.id, req.deviceInstallId, now);
   }
 
-  async signInWithGoogle(req: GoogleSignInRequest, ip: string): Promise<AuthResponse> {
+  /**
+   * Signs in (or up) with Google. A Google account that already exists always wins:
+   * a guest who signs into it keeps that account and the guest row is left as it is
+   * (DBQ6 — the app warns before it calls this). A NEW Google account, from a guest,
+   * upgrades that guest in place.
+   */
+  async signInWithGoogle(
+    req: GoogleSignInRequest,
+    ip: string,
+    caller: AuthenticatedLearner | null = null,
+  ): Promise<AuthResponse> {
     const now = this.clock.now();
     this.throttle(this.loginPerIp.hit(ip, now));
     if (this.google === null) {
@@ -137,6 +228,27 @@ export class AuthService {
       throw new UnauthenticatedError('GOOGLE_TOKEN_INVALID', {
         meta: { reason: 'email_unverified' },
       });
+    }
+
+    if (caller !== null) {
+      const upgraded = await this.upgrade(caller, {
+        email: g.email,
+        passwordHash: null,
+        emailVerifiedAt: new Date(now).toISOString(),
+        // A guest's name is '' until onboarding; Google's, when it has one, is better.
+        displayName: g.name,
+        identity: { provider: 'google', providerUid: g.sub },
+        now,
+      });
+      if (upgraded.kind === 'upgraded') {
+        return this.issueSession(caller.userId, req.deviceInstallId, now);
+      }
+      if (upgraded.kind === 'email_taken') {
+        // TODO(spec): the same linking question as below (`05 §16` AQ8).
+        throw new ConflictError('EMAIL_ALREADY_REGISTERED');
+      }
+      // `not_guest` or `identity_taken`: another request got there first. The ordinary
+      // path below finds whichever account now owns this Google identity.
     }
 
     const created = await createAccount(this.db, {
@@ -274,6 +386,31 @@ export class AuthService {
     return { userId: user.id, sessionId: verified.claims.sid, createdAt: user.createdAt };
   }
 
+  /** The guest bound to an install, or null. Never a full account (see `upgradeGuest`). */
+  private async findGuest(deviceInstallId: string): Promise<AuthUserRow | null> {
+    const row = await findUserByIdentity(this.db, 'guest', deviceInstallId);
+    if (row === null) return null;
+    // `upgradeGuest` deletes the `guest` identity in the same transaction that clears
+    // `is_guest`, so this cannot happen. If it ever does, an install id would sign
+    // someone into a full account — refuse rather than issue that session.
+    if (!row.isGuest)
+      throw new AppError('INTERNAL', { detail: 'guest identity on a full account' });
+    assertUsable(row);
+    return row;
+  }
+
+  private async upgrade(
+    caller: AuthenticatedLearner,
+    u: Omit<GuestUpgrade, 'guestUserId' | 'at'> & { readonly now: number },
+  ): Promise<UpgradeGuestResult> {
+    const { now, ...rest } = u;
+    return upgradeGuest(this.db, {
+      ...rest,
+      guestUserId: caller.userId,
+      at: new Date(now).toISOString(),
+    });
+  }
+
   private async issueSession(
     userId: string,
     deviceInstallId: string,
@@ -361,8 +498,7 @@ function toSessionUser(row: SessionUserRow): SessionUser {
     id: row.id,
     email: row.email,
     displayName: row.displayName,
-    // Guests arrive with T-020; every account T-019 creates has an email.
-    isGuest: false,
+    isGuest: row.isGuest,
     locale: row.uiLocale.startsWith('en') ? 'en' : 'bn',
     isMinor: row.isMinor,
     band: row.band,

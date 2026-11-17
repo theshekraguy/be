@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Ip, Post, UseGuards } from '@n
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   GoogleSignInRequest,
+  GuestStartRequest,
   LoginRequest,
   LogoutRequest,
   RefreshRequest,
@@ -11,7 +12,7 @@ import {
   type TokenPair,
 } from '@boro/schemas';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import { AuthGuard, CurrentLearner } from './auth.guard.js';
+import { AuthGuard, CurrentLearner, OptionalAuthGuard, OptionalLearner } from './auth.guard.js';
 import type { AuthService, AuthenticatedLearner } from './auth.service.js';
 import { AUTH_SERVICE } from './auth.tokens.js';
 
@@ -27,13 +28,29 @@ import { AUTH_SERVICE } from './auth.tokens.js';
 export class AuthController {
   constructor(@Inject(AUTH_SERVICE) private readonly auth: AuthService) {}
 
+  @Post('guest')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Start, or resume, the guest bound to this install' })
+  async guest(
+    @Ip() ip: string,
+    @Body(new ZodValidationPipe(GuestStartRequest)) body: GuestStartRequest,
+  ): Promise<AuthResponse> {
+    return this.auth.startGuest(body, ip);
+  }
+
   @Post('register')
-  @ApiOperation({ summary: 'Create an account with email and password' })
+  @UseGuards(OptionalAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Create an account with email and password',
+    description: 'Called with a guest access token, upgrades that guest in place.',
+  })
   async register(
     @Ip() ip: string,
     @Body(new ZodValidationPipe(RegisterRequest)) body: RegisterRequest,
+    @OptionalLearner() caller: AuthenticatedLearner | null,
   ): Promise<AuthResponse> {
-    return this.auth.register(body, ip);
+    return this.auth.register(body, ip, caller);
   }
 
   @Post('login')
@@ -48,12 +65,20 @@ export class AuthController {
 
   @Post('google')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Sign in (or up) with a Google ID token' })
+  @UseGuards(OptionalAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Sign in (or up) with a Google ID token',
+    description:
+      'Called with a guest access token and a NEW Google account, upgrades that guest ' +
+      'in place. An existing Google account always wins; the guest is left untouched.',
+  })
   async google(
     @Ip() ip: string,
     @Body(new ZodValidationPipe(GoogleSignInRequest)) body: GoogleSignInRequest,
+    @OptionalLearner() caller: AuthenticatedLearner | null,
   ): Promise<AuthResponse> {
-    return this.auth.signInWithGoogle(body, ip);
+    return this.auth.signInWithGoogle(body, ip, caller);
   }
 
   @Post('refresh')

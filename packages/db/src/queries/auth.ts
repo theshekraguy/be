@@ -19,7 +19,7 @@ import {
 import { examAttempts, exams } from '../schema/assessment.js';
 
 export type UserStatus = 'active' | 'suspended' | 'deleted';
-export type IdentityProvider = 'email' | 'google';
+export type IdentityProvider = 'email' | 'google' | 'guest';
 
 /** What authentication needs about a user — and nothing a learner would see. */
 export interface AuthUserRow {
@@ -27,6 +27,8 @@ export interface AuthUserRow {
   readonly passwordHash: string | null;
   readonly status: UserStatus;
   readonly tokenVersion: number;
+  /** A device-bound guest with no email yet (`03 ON-6`, DBQ6). */
+  readonly isGuest: boolean;
   readonly createdAt: string;
 }
 
@@ -35,6 +37,7 @@ const authUserColumns = {
   passwordHash: users.passwordHash,
   status: users.status,
   tokenVersion: users.tokenVersion,
+  isGuest: users.isGuest,
   createdAt: users.createdAt,
 };
 
@@ -65,13 +68,15 @@ export async function findUserByIdentity(
 }
 
 export interface NewAccount {
-  readonly email: string;
+  /** Null only for a guest — `users_guest_has_no_identity` enforces both directions. */
+  readonly email: string | null;
   /** Argon2id. Null for a Google-only account. */
   readonly passwordHash: string | null;
   readonly emailVerifiedAt: string | null;
   readonly displayName: string;
   readonly uiLocale: string;
   readonly identity: { readonly provider: IdentityProvider; readonly providerUid: string };
+  readonly isGuest?: boolean;
 }
 
 /** Why an account could not be created. Not an exception: both are expected races. */
@@ -80,8 +85,9 @@ export type CreateAccountResult =
   | { readonly kind: 'email_taken' }
   | { readonly kind: 'identity_taken' };
 
-class Rollback extends Error {
-  constructor(readonly result: CreateAccountResult) {
+/** Aborts a transaction with an expected outcome rather than an error. */
+class Rollback<R extends { readonly kind: string }> extends Error {
+  constructor(readonly result: R) {
     super(result.kind);
   }
 }
@@ -104,6 +110,7 @@ export async function createAccount(db: Database, a: NewAccount): Promise<Create
           passwordHash: a.passwordHash,
           emailVerifiedAt: a.emailVerifiedAt,
           uiLocale: a.uiLocale,
+          isGuest: a.isGuest ?? false,
         })
         .onConflictDoNothing()
         .returning({ id: users.id });
@@ -122,9 +129,103 @@ export async function createAccount(db: Database, a: NewAccount): Promise<Create
       return { kind: 'created', userId } as const;
     });
   } catch (err: unknown) {
-    if (err instanceof Rollback) return err.result;
+    if (err instanceof Rollback) return err.result as CreateAccountResult;
     throw err;
   }
+}
+
+export interface GuestUpgrade {
+  readonly guestUserId: string;
+  readonly email: string;
+  readonly passwordHash: string | null;
+  readonly emailVerifiedAt: string | null;
+  /** Replaces the guest's display name. Null keeps it. */
+  readonly displayName: string | null;
+  readonly at: string;
+  readonly identity: {
+    readonly provider: Exclude<IdentityProvider, 'guest'>;
+    readonly providerUid: string;
+  };
+}
+
+export type UpgradeGuestResult =
+  | { readonly kind: 'upgraded' }
+  /** The row is no longer a guest — upgraded already, by a retry or a racing request. */
+  | { readonly kind: 'not_guest' }
+  | { readonly kind: 'email_taken' }
+  | { readonly kind: 'identity_taken' };
+
+/**
+ * Turns a guest into a full account IN PLACE (DBQ6, decided 2026-11-17): the same
+ * `users.id` gains an email and a sign-in identity, and loses its `guest` identity.
+ *
+ * Nothing the guest earned moves, because nothing has to — every ledger row already
+ * points at this id. That is what makes `03 ON-6`'s "without duplication" true by
+ * construction, and why no append-only table is touched.
+ *
+ * The `guest` identity is deleted because the install id is the guest's only
+ * credential, and it is not a secret worth an account: once the row has an email,
+ * knowing the install id must no longer sign anyone into it.
+ */
+export async function upgradeGuest(db: Database, u: GuestUpgrade): Promise<UpgradeGuestResult> {
+  try {
+    return await db.transaction(async (tx) => {
+      // `is_guest` is cleared in the same statement that sets the email:
+      // `users_guest_has_no_identity` rejects any other order.
+      const claimed = await tx
+        .update(users)
+        .set({
+          email: u.email,
+          passwordHash: u.passwordHash,
+          emailVerifiedAt: u.emailVerifiedAt,
+          isGuest: false,
+          updatedAt: u.at,
+        })
+        .where(and(eq(users.id, u.guestUserId), eq(users.isGuest, true)))
+        .returning({ id: users.id });
+      if (claimed[0] === undefined) throw new Rollback({ kind: 'not_guest' });
+
+      const identity = await tx
+        .insert(authIdentities)
+        .values({
+          userId: u.guestUserId,
+          provider: u.identity.provider,
+          providerUid: u.identity.providerUid,
+        })
+        .onConflictDoNothing()
+        .returning({ id: authIdentities.id });
+      if (identity[0] === undefined) throw new Rollback({ kind: 'identity_taken' });
+
+      await tx
+        .delete(authIdentities)
+        .where(and(eq(authIdentities.userId, u.guestUserId), eq(authIdentities.provider, 'guest')));
+      if (u.displayName !== null) {
+        await tx
+          .update(userProfiles)
+          .set({ displayName: u.displayName, updatedAt: u.at })
+          .where(eq(userProfiles.userId, u.guestUserId));
+      }
+      return { kind: 'upgraded' } as const;
+    });
+  } catch (err: unknown) {
+    if (err instanceof Rollback) return err.result as UpgradeGuestResult;
+    // An UPDATE has no ON CONFLICT, so a taken email surfaces as a unique violation.
+    if (isUniqueViolation(err, 'users_email_key')) return { kind: 'email_taken' };
+    throw err;
+  }
+}
+
+function isUniqueViolation(err: unknown, constraint: string): boolean {
+  // drizzle wraps the driver error; the postgres.js error is on `cause`.
+  for (
+    let e: unknown = err;
+    typeof e === 'object' && e !== null;
+    e = (e as { cause?: unknown }).cause
+  ) {
+    const pg = e as { code?: unknown; constraint_name?: unknown };
+    if (pg.code === '23505' && pg.constraint_name === constraint) return true;
+  }
+  return false;
 }
 
 /**
@@ -276,6 +377,7 @@ export interface SessionUserRow {
   readonly email: string | null;
   readonly displayName: string;
   readonly uiLocale: string;
+  readonly isGuest: boolean;
   readonly isMinor: boolean;
   readonly band: 'beginner' | 'medium' | 'advanced';
   readonly learningGoal: string | null;
@@ -293,6 +395,7 @@ export async function findSessionUser(
       email: users.email,
       displayName: userProfiles.displayName,
       uiLocale: users.uiLocale,
+      isGuest: users.isGuest,
       isMinor: users.isMinor,
       band: userProfiles.band,
       learningGoal: userProfiles.learningGoal,

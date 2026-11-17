@@ -9,7 +9,7 @@ import { HealthService, type DatabaseProbe } from './modules/health/health.servi
 import { HEALTH_SERVICE } from './modules/health/health.tokens.js';
 import { createGoogleVerifier } from '@boro/identity';
 import { AuthController, MeController } from './modules/auth/auth.controller.js';
-import { AuthGuard } from './modules/auth/auth.guard.js';
+import { AuthGuard, OptionalAuthGuard } from './modules/auth/auth.guard.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { AUTH_SERVICE } from './modules/auth/auth.tokens.js';
 import { createTokenIssuer } from './modules/auth/tokens.js';
@@ -95,6 +95,7 @@ export class AppModule {
           inject: [DATABASE],
         },
         AuthGuard,
+        OptionalAuthGuard,
         MemoryIdempotencyStore,
         {
           provide: APP_INTERCEPTOR,

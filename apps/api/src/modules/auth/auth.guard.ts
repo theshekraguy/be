@@ -25,15 +25,47 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<RequestWithLearner>();
-    const header = req.headers['authorization'];
-    const value = Array.isArray(header) ? header[0] : header;
-    if (typeof value !== 'string' || !/^Bearer\s+\S+$/i.test(value)) {
-      throw new UnauthenticatedError('UNAUTHENTICATED');
-    }
-    req.learner = await this.auth.authenticate(value.replace(/^Bearer\s+/i, ''));
+    const token = bearerToken(req);
+    if (token === null) throw new UnauthenticatedError('UNAUTHENTICATED');
+    req.learner = await this.auth.authenticate(token);
     return true;
   }
 }
+
+/**
+ * For routes that work signed out but act differently signed in — `register` and
+ * `google`, which upgrade a guest in place when a guest calls them (DBQ6).
+ *
+ * No header: the request proceeds anonymously. A header that is present but bad is
+ * still a 401, never silently ignored — otherwise a guest whose token had expired
+ * would sign up into a NEW account and strand its own progress.
+ */
+@Injectable()
+export class OptionalAuthGuard implements CanActivate {
+  constructor(@Inject(AUTH_SERVICE) private readonly auth: AuthService) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest<RequestWithLearner>();
+    if (req.headers['authorization'] === undefined) return true;
+    const token = bearerToken(req);
+    if (token === null) throw new UnauthenticatedError('UNAUTHENTICATED');
+    req.learner = await this.auth.authenticate(token);
+    return true;
+  }
+}
+
+function bearerToken(req: RequestWithLearner): string | null {
+  const header = req.headers['authorization'];
+  const value = Array.isArray(header) ? header[0] : header;
+  if (typeof value !== 'string' || !/^Bearer\s+\S+$/i.test(value)) return null;
+  return value.replace(/^Bearer\s+/i, '');
+}
+
+/** The learner behind `OptionalAuthGuard`, or null for an anonymous request. */
+export const OptionalLearner = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): AuthenticatedLearner | null =>
+    ctx.switchToHttp().getRequest<RequestWithLearner>().learner ?? null,
+);
 
 /** The authenticated learner. Only valid on a route behind `AuthGuard`. */
 export const CurrentLearner = createParamDecorator(
