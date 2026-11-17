@@ -290,6 +290,7 @@ describe('the boundaries plugin is wired to its current API', () => {
       'packages/db',
       'packages/api-client',
       'packages/analytics',
+      'packages/identity',
       'packages/speech',
       'packages/config',
       'packages/content-kit',

@@ -201,3 +201,32 @@ export const QUEST_METRICS = {
 } as const;
 
 export type QuestMetric = keyof typeof QUEST_METRICS;
+
+/**
+ * Exercise types a review may show, in rotation order — `02 §6.4`.
+ *
+ * The order is the product rule, not a sort key someone picked later: successive
+ * reviews walk it with `reps % n`. R5: the lists live here, not inline at the call.
+ *
+ * `learning` / `relearning` use `REVIEW_TYPES_LEARNING`. A `review` card younger
+ * than `C.srs.maturityDays` adds `REVIEW_TYPES_YOUNG_EXTRA`. A mature card uses
+ * `REVIEW_TYPES_MATURE` and nothing from the earlier rows — the gloss is gone.
+ */
+export const REVIEW_TYPES_LEARNING = [
+  'mcq_image',
+  'match_pairs',
+  'mcq_audio',
+  'type_translate_en',
+  'fill_blank',
+] as const;
+
+/** Added on top of the learning set once the card is in `review` but not yet mature. */
+export const REVIEW_TYPES_YOUNG_EXTRA = ['dictation', 'collocation_pick', 'speak_repeat'] as const;
+
+/** English-only. `fill_blank` is repeated from the learning set on purpose (`02 §6.4`). */
+export const REVIEW_TYPES_MATURE = [
+  'fill_blank',
+  'error_correct',
+  'write_sentence',
+  'speak_answer',
+] as const;

@@ -99,6 +99,8 @@ export const users = pgTable(
       .notNull(),
     lastActiveAt: timestamp('last_active_at', { withTimezone: true, mode: 'string' }),
     deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
+    // `migrations/0005_guest_users.sql` (DBQ6), not `06 §2`'s SQL.
+    isGuest: boolean('is_guest').default(false).notNull(),
   },
   (table) => [
     index('users_last_active_idx')
@@ -108,7 +110,14 @@ export const users = pgTable(
     unique('users_username_key').on(table.username),
     unique('users_phone_e164_key').on(table.phoneE164),
     unique('users_email_key').on(table.email),
-    check('users_identity_present', sql`(phone_e164 IS NOT NULL) OR (email IS NOT NULL)`),
+    check(
+      'users_identity_present',
+      sql`(phone_e164 IS NOT NULL) OR (email IS NOT NULL) OR is_guest`,
+    ),
+    check(
+      'users_guest_has_no_identity',
+      sql`(NOT is_guest) OR ((phone_e164 IS NULL) AND (email IS NULL))`,
+    ),
   ],
 );
 export const userProfiles = pgTable(

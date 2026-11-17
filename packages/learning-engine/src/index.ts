@@ -22,6 +22,9 @@ export {
   PEARL_COSTS,
   PEARLS,
   QUEST_METRICS,
+  REVIEW_TYPES_LEARNING,
+  REVIEW_TYPES_MATURE,
+  REVIEW_TYPES_YOUNG_EXTRA,
   SPECIES_ORDER,
 } from './constants.js';
 export type { QuestMetric, Species } from './constants.js';
@@ -131,6 +134,8 @@ export {
   checkInterleaving,
 } from './selection/interleave.js';
 export type { Interleavable, InterleaveViolation } from './selection/interleave.js';
+export { allowedReviewExerciseTypes, pickReviewExercise } from './selection/reviewExercise.js';
+export type { ReviewExerciseCandidate } from './selection/reviewExercise.js';
 
 // gamification
 export {

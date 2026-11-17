@@ -5,8 +5,17 @@ import { HealthController } from './modules/health/health.controller.js';
 import { LearnController } from './modules/learn/learn.controller.js';
 import { LearnService } from './modules/learn/learn.service.js';
 import { LEARN_SERVICE } from './modules/learn/learn.tokens.js';
+import { ReviewController } from './modules/review/review.controller.js';
+import { ReviewService } from './modules/review/review.service.js';
+import { REVIEW_SERVICE } from './modules/review/review.tokens.js';
 import { HealthService, type DatabaseProbe } from './modules/health/health.service.js';
 import { HEALTH_SERVICE } from './modules/health/health.tokens.js';
+import { createGoogleVerifier } from '@boro/identity';
+import { AuthController, MeController } from './modules/auth/auth.controller.js';
+import { AuthGuard, OptionalAuthGuard } from './modules/auth/auth.guard.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { AUTH_SERVICE } from './modules/auth/auth.tokens.js';
+import { createTokenIssuer } from './modules/auth/tokens.js';
 import { MemoryIdempotencyStore } from './common/interceptors/memory-idempotency.store.js';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor.js';
 import { APP_INTERCEPTOR } from '@nestjs/core';
@@ -28,7 +37,20 @@ export class AppModule {
       // The learn routes are only mounted when the development identity shim is on
       // (T-008). With it off there is no unauthenticated way to reach a learner's
       // cards at all, which is the property that matters until T-019 lands auth.
-      controllers: env.DEV_LEARNER_AUTH ? [HealthController, LearnController] : [HealthController],
+      //
+      // The learn routes still sit behind the T-008 shim, not `AuthGuard`: the app has
+      // no way to obtain a token until a sign-in or guest path exists (T-020/T-021),
+      // and moving them now would break the T-008 device check before it is run.
+      // `24-PROGRESS.md` P15 tracks this.
+      // Review is always mounted. It sits behind AuthGuard, unlike the T-008 learn
+      // routes, which still use the dev-learner shim (P15).
+      controllers: [
+        HealthController,
+        AuthController,
+        MeController,
+        ReviewController,
+        ...(env.DEV_LEARNER_AUTH ? [LearnController] : []),
+      ],
       providers: [
         { provide: ENV, useValue: env },
         {
@@ -61,6 +83,34 @@ export class AppModule {
             ),
           inject: [DATABASE],
         },
+        {
+          provide: REVIEW_SERVICE,
+          useFactory: (db: Database): ReviewService =>
+            new ReviewService(
+              db,
+              systemClock(() => Date.now()),
+            ),
+          inject: [DATABASE],
+        },
+        {
+          provide: AUTH_SERVICE,
+          useFactory: (db: Database): AuthService =>
+            new AuthService(
+              db,
+              systemClock(() => Date.now()),
+              createTokenIssuer({
+                privateKeyPem: env.JWT_PRIVATE_KEY,
+                accessTtlSeconds: env.JWT_ACCESS_TTL_SECONDS,
+              }),
+              env.GOOGLE_CLIENT_IDS.length > 0
+                ? createGoogleVerifier({ clientIds: env.GOOGLE_CLIENT_IDS })
+                : null,
+              { refreshTtlSeconds: env.JWT_REFRESH_TTL_SECONDS },
+            ),
+          inject: [DATABASE],
+        },
+        AuthGuard,
+        OptionalAuthGuard,
         MemoryIdempotencyStore,
         {
           provide: APP_INTERCEPTOR,

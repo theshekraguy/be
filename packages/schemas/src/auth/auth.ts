@@ -35,7 +35,14 @@ export const GuestStartRequest = z.object({
   locale: Locale.default('bn'),
 });
 
-/** `03 ON-6`: idempotent on `device_install_id`, so a retried merge is a no-op. */
+/**
+ * `03 ON-6`: idempotent on `device_install_id`, so a retried merge is a no-op.
+ *
+ * NOT USED by T-020. DBQ6 settled on upgrading the guest IN PLACE, and the guest is
+ * identified by its own access token on `register` / `google` — a `guestUserId` in a
+ * body proves nothing about who holds it. Kept rather than removed because removing
+ * a schema export is a contract change (CLAUDE.md §3.5).
+ */
 export const MergeGuestRequest = z.object({ guestUserId: Uuid, deviceInstallId: Uuid });
 
 export const TokenPair = z.object({
@@ -49,6 +56,16 @@ export const TokenPair = z.object({
 export type TokenPair = z.infer<typeof TokenPair>;
 
 export const RefreshRequest = z.object({ refreshToken: z.string().min(1), deviceInstallId: Uuid });
+
+/** Signs this device out: revokes the refresh-token family the token belongs to. */
+export const LogoutRequest = z.object({ refreshToken: z.string().min(1) });
+
+export type RegisterRequest = z.infer<typeof RegisterRequest>;
+export type LoginRequest = z.infer<typeof LoginRequest>;
+export type GoogleSignInRequest = z.infer<typeof GoogleSignInRequest>;
+export type GuestStartRequest = z.infer<typeof GuestStartRequest>;
+export type RefreshRequest = z.infer<typeof RefreshRequest>;
+export type LogoutRequest = z.infer<typeof LogoutRequest>;
 
 export const SessionUser = z.object({
   id: Uuid,

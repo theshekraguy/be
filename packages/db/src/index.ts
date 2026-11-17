@@ -4,6 +4,15 @@ export * as schema from './schema/index.js';
 export { SEED_IDS, isSeeded, seedLearner, seedMvp } from './seed/mvp.js';
 export type { SeedResult } from './seed/mvp.js';
 export {
+  seedReviewCard,
+  seedReviewExercise,
+  seedReviewLearner,
+  seedReviewSense,
+  seedReviewSkill,
+  setLearnerReviewContext,
+} from './seed/review.js';
+export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
+export {
   bumpSessionCounters,
   cardTargets,
   learnerCards,
@@ -37,3 +46,37 @@ export {
   suffixOf,
 } from './partitions.js';
 export type { MonthRange, PartitionedTable } from './partitions.js';
+export {
+  createAccount,
+  findRefreshToken,
+  findSessionUser,
+  findUserByEmail,
+  findUserById,
+  findUserByIdentity,
+  insertRefreshToken,
+  revokeAllSessions,
+  revokeRefreshFamily,
+  rotateRefreshToken,
+  upgradeGuest,
+  upsertDevice,
+} from './queries/auth.js';
+export {
+  countIntroducedBetween,
+  countNewCards,
+  findReviewLearner,
+  listDueCards,
+  listReviewExercises,
+} from './queries/review.js';
+export type { ReviewCardRow, ReviewExerciseRow, ReviewLearner } from './queries/review.js';
+export type {
+  AuthUserRow,
+  CreateAccountResult,
+  GuestUpgrade,
+  UpgradeGuestResult,
+  IdentityProvider,
+  NewAccount,
+  NewRefreshToken,
+  RefreshTokenRow,
+  SessionUserRow,
+  UserStatus,
+} from './queries/auth.js';
