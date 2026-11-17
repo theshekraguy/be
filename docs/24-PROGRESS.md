@@ -212,7 +212,7 @@ Then, in order:
 2. **Move the learn routes behind `AuthGuard`** and delete the P15 shim (P19) — T-019/T-020 are merged.
 3. **T-026** lesson session API (unblocked by DBQ4), then **T-030b** review grading.
 4. **T-058** account deletion by anonymisation (DBQ5).
-5. **T-039** achievements — Claude drafts the 20 into `03 GM-10` for the founder to approve.
+5. **T-039** achievements — the 20 are approved in `03 GM-10`; ready to build.
 6. **T-011→T-018** — the content pipeline. Licensing is I5 territory; read `21 §2` before fetching
    anything.
 

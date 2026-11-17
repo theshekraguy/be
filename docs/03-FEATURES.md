@@ -113,6 +113,39 @@ on. **Agents: implement against the acceptance criteria, not against your own id
 | `GM-18` | **Mascot consistency** | P0 | **Ilu is a fixed character and never grows** — same size and proportions for every learner, forever, so it works as an app icon, a notification glyph and a marketing asset (`04 §1.2.1`). The three concepts stay separate: Ilu = mascot, the avatar = identity, the rank insignia = progress. An agent must not make any of them do another's job. |
 | `GM-16` | **Chests & surprise rewards** | P1 | Variable-ratio reward: occasional chest on lesson completion. Keep the variance mild — this is a learning app, not a slot machine. Document the drop table publicly in-app (ethical gamification). |
 
+#### `GM-10` — the v0.1 list (approved by the founder 2026-11-17)
+
+`20` scopes v0.1 to **20 achievements with generic badge art**; this is that list. Only features that exist
+in v0.1 earn one — no social, exam, league or tournament achievements until those ship. Every title needs
+a native-speaker read at content QA (I6) before launch.
+
+Pearls: tier 1 = 10, tier 2 = 25, tier 3 = 50. **0** where a `PEARLS` reward (`07 §9.2`) already pays for
+the same event, so nothing is paid twice. `criteria` is `06`'s `{metric, threshold, window?}`; the metric
+names are fixed when `T-039` is built.
+
+| # | slug | category | tier | pearls | en | bn | unlocks when |
+|---|---|---|---|---|---|---|---|
+| 1 | `first-catch` | learning | 1 | 10 | First Catch | প্রথম ধরা | first lesson completed |
+| 2 | `net-full` | learning | 1 | 10 | Net Full | জাল ভরা | 10 lessons completed |
+| 3 | `river-runner` | learning | 2 | 25 | River Runner | নদীর মাঝি | 50 lessons completed |
+| 4 | `words-100` | learning | 1 | 10 | 100 Words | ১০০ শব্দ | 100 words introduced |
+| 5 | `words-500` | learning | 2 | 25 | 500 Words | ৫০০ শব্দ | 500 words introduced |
+| 6 | `words-1000` | learning | 3 | 50 | 1,000 Words | ১,০০০ শব্দ | 1,000 words introduced |
+| 7 | `flawless` | learning | 1 | 10 | Flawless | নিখুঁত | one perfect lesson (0 mistakes) |
+| 8 | `sharp-eye` | learning | 2 | 25 | Sharp Eye | তীক্ষ্ণ চোখ | 10 perfect lessons |
+| 9 | `unit-complete` | learning | 1 | 10 | Unit Complete | ইউনিট শেষ | first unit completed |
+| 10 | `memory-keeper` | learning | 2 | 25 | Memory Keeper | স্মৃতির রক্ষক | 500 SRS reviews |
+| 11 | `streak-7` | streak | 1 | 0 | One Week | এক সপ্তাহ | 7-day streak (`PEARLS.streakMilestone` pays) |
+| 12 | `streak-30` | streak | 2 | 0 | One Month | এক মাস | 30-day streak (same) |
+| 13 | `streak-100` | streak | 3 | 0 | Hundred Days | একশো দিন | 100-day streak (same) |
+| 14 | `goal-getter` | streak | 1 | 10 | Goal Getter | লক্ষ্য পূরণ | daily goal met on 7 days (any 7) |
+| 15 | `first-sprout` | forest | 1 | 10 | First Sprout | প্রথম অঙ্কুর | first word enters a tree's journal |
+| 16 | `growing-tall` | forest | 2 | 0 | Growing Tall | বেড়ে ওঠা | a tree reaches stage 3 of 0–5 (`stageThresholds[3]`; `PEARLS.treeStageUp` pays) |
+| 17 | `first-tree` | forest | 3 | 0 | First Tree | প্রথম গাছ | a tree completed (`PEARLS.treeCompleted` pays) |
+| 18 | `second-chance` | exploration | 1 | 10 | Second Chance | দ্বিতীয় সুযোগ | 10 items exit the Mistake Ledger |
+| 19 | `bookworm` | exploration | 1 | 10 | Bookworm | বইপোকা | 5 reading passages finished |
+| 20 | `grammar-explorer` | exploration | 2 | 25 | Grammar Explorer | ব্যাকরণ অভিযাত্রী | 10 grammar topics practised |
+
 ---
 
 ## 7. ⭐ The Underwater Forest (signature feature)
