@@ -158,6 +158,8 @@ export interface CardRow {
   readonly lapses: number;
   readonly elapsedDays: number | null;
   readonly scheduledDays: number | null;
+  /** FSRS-6 learning-step index (`0004`, DBQ4). Lose it and a card never graduates. */
+  readonly learningSteps: number;
   readonly maturedAt: string | null;
 }
 
@@ -238,6 +240,7 @@ export interface CardAfter {
   readonly lapses: number;
   readonly elapsedDays: number;
   readonly scheduledDays: number;
+  readonly learningSteps: number;
   readonly maturedNow: boolean;
 }
 
@@ -292,6 +295,7 @@ export async function recordReview(
         lapses: after.lapses,
         elapsedDays: after.elapsedDays,
         scheduledDays: after.scheduledDays,
+        learningSteps: after.learningSteps,
         // I4: `matured_at` is set once and never cleared. `COALESCE` keeps the first
         // maturity date even if a later review returns the card to relearning.
         ...(after.maturedNow

@@ -55,6 +55,13 @@ pnpm db:verify        # asserts the structural claims docs/06 §0 makes
 pnpm --filter @boro/api dev
 ```
 
+**On Windows**, clone after this repo's `.gitattributes` exists and the working tree is LF
+regardless of Git for Windows' `core.autocrlf=true` default. An older clone made with CRLF
+breaks `extract-schema --check`, `format:check` and migration checksums — re-clone, or run
+`git add --renormalize .` and re-checkout. `pnpm db:up` needs Docker Desktop; without it,
+any PostgreSQL 18 reachable through `DATABASE_URL` works, with
+`pnpm --filter @boro/db migrate:shimmed` covering a missing pgvector (`06 §0`).
+
 **PostgreSQL 18 is not optional.** `uuidv7()` is built in only from 18 and every
 primary key in `docs/06` defaults to it; on 16 or 17 you need `pg_uuidv7` or the shim
 in `06 §0`.

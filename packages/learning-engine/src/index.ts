@@ -2,7 +2,7 @@
  * `packages/learning-engine` — ring 1, the DOMAIN. PURE.
  *
  * Every product rule lives here: FSRS scheduling, answer checking, ability
- * estimation, item selection, XP, streaks, hearts, GP and the Forest.
+ * estimation, item selection, XP, streaks, hearts, daily quests, GP and the Forest.
  *
  * It runs TWICE — once on the server, once on the device while offline — and both
  * runs must produce the identical result from identical inputs, or a learner's XP
@@ -21,12 +21,13 @@ export {
   GP_WEIGHTS,
   PEARL_COSTS,
   PEARLS,
+  QUEST_METRICS,
   REVIEW_TYPES_LEARNING,
   REVIEW_TYPES_MATURE,
   REVIEW_TYPES_YOUNG_EXTRA,
   SPECIES_ORDER,
 } from './constants.js';
-export type { Species } from './constants.js';
+export type { QuestMetric, Species } from './constants.js';
 
 export { fixedClock, systemClock } from './clock.js';
 export type { Clock } from './clock.js';
@@ -166,6 +167,15 @@ export {
   spendHeart,
 } from './gamify/hearts.js';
 export type { HeartLoss, HeartsContext, HeartsState } from './gamify/hearts.js';
+export { dailyQuestSeed, drawDailyQuests } from './gamify/quests.js';
+export type {
+  DailyQuestDraw,
+  DrawDailyQuestsInput,
+  DrawnDailyQuest,
+  QuestCandidate,
+  QuestSkill,
+  QuestSlot,
+} from './gamify/quests.js';
 
 // forest
 export { EMPTY_DAY, computeDailyGp, gpHeadroom, sumGpEvents } from './forest/gp.js';

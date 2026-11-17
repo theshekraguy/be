@@ -26,6 +26,24 @@ import { dirname, join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const SCRATCH = 'src/__arch_probe__.ts';
 
+/**
+ * The root's own ESLint, run with this Node — the same binary `pnpm exec eslint`
+ * resolves from the root, without going through `pnpm`.
+ *
+ * Spawning `pnpm` directly fails on Windows with `ENOENT`: there it is a `.cmd` shim,
+ * which `execFileSync` cannot launch without a shell, so every probe errored before
+ * ESLint ran. Going through a shell instead would mean quoting the probe paths.
+ */
+const ESLINT_BIN = join(ROOT, 'node_modules', 'eslint', 'bin', 'eslint.js');
+
+function eslintFromRoot(args: readonly string[], stdio?: 'pipe-stderr'): string {
+  return execFileSync(process.execPath, [ESLINT_BIN, ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    ...(stdio === 'pipe-stderr' ? { stdio: ['ignore', 'pipe', 'pipe'] as const } : {}),
+  });
+}
+
 interface Probe {
   /** Repo-relative path the probe file is written to. */
   readonly from: string;
@@ -187,12 +205,8 @@ interface EslintResult {
  */
 function lintFromRoot(absPath: string): readonly EslintResult[] {
   try {
-    const out = execFileSync('pnpm', ['exec', 'eslint', '--format', 'json', absPath], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      // A lint error exits non-zero, which is the normal case here.
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    // A lint error exits non-zero, which is the normal case here.
+    const out = eslintFromRoot(['--format', 'json', absPath], 'pipe-stderr');
     return JSON.parse(out) as EslintResult[];
   } catch (err: unknown) {
     const stdout = (err as { stdout?: string }).stdout ?? '';
@@ -249,11 +263,7 @@ describe('the boundaries plugin is wired to its current API', () => {
   let config: Record<string, unknown>;
 
   beforeAll(() => {
-    const out = execFileSync(
-      'pnpm',
-      ['exec', 'eslint', '--print-config', join(ROOT, 'packages/db/src/index.ts')],
-      { cwd: ROOT, encoding: 'utf8' },
-    );
+    const out = eslintFromRoot(['--print-config', join(ROOT, 'packages/db/src/index.ts')]);
     config = JSON.parse(out.slice(out.indexOf('{'))) as Record<string, unknown>;
   });
 

@@ -397,6 +397,31 @@ describeDb('T-008 · one exercise end to end', () => {
       expect(await learnerReviews(db, LEARNER)).toHaveLength(2);
     });
 
+    it('graduates a card out of learning across two answers (DBQ4)', async () => {
+      // `learning_steps` must survive the round trip through `srs_cards`. Reloaded at
+      // step 0 every time, a card stays in `learning` on a 20-minute interval forever,
+      // never matures, and the Forest never fills (`0004_srs_learning_steps.sql`).
+      const session = await createSession();
+      const url = `/v1/learn/lesson-sessions/${session.sessionId}/answers`;
+      const first = await app.inject({
+        method: 'POST',
+        url,
+        headers: headers('12121212-1212-4121-8121-121212121212'),
+        payload: answerBody('a'),
+      });
+      expect(SubmitAnswerResponse.parse(first.json()).srsUpdate?.state).toBe('learning');
+      expect((await learnerCards(db, LEARNER))[0]?.learningSteps).toBeGreaterThan(0);
+
+      const second = await app.inject({
+        method: 'POST',
+        url,
+        headers: headers('13131313-1313-4131-8131-131313131313'),
+        payload: answerBody('a'),
+      });
+      expect(SubmitAnswerResponse.parse(second.json()).srsUpdate?.state).toBe('review');
+      expect((await learnerCards(db, LEARNER))[0]?.state).toBe('review');
+    });
+
     it('401s a learner header that is not a uuid', async () => {
       const session = await createSession();
       const res = await app.inject({

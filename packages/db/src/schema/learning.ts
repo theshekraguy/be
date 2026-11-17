@@ -169,6 +169,7 @@ export const srsCards = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    learningSteps: smallint('learning_steps').default(0).notNull(),
   },
   (table) => [
     index('srs_cards_due_idx')

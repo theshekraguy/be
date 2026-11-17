@@ -118,6 +118,11 @@ export const C = {
     fastResponsePctl: 0.15,
     similarityThreshold: 0.95,
   },
+  quests: {
+    // TODO(spec): 07 §9.6 says "biased toward" without a magnitude.
+    /** Multiplies the weight of the skill-slot quest that matches the learner's weakest skill. */
+    weakestSkillWeightMultiplier: 2,
+  },
 } as const;
 
 /** GP weights — `07 §13.1`. `word_matured` is the heaviest term on purpose. */
@@ -171,6 +176,31 @@ export const FOREST_SCORE = {
 /** `07 §13.2`. v0.1 authors hijol only (`20 §3.3`). */
 export const SPECIES_ORDER = ['hijol', 'koroch', 'sundari', 'bot'] as const;
 export type Species = (typeof SPECIES_ORDER)[number];
+
+/**
+ * Which draw category a quest metric belongs to (`07 §9.6`).
+ *
+ * The three slots are volume, skill, and one shared quality/social slot. Skill
+ * metrics also name the skill they train, so the weakest-skill bias knows what
+ * to multiply. A metric absent from this map is never drawn.
+ *
+ * TODO(spec): 06 lists metric values only in a comment; this map is the supervisor's reading.
+ */
+export const QUEST_METRICS = {
+  lessons: { category: 'volume' },
+  xp: { category: 'volume' },
+  minutes: { category: 'volume' },
+  speaking_attempts: { category: 'skill', skill: 'speaking' },
+  listening_attempts: { category: 'skill', skill: 'listening' },
+  writing_attempts: { category: 'skill', skill: 'writing' },
+  reviews: { category: 'skill', skill: 'review' },
+  accuracy: { category: 'quality' },
+  perfect_lesson: { category: 'quality' },
+  mistake_ledger_clear: { category: 'quality' },
+  friend_beat: { category: 'social' },
+} as const;
+
+export type QuestMetric = keyof typeof QUEST_METRICS;
 
 /**
  * Exercise types a review may show, in rotation order — `02 §6.4`.

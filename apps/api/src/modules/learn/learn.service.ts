@@ -194,6 +194,7 @@ export class LearnService {
         lapses: result.card.lapses,
         elapsedDays: result.card.elapsedDays,
         scheduledDays: result.card.scheduledDays,
+        learningSteps: result.card.learningSteps,
         maturedNow: result.maturedNow,
       },
     );
@@ -292,11 +293,10 @@ function gradeMcq(req: SubmitAnswerRequest, expected: string | readonly string[]
 /**
  * A stored row becomes an engine card.
  *
- * **`learningSteps` is lost here, and that is DBQ4** (`06 §17`): `srs_cards` has no
- * column for FSRS-6's position in the learning-steps sequence, so a card reloaded
- * from the database restarts at step 0 and never graduates out of `learning`. One
- * answer in one session does not expose it; T-026 does. The migration is written and
- * waiting for a decision in `0004_srs_learning_steps.sql.proposed`.
+ * `learningSteps` MUST round-trip (DBQ4, `0004_srs_learning_steps.sql`): it is
+ * FSRS-6's position in the learning-steps sequence, and a card reloaded at step 0
+ * every time never graduates out of `learning`, never matures, and never reaches the
+ * Forest. `learn.spec.ts` asserts a card graduates across two separate answers.
  */
 function toEngineCard(row: CardRow): Card {
   if (row.state === 'new' || row.stability === null || row.difficulty === null) {
@@ -312,7 +312,7 @@ function toEngineCard(row: CardRow): Card {
     lapses: row.lapses,
     elapsedDays: row.elapsedDays ?? 0,
     scheduledDays: row.scheduledDays ?? 0,
-    learningSteps: 0,
+    learningSteps: row.learningSteps,
     maturedAt: row.maturedAt !== null ? Date.parse(row.maturedAt) : null,
   };
 }
