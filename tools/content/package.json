@@ -1,0 +1,25 @@
+{
+  "name": "@boro/content-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "tsx 00-fetch.ts",
+    "normalise": "tsx 01-normalise.ts",
+    "join": "tsx 02-join.ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "csv-parse": "7.0.3",
+    "read-excel-file": "9.3.14"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.0",
+    "tsx": "4.21.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}
