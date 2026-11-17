@@ -57,7 +57,7 @@ Task ids are `22-MVP-TASKS.md`'s. "Verified by" is literal — if it is not list
 | T-007 `packages/ui` | ✅ done | 60 tests, 94.8%; `storybook build` compiles every story | **native rendering** — tested through `react-native-web` in jsdom |
 | T-006 `apps/mobile` | ✅ done | 38 tests; a real Metro export + font-budget check | **everything visual.** No screen, font, frame budget or cold start has run on a device |
 | **T-008 one exercise end to end** | ✅ done | 93 API + 47 db tests against a real Postgres; the full path graded, appended and replayed | **everything visual** — the screen compiles and bundles, no device has rendered it |
-| **T-019 auth** | 🟡 code complete, unmerged | `packages/identity` 10 tests (97.6%); 39 API unit tests (RS256 incl. `alg:none` and HS256-with-public-key confusion, Argon2id, limiter, env key checks); full `pnpm lint`, `apps/api` typecheck and `format:check` clean | **`auth.spec.ts` — 26 integration tests against Postgres — has never run**: no Postgres on the dev box, so it skipped locally. First real run is CI on this branch. Nothing on a device. HIBP check not built (AQ11). Learn routes not yet behind `AuthGuard` (P19) |
+| **T-019 auth** | 🟡 done, unmerged | `packages/identity` 10 tests (97.6%); 39 API unit tests (RS256 incl. `alg:none` and HS256-with-public-key confusion, Argon2id, limiter, env key checks); **`auth.spec.ts` 26 integration tests green on PostgreSQL 18.4** (embedded, `migrate:shimmed`), all 139 API tests green, `apps/api` coverage 94.9% / 84.9% branches; the Google race test fails with the fix reverted (`[409, 200]`); full `pnpm lint`, typecheck, `format:check` clean | **not yet run in CI**; nothing on a device; HIBP check not built (AQ11); learn routes not yet behind `AuthGuard` (P19) |
 | T-011→T-018 content pipeline | ⬜ not started | — | fetch steps need network the container's allowlist blocks |
 | T-070→T-074 admin CMS | ⬜ not started | — | — |
 
@@ -72,8 +72,8 @@ pnpm test                         # 768 tests
 pnpm format:check
 
 pnpm --filter @boro/tokens tokens:contrast     # the 04 §3.4 gate
-pnpm --filter @boro/db db:migrate -- --dry-run # one transaction, rolled back
-pnpm --filter @boro/db db:verify -- --strict   # counts every object against docs/06
+pnpm --filter @boro/db migrate:dry             # one transaction, rolled back
+pnpm --filter @boro/db verify:strict           # counts every object against docs/06
 pnpm --filter @boro/ui storybook                # both themes, 100/130/200% type, lite, reduced motion
 pnpm --filter @boro/mobile build                # real Metro export + font budget check
 ```
@@ -81,6 +81,10 @@ pnpm --filter @boro/mobile build                # real Metro export + font budge
 `DATABASE_URL` is the only variable the tests need. **Booting the API** also needs `JWT_PRIVATE_KEY`
 (RS256, ≥ 2048-bit, no default — `pnpm --filter @boro/api keys:dev >> apps/api/.env` makes a local one);
 `GOOGLE_CLIENT_IDS` is optional, and Google sign-in answers 503 without it. **Never commit a `.env`.**
+
+**No Docker on a Windows box?** `embedded-postgres` (npm, PG 18.4) in a scratch directory, `initdb`
++ `pg_ctl -o "-p 5433" start`, create the five extensions from `infra/postgres-extensions.sql` minus
+`vector`, then `pnpm --filter @boro/db migrate:shimmed`. This is how T-019's integration suite was run.
 
 ---
 
@@ -184,8 +188,8 @@ All of these were mine unless marked. Each has a test now.
    migration is written — `0004_srs_learning_steps.sql.proposed`.
 2. **T-010 infra.** `22 §2` says deploy on day ~5, not day 50, and nothing here has run anywhere but
    a container.
-3. **Finish T-019** — push `feat/api-auth`, get `auth.spec.ts` green in CI (it has never run), then
-   open the PR. Delete the dev shim in T-020, not here (P19).
+3. **Merge T-019** — push `feat/api-auth`, confirm CI, open the PR. Delete the dev shim in T-020,
+   not here (P19).
 4. **T-026/T-027** — the real lesson session and the ten exercise components, on T-008's foundation.
    Raise `apps/mobile`'s coverage threshold to 70 (P13) once there is logic there to cover.
 5. **T-011→T-018** — the content pipeline. Licensing is I5 territory; read `21 §2` before fetching
