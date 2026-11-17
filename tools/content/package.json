@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "fetch": "tsx 00-fetch.ts",
+    "fetch-sources": "tsx 00-fetch.ts",
     "normalise": "tsx 01-normalise.ts",
     "join": "tsx 02-join.ts",
     "test": "vitest run",
@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "csv-parse": "7.0.3",
-    "read-excel-file": "9.3.14"
+    "read-excel-file": "9.3.14",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "5.1.0",
