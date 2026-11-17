@@ -5,6 +5,9 @@ import { HealthController } from './modules/health/health.controller.js';
 import { LearnController } from './modules/learn/learn.controller.js';
 import { LearnService } from './modules/learn/learn.service.js';
 import { LEARN_SERVICE } from './modules/learn/learn.tokens.js';
+import { ReviewController } from './modules/review/review.controller.js';
+import { ReviewService } from './modules/review/review.service.js';
+import { REVIEW_SERVICE } from './modules/review/review.tokens.js';
 import { HealthService, type DatabaseProbe } from './modules/health/health.service.js';
 import { HEALTH_SERVICE } from './modules/health/health.tokens.js';
 import { createGoogleVerifier } from '@boro/identity';
@@ -39,10 +42,13 @@ export class AppModule {
       // no way to obtain a token until a sign-in or guest path exists (T-020/T-021),
       // and moving them now would break the T-008 device check before it is run.
       // `24-PROGRESS.md` P15 tracks this.
+      // Review is always mounted. It sits behind AuthGuard, unlike the T-008 learn
+      // routes, which still use the dev-learner shim (P15).
       controllers: [
         HealthController,
         AuthController,
         MeController,
+        ReviewController,
         ...(env.DEV_LEARNER_AUTH ? [LearnController] : []),
       ],
       providers: [
@@ -72,6 +78,15 @@ export class AppModule {
           provide: LEARN_SERVICE,
           useFactory: (db: Database): LearnService =>
             new LearnService(
+              db,
+              systemClock(() => Date.now()),
+            ),
+          inject: [DATABASE],
+        },
+        {
+          provide: REVIEW_SERVICE,
+          useFactory: (db: Database): ReviewService =>
+            new ReviewService(
               db,
               systemClock(() => Date.now()),
             ),

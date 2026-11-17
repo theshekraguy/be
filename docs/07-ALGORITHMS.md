@@ -1581,6 +1581,8 @@ export const C = {
 | GQ7 | Does grading a tournament miss as `HARD` rather than `AGAIN` (`§12.5`) actually preserve retention? Compare 30-day retention of words first missed in a tournament against words first missed in calm review. If tournament-missed words retain worse, tighten toward `AGAIN`. |
 | GQ8 | Should tournament answers update θ after all (`§12.9`)? They are a biased signal, but excluding them means a heavy tournament user's θ goes stale. Possible middle path: update θ at **half weight** with no session cap. Needs data. |
 | GQ5 | Self-hosted GOP migration: confirm the Azure→local score mapping holds across Bangla-accented speech specifically, using our own opted-in recordings, before switching anything learner-visible. |
+| GQ11 | `§2.6`'s per-skill diversity cap in the review queue needs a skill for every card, but a `word_sense`, `phoneme` or `collocation` card has none. T-030a groups a word-sense card by its own sense id (so the cap never binds on vocabulary) and a skill card by the skill's slug. Should vocabulary be grouped — by unit, by topic, by CEFR band — so one session cannot be 30 words from the same lesson? `TODO(spec)` in `review.service.ts` `skillKeyFor`. |
+| GQ12 | A due card with **no live exercise** (all its items archived, or a phoneme/collocation card, which has no exercise target at all) — T-030a leaves it out of `cards` but counts it in `dueTotal`, so the badge can say 5 while the session shows 4. Should such a card be hidden from the badge, pushed back a day, or flagged to the content-quality dashboard? `TODO(spec)` in `review.service.ts`. |
 
 ### 15.1 Raised while implementing the engine (2026-11-10)
 

@@ -15,7 +15,17 @@
  * them.
  */
 
-export { C, GP_WEIGHTS, PEARLS, PEARL_COSTS, FOREST_SCORE, SPECIES_ORDER } from './constants.js';
+export {
+  C,
+  FOREST_SCORE,
+  GP_WEIGHTS,
+  PEARL_COSTS,
+  PEARLS,
+  REVIEW_TYPES_LEARNING,
+  REVIEW_TYPES_MATURE,
+  REVIEW_TYPES_YOUNG_EXTRA,
+  SPECIES_ORDER,
+} from './constants.js';
 export type { Species } from './constants.js';
 
 export { fixedClock, systemClock } from './clock.js';
@@ -123,6 +133,8 @@ export {
   checkInterleaving,
 } from './selection/interleave.js';
 export type { Interleavable, InterleaveViolation } from './selection/interleave.js';
+export { allowedReviewExerciseTypes, pickReviewExercise } from './selection/reviewExercise.js';
+export type { ReviewExerciseCandidate } from './selection/reviewExercise.js';
 
 // gamification
 export {
