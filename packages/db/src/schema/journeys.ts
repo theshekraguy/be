@@ -10,6 +10,7 @@
 import {
   pgTable,
   foreignKey,
+  index,
   unique,
   check,
   uuid,
@@ -84,6 +85,22 @@ export const journeyItems = pgTable(
     isOptional: boolean('is_optional').default(false).notNull(),
   },
   (table) => [
+    index('journey_items_track_id_fk_idx').using(
+      'btree',
+      table.trackId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('journey_items_prompt_id_fk_idx').using(
+      'btree',
+      table.promptId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('journey_items_lesson_id_fk_idx').using(
+      'btree',
+      table.lessonId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('journey_items_passage_id_fk_idx').using(
+      'btree',
+      table.passageId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.journeyDayId],
       foreignColumns: [journeyDays.id],

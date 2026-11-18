@@ -276,6 +276,10 @@ export const userQuests = pgTable(
     claimedAt: timestamp('claimed_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('user_quests_quest_id_fk_idx').using(
+      'btree',
+      table.questId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('user_quests_today_idx').using(
       'btree',
       table.userId.asc().nullsLast().op('date_ops'),
@@ -319,6 +323,11 @@ export const quests = pgTable(
   (table) => [
     unique('quests_slug_key').on(table.slug),
     check('quests_scope_check', sql`scope = ANY (ARRAY['daily'::text, 'weekly'::text])`),
+    // `migrations/0007_quest_metric_check.sql` (GQ10), not `06 §6`'s SQL.
+    check(
+      'quests_metric_check',
+      sql`metric = ANY (ARRAY['lessons'::text, 'xp'::text, 'minutes'::text, 'speaking_attempts'::text, 'listening_attempts'::text, 'writing_attempts'::text, 'reviews'::text, 'accuracy'::text, 'perfect_lesson'::text, 'mistake_ledger_clear'::text, 'friend_beat'::text])`,
+    ),
   ],
 );
 export const leagueSeasons = pgTable(
@@ -548,6 +557,10 @@ export const treeStageEvents = pgTable(
     notifiedAt: timestamp('notified_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('tree_stage_events_tree_id_fk_idx').using(
+      'btree',
+      table.treeId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.treeId],
       foreignColumns: [trees.id],
@@ -603,6 +616,22 @@ export const tournaments = pgTable(
       .notNull(),
   },
   (table) => [
+    index('tournaments_host_ad_event_id_fk_idx').using(
+      'btree',
+      table.hostAdEventId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('tournaments_parent_tournament_id_fk_idx').using(
+      'btree',
+      table.parentTournamentId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('tournaments_topic_unit_id_fk_idx').using(
+      'btree',
+      table.topicUnitId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('tournaments_topic_pack_id_fk_idx').using(
+      'btree',
+      table.topicPackId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('tournaments_adgrant_idx')
       .using(
         'btree',
@@ -735,6 +764,10 @@ export const tournamentInvites = pgTable(
     respondedAt: timestamp('responded_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('tournament_invites_inviter_id_fk_idx').using(
+      'btree',
+      table.inviterId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('tinv_invitee_idx')
       .using(
         'btree',
@@ -846,6 +879,10 @@ export const userAchievements = pgTable(
     seenAt: timestamp('seen_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('user_achievements_achievement_id_fk_idx').using(
+      'btree',
+      table.achievementId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('user_ach_unlocked_idx')
       .using(
         'btree',
@@ -939,6 +976,14 @@ export const treeWordJournal = pgTable(
     leafPosition: jsonb('leaf_position'),
   },
   (table) => [
+    index('tree_word_journal_srs_card_id_fk_idx').using(
+      'btree',
+      table.srsCardId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('tree_word_journal_sense_id_fk_idx').using(
+      'btree',
+      table.senseId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('twj_matured_idx').using(
       'btree',
       table.treeId.asc().nullsLast().op('timestamptz_ops'),
@@ -1001,6 +1046,10 @@ export const tournamentHeadToHead = pgTable(
     lastMetAt: timestamp('last_met_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('tournament_head_to_head_opponent_id_fk_idx').using(
+      'btree',
+      table.opponentId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.opponentId],
       foreignColumns: [users.id],

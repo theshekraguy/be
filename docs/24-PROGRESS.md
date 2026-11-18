@@ -186,7 +186,7 @@ All of these were mine unless marked. Each has a test now.
 | **Physical Android phone** | founder | `22 §12` requires one for anything user-facing. T-006 and T-007 are complete by every other measure and unverified on this one |
 | **`11 §8.3` golden images** | — | A **release blocker**. The shaping half now runs in CI (HarfBuzz, all 8 conjuncts, all 3 Bangla families). The pixel comparison per OS version needs an emulator or device and does not exist |
 | ~~DSQ1–DSQ5~~ | — | ✅ Decided 2026-11-17 (`04 §11.1`): `kelp.700` for white-on-success, `text/tertiary` → `silver.600`, `focus/ring` → `teal.600`, chart series 8 replaced, hairline floor clarified. **Token change pending (FU-3)** |
-| ~~DBQ1, DBQ4, DBQ5~~ | — | ✅ DBQ4 merged (#87). Decided 2026-11-17 (`06 §17`): DBQ1 apply groups 1+2 (**FU-5**); DBQ5 **anonymise** — `T-058` unblocked |
+| ~~DBQ1, DBQ4, DBQ5~~ | — | ✅ DBQ4 merged (#87). Decided 2026-11-17 (`06 §17`): DBQ1 groups 1+2 applied (`0006`, FU-5); DBQ5 **anonymise** — `T-058` unblocked |
 | ~~AQ4, AQ7 (`07`)~~ | — | ✅ Decided 2026-11-17 (`07 §15.1`): one edit allowed on words ≤ 4 chars (**FU-1**); stay on `fsrs().next()`, `PLAN.md` D6 amended to FSRS-6 |
 | ~~DBQ6~~ | — | ✅ Decided 2026-11-17: server-side guest upgraded in place; an existing account wins over a guest. Built in T-020 |
 | ~~AQ8–AQ12 (`05`)~~ | — | ✅ Decided 2026-11-17 (`05 §16`): link Google after one password sign-in; revoke-only until T-055 push; looser per-IP limits; password min 8, HIBP v0.2; optional `platform` field now. **All pending (FU-4)** |
@@ -206,7 +206,7 @@ implementation follow-ups (**FU**), each small and each one PR:
 | FU-2 | Review queue: group vocab by earliest unit (GQ11); `dueTotal` counts only servable cards (GQ12) | `07 §15` | delegable |
 | FU-3 | Tokens: DSQ1–DSQ5 | `04 §3.4`, `§11.1` | delegable |
 | FU-4 | Auth: link Google after a password sign-in (AQ8), per-IP limits (AQ10), password min 8 (AQ11, contract), optional `platform` (AQ12, contract) | `05 §16` | supervisor (auth) |
-| FU-5 | Migrations: FK indexes groups 1+2 (DBQ1), `quests.metric` CHECK + Zod enum (GQ10) | `06 §17`, `07 §15` | supervisor (migrations) |
+| FU-5 | Migrations: FK indexes groups 1+2 (DBQ1), `quests.metric` CHECK + Zod enum (GQ10) | `06 §17`, `07 §15` | ✅ supervisor — `0006`, `0007`; `verify --strict` 14/14 on PG 18 (shimmed); db 74, api 173 tests |
 | FU-6 | Entitlements contract rewritten to `08 §6` (MQ10), then `T-056` | `08 §6` | supervisor (money) |
 
 Then, in order:
