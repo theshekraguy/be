@@ -137,7 +137,7 @@ Full rationale lives in the linked docs. This table is the fast answer to "why i
 | D3 | **Next.js** for marketing + learner web; **Vite SPA** for admin | Next for admin (SEO irrelevant, slower DX), Remix | `05 §3` |
 | D4 | **NestJS on Fastify**, REST + OpenAPI | tRPC (poor for 3rd-party/mobile cache), GraphQL (overkill, N+1 risk), raw Express (no structure for ~15 domains) | `05 §4` |
 | D5 | **PostgreSQL + Drizzle ORM** | Prisma (slower cold start, less SQL control), MongoDB (curriculum is deeply relational) | `05 §5`, `06` |
-| D6 | **FSRS-5** via `ts-fsrs` as the scheduler | SM-2 (worse retention/effort curve), Duolingo's HLR (needs huge data first) | `07 §2` |
+| D6 | **FSRS-6** via `ts-fsrs@6` (`fsrs().next()`) as the scheduler — *amended 2026-11-17 by the founder; was FSRS-5 (`07 §15.1` AQ7)* | SM-2 (worse retention/effort curve), Duolingo's HLR (needs huge data first) | `07 §2` |
 | D7 | **Azure Pronunciation Assessment** for speech scoring, with on-device fallback | Whisper-only (no phoneme scores), building GOP in-house at MVP (too slow) | `07 §6` |
 | D8 | **SSLCOMMERZ (or ShurjoPay) as primary aggregator** + direct bKash PGW later | Direct integration with every rail at MVP (5× the work), Stripe (does not serve BD merchants) | `08 §4` |
 | D9 | **AWS ap-south-1 (Mumbai)** primary region, Cloudflare R2 + CDN for media | Singapore (farther from Dhaka), EU hosts (latency), BD datacentre (reliability) | `05 §9` |
@@ -317,7 +317,7 @@ What in this plan was actually *checked*, not just asserted. Re-run these before
 
 | What | How it was verified | Result |
 |---|---|---|
-| **The entire database schema** (`06`) | All 27 SQL blocks extracted and executed against a real **PostgreSQL 16.15** instance | ✅ **Zero errors.** Created **118 tables** (3 range-partitioned), **279 indexes**, **179 foreign keys**, **103 unique constraints**, **69 CHECK constraints**, **15 enum types**, 1 generated column. **Every table has a primary key.** Shims used: `uuidv7()` (PG18-only) and a `vector` domain stand-in for pgvector |
+| **The entire database schema** (`06`) | All 27 SQL blocks extracted and executed against a real **PostgreSQL 16.15** instance | ✅ **Zero errors.** Created **125 tables** (3 range-partitioned), **306 indexes**, **198 foreign keys**, **82 CHECK constraints**, **20 enum types**, 1 generated column (re-measured by `pnpm db:verify`, `06 §17` DBQ3; unique constraints not re-counted). **Every table has a primary key.** Shims used: `uuidv7()` (PG18-only) and a `vector` domain stand-in for pgvector |
 | `uuidv7()` availability | Executed `select uuidv7()` on PG 16.15 | ❌ `ERROR: function uuidv7() does not exist` → **it is PostgreSQL 18+ only.** `06 §0` now documents the `pg_uuidv7` / app-side fallback |
 | **All TypeScript code blocks** (34 of them across `02`, `03`, `04`, `07`, `08`, `09`, `11`) | Parsed with esbuild | ✅ **34/34 parse cleanly** |
 | All JSON / JSONC blocks (5) | Parsed with Python `json` after comment stripping | ✅ **5/5 valid** |
