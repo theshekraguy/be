@@ -1,10 +1,11 @@
 /**
  * The API client — ring 3.
  *
- * Deliberately small: `packages/api-client` (`05 §2`) is a later task, and T-008
- * needs two calls. What it does carry is the three things every call must get right,
- * so they are not re-invented per screen:
+ * Deliberately small: `packages/api-client` (`05 §2`) is a later task. What it does
+ * carry is the things every call must get right, so they are not re-invented per
+ * screen:
  *
+ * - the learner's access token, refreshed once and retried on a 401 (`05 §7.2`);
  * - an `Idempotency-Key` on every mutation (`05 §4.3`);
  * - `problem+json` parsed into a typed error with a machine `code`, never prose (I1);
  * - a timeout, because a learner on 3G with no timeout sees a screen that never
@@ -12,51 +13,55 @@
  */
 import { randomUUID } from 'expo-crypto';
 import {
+  AuthResponse,
   CreateSessionResponse,
   Problem,
   SubmitAnswerResponse,
+  TokenPair,
   type CreateSessionRequest,
-  type ProblemCode,
+  type GuestStartRequest,
+  type RefreshRequest,
   type SubmitAnswerRequest,
 } from '@boro/schemas';
+import { ApiError, isAuthRejection } from './errors';
+import type { AuthTransport } from '../auth/session';
 
-export class ApiError extends Error {
-  constructor(
-    readonly code: ProblemCode | 'NETWORK' | 'TIMEOUT',
-    readonly status: number,
-  ) {
-    super(code);
-    this.name = 'ApiError';
-  }
+export { ApiError };
+
+/** Where the learner's token comes from. `src/auth/session.ts` implements it. */
+export interface AccessTokenSource {
+  accessToken(): Promise<string>;
+  invalidate(): void;
 }
 
 export interface ApiConfig {
   readonly baseUrl: string;
-  /** T-019 replaces this with the access token. */
-  readonly devLearnerId: string;
+  readonly auth: AccessTokenSource;
   readonly timeoutMs?: number;
 }
 
-async function request<T>(
-  cfg: ApiConfig,
-  path: string,
-  body: unknown,
-  parse: (value: unknown) => T,
-  idempotencyKey?: string,
-): Promise<T> {
+interface Call<T> {
+  readonly path: string;
+  readonly body: unknown;
+  readonly parse: (value: unknown) => T;
+  readonly idempotencyKey?: string;
+  readonly accessToken?: string;
+}
+
+async function send<T>(baseUrl: string, timeoutMs: number, call: Call<T>): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), cfg.timeoutMs ?? 15_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   let res: Response;
   try {
-    res = await fetch(`${cfg.baseUrl}${path}`, {
+    res = await fetch(`${baseUrl}${call.path}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-dev-learner-id': cfg.devLearnerId,
-        ...(idempotencyKey !== undefined ? { 'idempotency-key': idempotencyKey } : {}),
+        ...(call.accessToken !== undefined ? { authorization: `Bearer ${call.accessToken}` } : {}),
+        ...(call.idempotencyKey !== undefined ? { 'idempotency-key': call.idempotencyKey } : {}),
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify(call.body),
       signal: controller.signal,
     });
   } catch (err: unknown) {
@@ -77,14 +82,56 @@ async function request<T>(
     throw new ApiError(problem.success ? problem.data.code : 'INTERNAL', res.status);
   }
 
-  return parse(json);
+  return call.parse(json);
+}
+
+/**
+ * A call as the learner. A 401 means the access token died early — revoked by a
+ * logout elsewhere, or a `token_version` bump — so refresh once and retry once.
+ * The retry carries the SAME idempotency key: if the first attempt did land, the
+ * server replays it rather than grading twice.
+ */
+async function asLearner<T>(cfg: ApiConfig, call: Omit<Call<T>, 'accessToken'>): Promise<T> {
+  const timeoutMs = cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  // Outside the try: a 401 from the session itself means "signed out", and retrying
+  // that would only ask the session the same question again.
+  const accessToken = await cfg.auth.accessToken();
+  try {
+    return await send(cfg.baseUrl, timeoutMs, { ...call, accessToken });
+  } catch (err: unknown) {
+    if (!isAuthRejection(err)) throw err;
+    cfg.auth.invalidate();
+    return send(cfg.baseUrl, timeoutMs, { ...call, accessToken: await cfg.auth.accessToken() });
+  }
+}
+
+/** The unauthenticated auth calls the session manager needs. */
+export function authTransport(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): AuthTransport {
+  return {
+    startGuest: (body: GuestStartRequest) =>
+      send(baseUrl, timeoutMs, {
+        path: '/v1/auth/guest',
+        body,
+        parse: (v) => AuthResponse.parse(v),
+      }),
+    refresh: (body: RefreshRequest) =>
+      send(baseUrl, timeoutMs, {
+        path: '/v1/auth/refresh',
+        body,
+        parse: (v) => TokenPair.parse(v),
+      }),
+  };
 }
 
 export function createSession(
   cfg: ApiConfig,
   body: CreateSessionRequest,
 ): Promise<CreateSessionResponse> {
-  return request(cfg, '/v1/learn/lesson-sessions', body, (v) => CreateSessionResponse.parse(v));
+  return asLearner(cfg, {
+    path: '/v1/learn/lesson-sessions',
+    body,
+    parse: (v) => CreateSessionResponse.parse(v),
+  });
 }
 
 export function submitAnswer(
@@ -97,13 +144,15 @@ export function submitAnswer(
    */
   idempotencyKey: string,
 ): Promise<SubmitAnswerResponse> {
-  return request(
-    cfg,
-    `/v1/learn/lesson-sessions/${sessionId}/answers`,
+  return asLearner(cfg, {
+    path: `/v1/learn/lesson-sessions/${sessionId}/answers`,
     body,
-    (v) => SubmitAnswerResponse.parse(v),
+    parse: (v) => SubmitAnswerResponse.parse(v),
     idempotencyKey,
-  );
+  });
 }
 
 export const newIdempotencyKey = (): string => randomUUID();
+
+/** Long enough for a 3G round trip with a cold TLS handshake; short enough to retry. */
+const DEFAULT_TIMEOUT_MS = 15_000;

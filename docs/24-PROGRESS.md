@@ -8,8 +8,10 @@
 > docs do not cover, adds a row to §5. A stale progress file is worse than none — the next agent will
 > trust it.
 
-**Last updated:** 2026-11-18 · T-019, T-020, T-030a, T-038a and DBQ4 are merged (#87–#93), CI green
-on `main`. **Open:** #94 (founder decisions, docs) and #95 (T-011, stacked on #94) — both CI green.
+**Last updated:** 2026-11-18 · T-011, T-019, T-020, T-030a, T-038a, FU-2, FU-3, FU-5 merged; CI green
+on `main`. The dev identity shim (P15) is gone: every learner route is behind `AuthGuard`, and the app
+starts a guest on first use. **Next: T-026 with the reward ledgers, then T-030b and T-038b on top**
+(founder, 2026-11-18).
 
 **Where things live**
 
@@ -58,9 +60,9 @@ Task ids are `22-MVP-TASKS.md`'s. "Verified by" is literal — if it is not list
 | T-006 `apps/mobile` | ✅ done | 38 tests; a real Metro export + font-budget check | **everything visual.** No screen, font, frame budget or cold start has run on a device |
 | **T-008 one exercise end to end** | ✅ done | 93 API + 47 db tests against a real Postgres; the full path graded, appended and replayed | **everything visual** — the screen compiles and bundles, no device has rendered it |
 | **T-019 auth** | ✅ done (#88) | `packages/identity` 10 tests (97.6%); 39 API unit tests (RS256 incl. `alg:none` and HS256-with-public-key confusion, Argon2id, limiter, env key checks); **`auth.spec.ts` 26 integration tests green on PostgreSQL 18.4** (embedded, `migrate:shimmed`), all 139 API tests green, `apps/api` coverage 94.9% / 84.9% branches; the Google race test fails with the fix reverted (`[409, 200]`); full `pnpm lint`, typecheck, `format:check` clean | nothing on a device; HIBP check not built (AQ11); learn routes not yet behind `AuthGuard` (P19) |
-| **T-020 guest + merge** | 🟡 API done (#89) | `0005_guest_users.sql` applied to PG 18.4; both new CHECKs probed directly; 7 db guest tests + 14 API guest tests (153 API, 63 db green); API coverage 94.5%, db 92.8%; three mutation checks each caught (guest identity kept on upgrade, no retry replay, optional guard swallowing a bad token) | **the app side** — no screen calls `/v1/auth/guest` yet, and the "your guest progress won't carry over" warning (DBQ6) belongs to the sign-in screen; device. The learn routes are still on the P15 shim (P19) |
+| **T-020 guest + merge** | ✅ done (#89, and the app side in `feat/mobile-guest-session`) | API: `0005_guest_users.sql` on PG 18.4, 7 db + 14 API guest tests, three mutation checks. App side: `src/auth/session.ts` — guest on first use, tokens in `expo-secure-store`, single-flight refresh, a guest resumes by install id, a full account is signed out rather than swapped for a guest — 15 unit tests, 100% lines; learn routes behind `AuthGuard` and the P15 shim deleted; `learn.spec.ts` now runs as a real guest; 177 API + 76 db tests on PG 18.4, API 94.0%; a booted API answered 401 → guest → session 201 → graded answer → review queue 200; `pnpm --filter @boro/mobile build` within budget; three mutation checks caught (guard removed; idempotency unscoped by learner; scoped by route pattern) | **device** — nothing has run on a phone. The "your guest progress won't carry over" warning (DBQ6) belongs to the sign-in screen (T-021) |
 | **T-030a review queue (read half of T-030)** | 🟡 API done (#93) | `GET /v1/review/queue` behind `AuthGuard`; 17 integration tests on PG 18.4 (`0005` applied) cover every case in the brief — 401, overdue-ratio order, cap vs `dueTotal`, suspended/new/not-due excluded, mature-set exercise, `reps % n` rotation, no-exercise card counted but omitted, and `newCardsAllowedToday` on the learner's local day in `Pacific/Auckland` against a pinned clock; engine 361 tests, 98.9%; db 70 tests, 93.7%; API 170 tests, 94.6%; two mutation checks caught (rotation pinned to index 0; maturity boundary `<` → `<=`). Implemented by Cursor Agent (grok-4.7-high); reviewed and re-verified by Claude Code | grading (`POST /v1/review/cards/{id}/grade`) and the screen — the rest of T-030; device. Two `TODO(spec)` gaps raised as GQ11, GQ12; CQ6 covers the unplaced types |
-| **T-011 content fetch/normalise/join** | 🟡 done, in review (#95, CI green) | `tools/content`: 40 tests, 98.7% / 94.8% branches; from an empty cache all 7 sources fetched, re-run fully cached, `join` twice byte-identical (sha256); **7,088 lexicon rows, NGSL→CEFR-J unmatched 2.3%, 0 NGSL lemmas without IPA, 1 without a definition** (answers CSQ1, CSQ3); one mutation check caught. Implemented by Cursor Agent (grok-4.7-high); IPA rules (CSQ5) and the `fetch-sources` rename by Claude | `data/final/` location (T-016) |
+| **T-011 content fetch/normalise/join** | ✅ done (#95) | `tools/content`: 40 tests, 98.7% / 94.8% branches; from an empty cache all 7 sources fetched, re-run fully cached, `join` twice byte-identical (sha256); **7,088 lexicon rows, NGSL→CEFR-J unmatched 2.3%, 0 NGSL lemmas without IPA, 1 without a definition** (answers CSQ1, CSQ3); one mutation check caught. Implemented by Cursor Agent (grok-4.7-high); IPA rules (CSQ5) and the `fetch-sources` rename by Claude | `data/final/` location (T-016) |
 | T-012→T-018 content pipeline | ⬜ not started | — | — |
 | T-070→T-074 admin CMS | ⬜ not started | — | — |
 
@@ -128,11 +130,11 @@ Each of these was forced by something real. If one is wrong, change it — but r
 | P12 | The buffered analytics sink is bounded at 500, oldest dropped | A week offline is normal under I2; progress lives in Postgres regardless | `packages/analytics/src/sinks.ts` |
 | P13 | `apps/mobile` coverage threshold is 0, with reasons recorded | Nothing here runs outside Metro yet; testing no-ops would raise the number and prove nothing. **Raise to 70 when T-008 lands.** | `apps/mobile/vitest.config.ts` |
 | P14 | Five of my own analytics event names were renamed | They lacked an object and broke `05 §11.1`'s `domain.object_action` convention | `packages/analytics/src/events.ts` |
-| P15 | **A dev-only identity header for T-008**, guarded three ways | T-008 precedes auth in `22`'s chain but needs a learner id. The flag defaults off, `loadEnv` refuses to boot with it on in production, and the learn routes are not registered without it. **Outlived T-019 — see P19.** | `apps/api/src/common/auth/dev-learner.ts` |
+| P15 | ~~**A dev-only identity header for T-008**, guarded three ways~~ **Deleted 2026-11-18 (T-020).** | T-008 precedes auth in `22`'s chain but needs a learner id. The flag defaults off, `loadEnv` refuses to boot with it on in production, and the learn routes are not registered without it. **Outlived T-019 — see P19.** | `apps/api/src/common/auth/dev-learner.ts` |
 | P16 | A contract violation in the server's own response is `INTERNAL`, not 422 | The response parse is worth keeping — it catches bad content — but the failure is ours, not the caller's | `apps/api/src/modules/learn/learn.service.ts` |
 | P17 | The T-008 fixture upserts and has **no teardown** | Every delete reaching a ledger row is rejected by the append-only trigger, so tests take a fresh learner each instead of cleaning up | `packages/db/src/seed/mvp.ts` |
 | P18 | `migrate --allow-shims` and `scripts/dev-db.sh` for a local PG 16 box | `06 §0`'s two shims, applied explicitly and printed, with what they cost stated. CI uses PG 18 + pgvector and needs neither | `packages/db/scripts/` |
-| P19 | The learn routes stay behind the P15 shim after T-019, not `AuthGuard` | The app has no way to obtain a token until a sign-in or guest screen exists (T-020/T-021); moving them now breaks the T-008 device check before it has run. **Move them and delete the shim in T-020** | `apps/api/src/app.module.ts` |
+| P19 | ~~The learn routes stay behind the P15 shim after T-019, not `AuthGuard`~~ **Done 2026-11-18: behind `AuthGuard`.** | The app has no way to obtain a token until a sign-in or guest screen exists (T-020/T-021); moving them now breaks the T-008 device check before it has run. **Move them and delete the shim in T-020** | `apps/api/src/app.module.ts` |
 | P20 | A refresh token is bound to the device it was issued to | `RefreshRequest` already carries `deviceInstallId`; a token presented from another install is a stolen token, so the whole family is revoked. Not in `05 §7.2` — it is stricter than the doc | `auth.service.ts` `refresh()` |
 | P21 | A wrong password and an unknown email return the same code, and both run Argon2 | `05 §7.3` credential-stuffing control: neither the response nor its timing says which emails have accounts | `auth.service.ts` `login()`, `password.ts` |
 | P22 | A new Google account is created only when Google says `email_verified` | Accounts are keyed on email; otherwise anyone could squat an address and lock its owner out of signing up | `auth.service.ts` `signInWithGoogle()` |
@@ -145,6 +147,9 @@ Each of these was forced by something real. If one is wrong, change it — but r
 | P29 | The review queue groups a word-sense card by its own sense id for `07 §2.6`'s per-skill cap | A word sense has no skill; grouping all vocabulary into one bucket would cap a vocab-heavy day at a handful of words. Per-sense grouping means the cap never binds on vocabulary until GQ11 is answered | `review.service.ts` `skillKeyFor` |
 | P30 | One live exercise that fails the contract makes the whole review queue `INTERNAL` | Same rule as P16 — bad content is our bug and should be loud. The alternative (skip the card silently) would hide broken content from the quality dashboard | `review.service.ts` `parseOwnResponse` |
 | P31 | Content pipeline output lives in `tools/content/.cache/raw/` and `tools/content/out/stage/` | Those paths were already gitignored; `21 §3`'s `data/raw` / `data/stage` map onto them. The fetch script is `fetch-sources`, because `pnpm … fetch` is pnpm's own command | `tools/content/package.json` |
+| P33 | The app starts its guest **lazily**, on the first call that needs a learner, not at launch | A launch that waits on the network is a blank screen on 3G and a crash offline (I2). The first lesson fetch needs the network anyway | `apps/mobile/src/auth/session.ts` |
+| P34 | A full account whose refresh is rejected is **signed out and stays signed out**; it is never replaced by a new guest | A silent new guest would show an empty account and make the real one look lost. A guest, whose credential is its install id, resumes instead. `TODO(spec)`: T-021's sign-in screen is where the signed-out state goes | same |
+| P35 | Token operations are single-flight per process | Two screens refreshing at once present one rotated refresh token twice; `05 §7.2` reuse detection then revokes the whole family and signs the learner out | same |
 | P32 | IPA writes `R` as `r`, not `ɹ` | Part of CSQ5's "standard conversion": `21 §4` already wrote `ER` as `ɜr`, so `ɹ` put two symbols for one sound in one word. Learner dictionaries use `r` | `tools/content/src/arpabet.ts` |
 
 ---
@@ -174,6 +179,7 @@ All of these were mine unless marked. Each has a test now.
 | `turbo.json` did not declare `DATABASE_URL` | The integration suites silently skipped and the failure looked like a coverage problem |
 | The seed's `onConflictDoUpdate` set only some fields | A re-seeded row stayed half-old, and the first symptom was a contract violation three layers away |
 | Two racing first Google sign-ins: the loser got `409` | `createAccount` inserts `users` before `auth_identities`, so same-account racers collide on the **email** and never reach the `identity_taken` branch the service handled. Found while writing `auth.spec.ts`; the service now looks the identity up on either conflict. **The test that proves it has not run yet** (T-019 row) |
+| The idempotency interceptor scoped keys by `request.userId`, which nothing set, and by the route **pattern** | Every learner shared one key space, so a key collision would replay learner A's stored response to learner B and skip B's write; and one key reused on two sessions with the same body replayed the first session. Now scoped by `request.learner.userId` (set by `AuthGuard`) and the concrete URL. Found while moving the learn routes behind auth |
 | The "Bangla never resolves to a Latin family" test went vacuous | Once faces carried a weight suffix, set membership was false for every input — it would have passed while Bangla rendered in Inter |
 
 ---
@@ -212,8 +218,10 @@ implementation follow-ups (**FU**), each small and each one PR:
 Then, in order:
 
 1. **T-010 infra.** `22 §2` says deploy on day ~5, not day 50 — needs the founder's server choice.
-2. **Move the learn routes behind `AuthGuard`** and delete the P15 shim (P19) — T-019/T-020 are merged.
-3. **T-026** lesson session API (unblocked by DBQ4), then **T-030b** review grading.
+2. ~~Move the learn routes behind `AuthGuard` and delete the P15 shim~~ — done with T-020.
+3. **T-026** lesson session API **with the reward ledgers** (`xp_events`, `gp_events` + trees, wallet), then
+   **T-030b** review grading (AQ13: takes the answer; GQ13: 2 XP per correct card) and **T-038b** quest
+   assignment + chest claim on top of them. Founder's order, 2026-11-18: each award is built once.
 4. **T-058** account deletion by anonymisation (DBQ5).
 5. **T-039** achievements — the 20 are approved in `03 GM-10`; ready to build.
 6. **T-012→T-018** — the rest of the content pipeline (`03-select` next). Licensing is I5 territory; read `21 §2` before fetching

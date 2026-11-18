@@ -84,16 +84,6 @@ export const EnvSchema = z.object({
     .default('true')
     .transform((v) => v !== 'false'),
 
-  /**
-   * **T-008's development-only identity shim** — see `common/auth/dev-learner.ts`.
-   * Off unless explicitly set, and `loadEnv` refuses to start the process if it is
-   * on in production. Removed in T-019 with the real JWT flow.
-   */
-  DEV_LEARNER_AUTH: z
-    .string()
-    .default('false')
-    .transform((v) => v === 'true'),
-
   /** `05 §11`: PostHog is optional, and the API must boot without it. */
   POSTHOG_KEY: z.string().optional(),
   POSTHOG_HOST: z.url().optional(),
@@ -111,16 +101,5 @@ export function loadEnv(source: NodeJS.ProcessEnv): Env {
       .join('\n');
     throw new Error(`Invalid environment:\n${issues}`);
   }
-  const env = parsed.data;
-
-  // A development identity shim in production is a security hole, not a
-  // misconfiguration to warn about. Refuse to start (CLAUDE.md §10).
-  if (env.DEV_LEARNER_AUTH && env.NODE_ENV === 'production') {
-    throw new Error(
-      'DEV_LEARNER_AUTH must not be enabled in production. It bypasses authentication ' +
-        'entirely — see apps/api/src/common/auth/dev-learner.ts.',
-    );
-  }
-
-  return env;
+  return parsed.data;
 }

@@ -1,8 +1,8 @@
 /**
  * Applies the T-008 development fixture. `pnpm --filter @boro/db db:seed`.
  *
- * Refuses to run against a production database: this inserts a learner that an
- * unauthenticated header can act as while `DEV_LEARNER_AUTH` is on.
+ * Refuses to run against a production database: the fixture is test content, not
+ * reviewed content (I6). A learner to use it with comes from `POST /v1/auth/guest`.
  */
 import postgres from 'postgres';
 import { wrapSql } from '../src/client.js';
@@ -21,8 +21,7 @@ async function main(): Promise<void> {
     console.log('Seeded the T-008 fixture:');
     console.log(`  lesson     ${result.lessonId}`);
     console.log(`  exercise   ${result.exerciseId}  (mcq_text, correct option "a")`);
-    console.log(`  dev learner ${result.devUserId}`);
-    console.log(`\nSend it as the ${'x-dev-learner-id'} header with DEV_LEARNER_AUTH=true.`);
+    console.log('\nStart a learner with POST /v1/auth/guest and send its access token.');
     console.log(`Course root ${SEED_IDS.course} — delete it to remove everything.`);
   } finally {
     await sql.end({ timeout: 5 });

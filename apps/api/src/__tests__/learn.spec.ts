@@ -4,14 +4,13 @@ import { Module, VersioningType } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { systemClock } from '@boro/learning-engine';
-import { CreateSessionResponse, SubmitAnswerResponse } from '@boro/schemas';
+import { AuthResponse, CreateSessionResponse, SubmitAnswerResponse } from '@boro/schemas';
 import {
   SEED_IDS,
   cardTargets,
   createDb,
   learnerCards,
   learnerReviews,
-  seedLearner,
   seedMvp,
   type Database,
 } from '@boro/db';
@@ -22,6 +21,12 @@ import { MemoryIdempotencyStore } from '../common/interceptors/memory-idempotenc
 import { LearnController } from '../modules/learn/learn.controller.js';
 import { LearnService } from '../modules/learn/learn.service.js';
 import { LEARN_SERVICE } from '../modules/learn/learn.tokens.js';
+import { AuthController } from '../modules/auth/auth.controller.js';
+import { AuthGuard, OptionalAuthGuard } from '../modules/auth/auth.guard.js';
+import { AuthService } from '../modules/auth/auth.service.js';
+import { AUTH_SERVICE } from '../modules/auth/auth.tokens.js';
+import { createTokenIssuer } from '../modules/auth/tokens.js';
+import { TEST_PRIVATE_KEY_PEM } from './keys.js';
 
 /**
  * Integration tests for the T-008 endpoints, against a REAL Postgres.
@@ -40,8 +45,19 @@ const DATABASE_URL = process.env['DATABASE_URL'];
  * `srs_reviews` and `xp_events` are append-only and the trigger rejects a DELETE —
  * including a cascade from `users` — so "clean up afterwards" is not available here
  * (and that is DBQ5: account deletion does not currently work at all).
+ *
+ * The learner is a GUEST started through `POST /v1/auth/guest`, exactly as the app
+ * does on first launch (T-020), and every learn call carries its access token.
  */
-let LEARNER: string = SEED_IDS.devUser;
+let LEARNER = '';
+let TOKEN = '';
+
+let ipCounter = 0;
+/** The guest route is rate-limited per IP; each start gets its own address. */
+const freshIp = (): string => {
+  ipCounter += 1;
+  return `10.${(ipCounter >> 16) & 255}.${(ipCounter >> 8) & 255}.${ipCounter & 255}`;
+};
 
 const describeDb = DATABASE_URL === undefined ? describe.skip : describe;
 
@@ -52,8 +68,21 @@ if (DATABASE_URL === undefined) {
 
 async function buildApp(db: Database): Promise<NestFastifyApplication> {
   @Module({
-    controllers: [LearnController],
+    controllers: [AuthController, LearnController],
     providers: [
+      {
+        provide: AUTH_SERVICE,
+        useFactory: (): AuthService =>
+          new AuthService(
+            db,
+            systemClock(() => Date.now()),
+            createTokenIssuer({ privateKeyPem: TEST_PRIVATE_KEY_PEM, accessTtlSeconds: 900 }),
+            null,
+            { refreshTtlSeconds: 90 * 24 * 3600 },
+          ),
+      },
+      AuthGuard,
+      OptionalAuthGuard,
       {
         provide: LEARN_SERVICE,
         useFactory: (): LearnService =>
@@ -84,9 +113,9 @@ async function buildApp(db: Database): Promise<NestFastifyApplication> {
   return app;
 }
 
-const headers = (key?: string): Record<string, string> => ({
+const headers = (key?: string, token: string = TOKEN): Record<string, string> => ({
   'content-type': 'application/json',
-  'x-dev-learner-id': LEARNER,
+  authorization: `Bearer ${token}`,
   ...(key !== undefined ? { 'idempotency-key': key } : {}),
 });
 
@@ -115,8 +144,24 @@ describeDb('T-008 · one exercise end to end', () => {
     await app?.close();
   });
 
+  async function startGuest(): Promise<{ userId: string; accessToken: string }> {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/guest',
+      remoteAddress: freshIp(),
+      headers: { 'content-type': 'application/json' },
+      payload: { deviceInstallId: randomUUID() },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const body = AuthResponse.parse(res.json());
+    expect(body.user.isGuest).toBe(true);
+    return { userId: body.user.id, accessToken: body.tokens.accessToken };
+  }
+
   beforeEach(async () => {
-    LEARNER = await seedLearner(db, randomUUID());
+    const guest = await startGuest();
+    LEARNER = guest.userId;
+    TOKEN = guest.accessToken;
   });
 
   async function createSession(): Promise<CreateSessionResponse> {
@@ -192,7 +237,7 @@ describeDb('T-008 · one exercise end to end', () => {
       expect(res.json()).toMatchObject({ code: 'LESSON_NOT_FOUND' });
     });
 
-    it('401s without the learner header', async () => {
+    it('401s without an access token', async () => {
       const res = await app.inject({
         method: 'POST',
         url: '/v1/learn/lesson-sessions',
@@ -333,10 +378,7 @@ describeDb('T-008 · one exercise end to end', () => {
       const res = await app.inject({
         method: 'POST',
         url: `/v1/learn/lesson-sessions/${session.sessionId}/answers`,
-        headers: {
-          ...headers('55555555-5555-4555-8555-555555555555'),
-          'x-dev-learner-id': await seedLearner(db, randomUUID()),
-        },
+        headers: headers('55555555-5555-4555-8555-555555555555', (await startGuest()).accessToken),
         payload: answerBody('a'),
       });
       expect(res.statusCode).toBe(404);
@@ -422,12 +464,12 @@ describeDb('T-008 · one exercise end to end', () => {
       expect((await learnerCards(db, LEARNER))[0]?.state).toBe('review');
     });
 
-    it('401s a learner header that is not a uuid', async () => {
+    it('401s an access token that does not verify', async () => {
       const session = await createSession();
       const res = await app.inject({
         method: 'POST',
         url: `/v1/learn/lesson-sessions/${session.sessionId}/answers`,
-        headers: { ...headers('dddddddd-dddd-4ddd-8ddd-dddddddddddd'), 'x-dev-learner-id': 'nope' },
+        headers: headers('dddddddd-dddd-4ddd-8ddd-dddddddddddd', `${TOKEN}x`),
         payload: answerBody('a'),
       });
       expect(res.statusCode).toBe(401);

@@ -1,22 +1,34 @@
 import Constants from 'expo-constants';
-import type { ApiConfig } from './client';
+import { randomUUID } from 'expo-crypto';
+import { authTransport, type ApiConfig } from './client';
+import { createSessionManager } from '../auth/session';
+import { secureStore } from '../platform/secureStore';
 
 /**
- * Where the app points, and as whom.
- *
- * `EXPO_PUBLIC_` is the only prefix that may reach an EAS build env, and only for
- * values that are genuinely public (`05 §10`). A base URL is; the dev learner id is
- * a development fixture and is replaced by the real token in T-019.
+ * Where the app points. `EXPO_PUBLIC_` is the only prefix that may reach an EAS
+ * build env, and only for values that are genuinely public (`05 §10`). A base URL is.
  */
-export function apiConfig(): ApiConfig {
+function baseUrl(): string {
   const extra = Constants.expoConfig?.extra ?? {};
-  return {
-    baseUrl:
-      process.env['EXPO_PUBLIC_API_URL'] ??
-      (typeof extra['apiUrl'] === 'string' ? extra['apiUrl'] : 'http://10.0.2.2:3000'),
-    devLearnerId:
-      process.env['EXPO_PUBLIC_DEV_LEARNER_ID'] ?? '01932000-0000-7000-8000-00000000000d',
-  };
+  return (
+    process.env['EXPO_PUBLIC_API_URL'] ??
+    (typeof extra['apiUrl'] === 'string' ? extra['apiUrl'] : 'http://10.0.2.2:3000')
+  );
+}
+
+/**
+ * One session per process: every screen must share the same in-flight refresh, or
+ * two of them rotate the same refresh token and the server revokes the family.
+ */
+const session = createSessionManager({
+  store: secureStore,
+  transport: authTransport(baseUrl()),
+  now: () => Date.now(),
+  newInstallId: () => randomUUID(),
+});
+
+export function apiConfig(): ApiConfig {
+  return { baseUrl: baseUrl(), auth: session };
 }
 
 /**

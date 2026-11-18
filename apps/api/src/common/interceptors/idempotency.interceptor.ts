@@ -11,6 +11,9 @@ import { from, of, switchMap, tap } from 'rxjs';
 import { AppError } from '../errors/app-error.js';
 import { IDEMPOTENT_METADATA, type IdempotencyStore } from './idempotency.types.js';
 
+/** Structural, so `common/` does not import from a feature module. */
+type RequestWithLearner = FastifyRequest & { learner?: { readonly userId: string } };
+
 /**
  * Idempotency — `05 §4.3`, and CLAUDE.md §5: "Idempotency is not optional."
  *
@@ -46,10 +49,13 @@ export class IdempotencyInterceptor implements NestInterceptor {
       });
     }
 
-    // Scope by user as well as key: two learners must never collide, however their
-    // clients generate keys.
-    const userId = (request as FastifyRequest & { userId?: string }).userId ?? 'anonymous';
-    const scopedKey = `${userId}:${request.method}:${request.routeOptions.url ?? request.url}:${key}`;
+    // Scope by learner as well as key: two learners must never collide, however their
+    // clients generate keys — a collision would replay one learner's response to
+    // another. `AuthGuard` sets `learner` (guards run before interceptors). And scope
+    // by the CONCRETE path, not the route pattern: the same key and body sent to two
+    // different sessions is two requests, not one retried.
+    const userId = (request as RequestWithLearner).learner?.userId ?? 'anonymous';
+    const scopedKey = `${userId}:${request.method}:${request.url}:${key}`;
     const fingerprint = fingerprintOf(request.body);
 
     return from(this.store.get(scopedKey)).pipe(
