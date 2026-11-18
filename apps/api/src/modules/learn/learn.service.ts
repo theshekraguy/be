@@ -43,6 +43,8 @@ import {
 import {
   bumpSessionCounters,
   completeLessonSession,
+  findCardIdsForSenses,
+  findSessionByIdempotencyKey,
   createLessonSession,
   ensureHeartsState,
   findLiveLesson,
@@ -60,6 +62,7 @@ import {
   type ExerciseRow,
   type HeartsRow,
   type LessonRow,
+  type SessionRow,
   type StreakRow,
 } from '@boro/db';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
@@ -94,7 +97,15 @@ export class LearnService {
     userId: string,
     accountCreatedAt: string,
     req: CreateSessionRequest,
+    idempotencyKey: string | null = null,
   ): Promise<CreateSessionResponse> {
+    // `05 §4.3`: a retried create — even after a restart wiped the in-memory replay
+    // cache — returns the session it already made, never a second one.
+    if (idempotencyKey !== null) {
+      const existing = await findSessionByIdempotencyKey(this.db, userId, idempotencyKey);
+      if (existing !== null) return this.replaySession(existing, accountCreatedAt);
+    }
+
     const lesson = await findLiveLesson(this.db, req.lessonId);
     if (lesson === null) {
       // `LESSON_NOT_FOUND` for both missing and not-live: whether an unpublished
@@ -124,7 +135,12 @@ export class LearnService {
       itemIds: placed.map((item) => item.itemId),
       startedAt: req.clientStartedAt,
       clientTzOffsetMinutes: req.tzOffsetMinutes,
+      ...(idempotencyKey !== null ? { idempotencyKey } : {}),
     });
+    // Lost a race to another create under the same key: answer with that session.
+    if (session.itemIds !== null && session.itemIds.join() !== placed.map((p) => p.itemId).join()) {
+      return this.replaySession(session, accountCreatedAt);
+    }
 
     const hearts = await heartsFor(this.db, userId, accountCreatedAt, lesson.heartsEnabled, nowMs);
 
@@ -422,6 +438,60 @@ export class LearnService {
         kind: result.nextSuggestion,
         lessonId: result.nextSuggestion === 'lesson' ? outcome.nextLessonId : null,
       },
+    });
+  }
+
+  /**
+   * The response for a session that already exists, rebuilt from its stored queue
+   * (`item_ids`, DBQ9). Hearts are read fresh: they belong to the learner, not the
+   * session. A review item's card is the learner's card for that exercise's sense.
+   */
+  private async replaySession(
+    session: SessionRow,
+    accountCreatedAt: string,
+  ): Promise<CreateSessionResponse> {
+    const nowMs = this.clock.now();
+    const lessonId = session.lessonId;
+    if (lessonId === null) throw new AppError('INTERNAL', { detail: 'session has no lesson' });
+    const lesson = await findLiveLesson(this.db, lessonId);
+    const lessonRows = await listLessonExercises(this.db, lessonId);
+    const lessonIds = new Set(lessonRows.map((r) => r.id));
+    const ids = session.itemIds ?? lessonRows.map((r) => r.id);
+    const rows = await listExercisesByIds(this.db, ids);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const cards = await findCardIdsForSenses(
+      this.db,
+      session.userId,
+      rows.flatMap((r) => (r.senseId !== null && !lessonIds.has(r.id) ? [r.senseId] : [])),
+    );
+    const hearts = await heartsFor(
+      this.db,
+      session.userId,
+      accountCreatedAt,
+      lesson?.heartsEnabled ?? false,
+      nowMs,
+    );
+
+    const items = ids.flatMap((id, position) => {
+      const row = byId.get(id);
+      if (row === undefined) return [];
+      const review = !lessonIds.has(id);
+      return [
+        this.toQueueItem(
+          row,
+          position,
+          review ? 'srs_due' : 'new',
+          review && row.senseId !== null ? (cards.get(row.senseId) ?? null) : null,
+        ),
+      ];
+    });
+    return parseOwnResponse(CreateSessionResponse, {
+      sessionId: session.id,
+      mode: session.mode,
+      items,
+      hearts: hearts.dto,
+      srsInjected: session.srsInjected,
+      expiresAt: new Date(Date.parse(session.startedAt) + SESSION_TTL_MS).toISOString(),
     });
   }
 

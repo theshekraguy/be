@@ -129,6 +129,8 @@ export interface NewSession {
   readonly itemIds?: readonly string[];
   readonly startedAt: string;
   readonly clientTzOffsetMinutes: number;
+  /** `05 §4.3`: the request's key. A second insert under it returns nothing. */
+  readonly idempotencyKey?: string;
 }
 
 export interface SessionRow {
@@ -142,6 +144,7 @@ export interface SessionRow {
   readonly heartsLost: number;
   readonly correctCount: number;
   readonly itemCount: number;
+  readonly srsInjected: number;
   /** Null on a session created before `0009`. Those are judged by the lesson's exercises. */
   readonly itemIds: readonly string[] | null;
 }
@@ -159,11 +162,58 @@ export async function createLessonSession(db: Database, s: NewSession): Promise<
       ...(s.itemIds !== undefined ? { itemIds: [...s.itemIds] } : {}),
       startedAt: s.startedAt,
       clientTzOffsetMinutes: s.clientTzOffsetMinutes,
+      ...(s.idempotencyKey !== undefined ? { idempotencyKey: s.idempotencyKey } : {}),
     })
+    // `lesson_sessions_idem` (user_id, idempotency_key): a racing retry inserts nothing.
+    .onConflictDoNothing()
     .returning();
   const row = rows[0];
-  if (row === undefined) throw new Error('lesson_sessions insert returned no row');
+  if (row === undefined) {
+    if (s.idempotencyKey !== undefined) {
+      const existing = await findSessionByIdempotencyKey(db, s.userId, s.idempotencyKey);
+      if (existing !== null) return existing;
+    }
+    throw new Error('lesson_sessions insert returned no row');
+  }
   return row as SessionRow;
+}
+
+/** The session a learner already created under this key, if any (`05 §4.3`). */
+export async function findSessionByIdempotencyKey(
+  db: Database,
+  userId: string,
+  key: string,
+): Promise<SessionRow | null> {
+  const rows = await db
+    .select()
+    .from(lessonSessions)
+    .where(and(eq(lessonSessions.userId, userId), eq(lessonSessions.idempotencyKey, key)))
+    .limit(1);
+  return (rows[0] as SessionRow | undefined) ?? null;
+}
+
+/**
+ * This learner's card for each word sense, so a replayed `create` can report the
+ * `srsCardId` of a review item it did not store. Recognition cards first (`07 §2.3`).
+ */
+export async function findCardIdsForSenses(
+  db: Database,
+  userId: string,
+  senseIds: readonly string[],
+): Promise<Map<string, string>> {
+  const list = [...new Set(senseIds)];
+  if (list.length === 0) return new Map();
+  const rows = await db
+    .select({ id: srsCards.id, senseId: srsCards.wordSenseId, direction: srsCards.direction })
+    .from(srsCards)
+    .where(and(eq(srsCards.userId, userId), inArray(srsCards.wordSenseId, list)))
+    .orderBy(asc(srsCards.id));
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    if (r.senseId === null) continue;
+    if (!out.has(r.senseId) || r.direction === 'recognition') out.set(r.senseId, r.id);
+  }
+  return out;
 }
 
 /** An open session belonging to this learner. Returns null for anyone else's. */

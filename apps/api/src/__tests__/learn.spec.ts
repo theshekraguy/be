@@ -182,7 +182,7 @@ describeDb('T-008 · one exercise end to end', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/v1/learn/lesson-sessions',
-      headers: headers(),
+      headers: headers(randomUUID()),
       payload: {
         lessonId: SEED_IDS.lesson,
         mode: 'normal',
@@ -195,6 +195,49 @@ describeDb('T-008 · one exercise end to end', () => {
   }
 
   describe('POST /v1/learn/lesson-sessions', () => {
+    const start = (target: NestFastifyApplication, key: string | undefined) =>
+      target.inject({
+        method: 'POST',
+        url: '/v1/learn/lesson-sessions',
+        headers: headers(key),
+        payload: {
+          lessonId: SEED_IDS.lesson,
+          mode: 'normal',
+          clientStartedAt: '2026-11-18T05:00:00.000Z',
+          tzOffsetMinutes: 360,
+        },
+      });
+
+    it('returns the same session for a retried Idempotency-Key (T-026)', async () => {
+      const key = randomUUID();
+      const first = CreateSessionResponse.parse((await start(app, key)).json());
+      const again = CreateSessionResponse.parse((await start(app, key)).json());
+      expect(again.sessionId).toBe(first.sessionId);
+    });
+
+    it('returns that session even after a restart lost the replay cache', async () => {
+      // A second app instance has an empty in-memory store, like a restarted server:
+      // only the stored key on `lesson_sessions` can find the session now.
+      const key = randomUUID();
+      const first = CreateSessionResponse.parse((await start(app, key)).json());
+      const restarted = await buildApp(db);
+      try {
+        const res = await start(restarted, key);
+        expect(res.statusCode, res.body).toBe(201);
+        const replay = CreateSessionResponse.parse(res.json());
+        expect(replay.sessionId).toBe(first.sessionId);
+        expect(replay.items.map((i) => i.itemId)).toEqual(first.items.map((i) => i.itemId));
+      } finally {
+        await restarted.close();
+      }
+    });
+
+    it('requires an Idempotency-Key', async () => {
+      const res = await start(app, undefined);
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REQUIRED' });
+    });
+
     it('returns the lesson queue in teaching order', async () => {
       const session = await createSession();
       expect(session.items).toHaveLength(2);
@@ -216,7 +259,7 @@ describeDb('T-008 · one exercise end to end', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/v1/learn/lesson-sessions',
-        headers: headers(),
+        headers: headers(randomUUID()),
         payload: {
           lessonId: SEED_IDS.lesson,
           mode: 'normal',
@@ -239,7 +282,7 @@ describeDb('T-008 · one exercise end to end', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/v1/learn/lesson-sessions',
-        headers: headers(),
+        headers: headers(randomUUID()),
         payload: {
           lessonId: '01932000-0000-7000-8000-0000000000ff',
           mode: 'normal',
@@ -270,7 +313,7 @@ describeDb('T-008 · one exercise end to end', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/v1/learn/lesson-sessions',
-        headers: headers(),
+        headers: headers(randomUUID()),
         payload: { lessonId: 'not-a-uuid', clientStartedAt: 'yesterday', tzOffsetMinutes: 360 },
       });
       expect(res.statusCode).toBe(422);
@@ -521,7 +564,7 @@ describeDb('T-008 · one exercise end to end', () => {
       const created = await app.inject({
         method: 'POST',
         url: '/v1/learn/lesson-sessions',
-        headers: headers(undefined, token),
+        headers: headers(randomUUID(), token),
         payload: {
           lessonId: SEED_IDS.completableLesson,
           mode: 'normal',
@@ -631,7 +674,7 @@ describeDb('T-008 · one exercise end to end', () => {
       const created = await app.inject({
         method: 'POST',
         url: '/v1/learn/lesson-sessions',
-        headers: headers(),
+        headers: headers(randomUUID()),
         payload: {
           lessonId: SEED_IDS.completableLesson,
           mode: 'normal',
@@ -739,7 +782,7 @@ describeDb('T-008 · one exercise end to end', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/v1/learn/lesson-sessions',
-        headers: headers(),
+        headers: headers(randomUUID()),
         payload: {
           lessonId,
           mode: 'normal',
