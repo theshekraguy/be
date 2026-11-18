@@ -21,6 +21,7 @@ export interface ContrastPair {
    * changing a token — a founder decision (CLAUDE.md §12), not an agent's.
    *
    * A NEW violation still fails the build; only these named rows are exempt.
+   * DSQ1–DSQ5 are resolved, so no current row sets this. The field stays for the next one.
    */
   readonly knownIssue?: string;
   readonly note?: string;
@@ -45,8 +46,6 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     fg: semantic.light['text/tertiary'],
     bg: semantic.light['bg/surface'],
     min: WCAG.AA_NORMAL,
-    knownIssue: 'DSQ3',
-    note: 'silver.500 on white is 3.54:1 — fails AA for normal text; 04 §3.4 never measured this pair',
   },
   {
     name: 'body text on page, light',
@@ -80,7 +79,7 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     bg: palette.teal[500],
     min: WCAG.AA_NORMAL,
     expectFail: true,
-    note: 'illustration / large text only — this is why brand/vivid is not a text token',
+    note: 'illustration only — this is why brand/vivid is not a text token',
   },
 
   // Reward — gold always takes dark text
@@ -96,7 +95,7 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     bg: palette.gold[500],
     min: WCAG.AA_NORMAL,
     expectFail: true,
-    note: 'never do this (1.8:1)',
+    note: 'never do this',
   },
   {
     name: 'reward text on light',
@@ -112,15 +111,21 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     bg: palette.kelp[500],
     min: WCAG.AA_NORMAL,
     expectFail: true,
-    note: '04 §3.4 says 3.2:1; measured 2.84:1 — also below the 3:1 large-text floor',
+    note: 'illustration only — below the 3:1 large-text floor',
   },
   {
     name: 'white on kelp.600',
     fg: palette.silver[0],
     bg: palette.kelp[600],
     min: WCAG.AA_NORMAL,
-    knownIssue: 'DSQ4',
-    note: '04 §3.4 claims 5.0:1 and tells you to use kelp.600+ for white text; measured 4.43:1, which fails AA',
+    expectFail: true,
+    note: 'not a white-text step',
+  },
+  {
+    name: 'white on success/fill, light',
+    fg: palette.silver[0],
+    bg: semantic.light['success/fill'],
+    min: WCAG.AA_NORMAL,
   },
   {
     name: 'white on danger/fill',
@@ -239,23 +244,9 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     min: WCAG.AA_NORMAL,
   },
 
-  // Non-text: hairlines must be visible but not harsh, focus rings must be perceivable
-  {
-    name: 'hairline vs surface, light',
-    fg: semantic.light['border/hairline'],
-    bg: semantic.light['bg/surface'],
-    min: WCAG.HAIRLINE_MIN,
-    knownIssue: 'DSQ1',
-    note: '04 §3.4 claims >= 1.4:1; measured 1.28:1',
-  },
-  {
-    name: 'hairline vs surface, dark',
-    fg: semantic.dark['border/hairline'],
-    bg: semantic.dark['bg/surface'],
-    min: WCAG.HAIRLINE_MIN,
-    knownIssue: 'DSQ1',
-    note: '04 §3.4 claims >= 1.4:1; measured 1.27:1',
-  },
+  // Non-text. The 1.4:1 floor is for borders that carry meaning (DSQ1). The hairline
+  // stays quieter than those on purpose and is asserted in the test, not here.
+  // Focus rings must be perceivable (WCAG 2.1 SC 1.4.11).
   {
     name: 'strong border vs surface, light',
     fg: semantic.light['border/strong'],
@@ -273,8 +264,6 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     fg: semantic.light['focus/ring'],
     bg: semantic.light['bg/page'],
     min: WCAG.AA_NON_TEXT,
-    knownIssue: 'DSQ2',
-    note: 'WCAG 2.1 SC 1.4.11 wants 3:1; teal.500 on silver.50 is 2.52:1',
   },
   {
     name: 'focus ring vs page, dark',

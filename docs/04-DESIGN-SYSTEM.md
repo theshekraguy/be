@@ -237,7 +237,7 @@ export const semantic = {
     'border/strong':      palette.silver[300],
     'text/primary':       palette.silver[900],
     'text/secondary':     palette.silver[600],
-    'text/tertiary':      palette.silver[500],
+    'text/tertiary':      palette.silver[600],   // DSQ3 — AA on white; same step as secondary in light
     'text/on-brand':      palette.silver[0],
     'text/on-gold':       palette.silver[900],   // gold ALWAYS takes dark text
     'brand/fill':         palette.teal[600],     // button fill, white label
@@ -247,7 +247,7 @@ export const semantic = {
     'brand/vivid':        palette.teal[500],     // illustration/accent only, not text
     'reward/fill':        palette.gold[500],
     'reward/text':        palette.gold[700],
-    'success/fill':       palette.kelp[500],
+    'success/fill':       palette.kelp[700],     // DSQ4 — white-text step
     'success/text':       palette.kelp[700],
     'success/tint':       palette.kelp[50],
     'danger/fill':        palette.korai[600],
@@ -255,7 +255,7 @@ export const semantic = {
     'danger/tint':        palette.korai[50],
     'premium/fill':       palette.shapla[500],
     'premium/text':       palette.shapla[600],
-    'focus/ring':         palette.teal[500],
+    'focus/ring':         palette.teal[600],     // DSQ2 — ≥ 3:1 on bg/page
   },
   dark: {
     'bg/page':            palette.meghna[900],
@@ -293,25 +293,30 @@ export const semantic = {
 ### 3.4 Verified contrast pairs
 
 Computed with the WCAG 2.1 relative-luminance formula. **A CI check (`pnpm tokens:contrast`) must fail the
-build if any pair in `packages/tokens/src/contrast-matrix.ts` drops below its stated minimum.**
+build if any pair in `packages/tokens/src/contrast/matrix.ts` drops below its stated minimum.** Ratios below
+are that gate's figures (`Math.round(ratio × 100) / 100`), and `contrast.test.ts` asserts each one.
+`border/hairline` is not in the matrix: DSQ1 keeps it quieter than a border that carries meaning, and the
+test asserts it stays visible (> 1:1) and strictly below `border/strong`.
 
 | Pair | Ratio | Requirement | Verdict |
 |---|---|---|---|
-| `silver.900` on `silver.0` (body text, light) | 16.9:1 | ≥ 4.5 | ✅ |
-| `silver.600` on `silver.0` (secondary text) | 5.6:1 | ≥ 4.5 | ✅ |
-| white on `teal.600` (#008174) — primary button | **4.78:1** | ≥ 4.5 | ✅ |
-| white on `teal.500` (#00B3A0) | 2.9:1 | ≥ 4.5 | ❌ **illustration/large-text only** |
-| `teal.700` on `silver.0` (brand text) | 7.0:1 | ≥ 4.5 | ✅ |
-| `silver.900` on `gold.500` (#FFB300) — reward chip | **11.7:1** | ≥ 4.5 | ✅ |
-| white on `gold.500` | 1.8:1 | ≥ 4.5 | ❌ **never do this** |
-| white on `korai.600` (#C21E33) | 5.9:1 | ≥ 4.5 | ✅ |
-| white on `kelp.500` (#15B05C) | 3.2:1 | ≥ 4.5 | ❌ use `kelp.700`+ for white text (DSQ4) |
-| white on `kelp.600` (#0E8A47) | **4.43:1** (measured; was recorded as 5.0) | ≥ 4.5 | ❌ (DSQ4) |
-| white on `kelp.700` (#0A6836) | 7.0:1 | ≥ 4.5 | ✅ — the success fill for white text |
-| `#EAF2F5` on `meghna.900` (dark body) | 16.1:1 | ≥ 4.5 | ✅ |
-| `#A6BCC8` on `meghna.900` (dark secondary) | 8.4:1 | ≥ 4.5 | ✅ |
-| `teal.300` on `meghna.800` (dark brand text) | 8.9:1 | ≥ 4.5 | ✅ |
-| `border/hairline` vs `bg/surface` (both themes) | ≥ 1.4:1 | visible, not harsh | ✅ |
+| `silver.900` on `silver.0` (body text, light) | 17.02:1 | ≥ 4.5 | ✅ |
+| `silver.600` on `silver.0` (secondary text) | 5.53:1 | ≥ 4.5 | ✅ |
+| `text/tertiary` (`silver.600`) on `silver.0` | 5.53:1 | ≥ 4.5 | ✅ |
+| white on `teal.600` (#008174) — primary button | 4.78:1 | ≥ 4.5 | ✅ |
+| white on `teal.500` (#00B3A0) | 2.64:1 | ≥ 4.5 | ❌ **illustration only** |
+| `teal.700` on `silver.0` (brand text) | 7.38:1 | ≥ 4.5 | ✅ |
+| `silver.900` on `gold.500` (#FFB300) — reward chip | 9.48:1 | ≥ 4.5 | ✅ |
+| white on `gold.500` | 1.79:1 | ≥ 4.5 | ❌ **never do this** |
+| white on `korai.600` (#C21E33) | 5.95:1 | ≥ 4.5 | ✅ |
+| white on `kelp.500` (#15B05C) | 2.84:1 | ≥ 4.5 | ❌ **illustration only** |
+| white on `kelp.600` (#0E8A47) | 4.43:1 | ≥ 4.5 | ❌ not a white-text step |
+| white on `kelp.700` (#0A6836) — `success/fill` | 6.89:1 | ≥ 4.5 | ✅ white text on success |
+| `#EAF2F5` on `meghna.900` (dark body) | 16.6:1 | ≥ 4.5 | ✅ |
+| `#A6BCC8` on `meghna.900` (dark secondary) | 9.54:1 | ≥ 4.5 | ✅ |
+| `teal.300` on `meghna.800` (dark brand text) | 9.48:1 | ≥ 4.5 | ✅ |
+| `focus/ring` (`teal.600`) on `bg/page` (`silver.50`), light | 4.56:1 | ≥ 3:1 | ✅ |
+| `border/hairline` vs `bg/surface` (both themes) | 1.28:1 light / 1.27:1 dark | quieter than a meaningful border, by design (DSQ1) | ✅ visible (> 1:1) and strictly below `border/strong`. The 1.4:1 floor applies to borders that carry meaning, not to the hairline. |
 
 ### 3.5 Colour usage law
 
@@ -332,7 +337,7 @@ Ordered, perceptually distinct in both themes, and distinguishable in deuteranop
 1 #008174 teal-600     5 #8C5BD1 violet
 2 #FFB300 gold-500     6 #0E8A47 kelp-600
 3 #F0397A shapla-500   7 #B26B00 bronze
-4 #1C5276 meghna-500   8 #5A6B76 silver-600
+4 #1C5276 meghna-500   8 #E62E45 korai-500
 ```
 Sequential (for heatmaps, e.g. the phoneme strip): `teal.50 → teal.200 → teal.400 → teal.600 → teal.800`.
 Diverging (for "below/above target"): `korai.500 ← silver.200 → kelp.600`.
@@ -710,28 +715,30 @@ not a deliverable.
 
 ### 11.1 Raised by the contrast gate (`pnpm tokens:contrast`, 2026-11-10)
 
-`§3.4` says its ratios were computed by hand and that the CI check is the real gate. The check now exists
-(`packages/tokens/src/contrast/check.ts`) and it **contradicts five figures in `§3.4`**. Each is tracked as a
-`knownIssue` in `contrast-matrix` so it prints on every run and does not silently pass, but none is fixed —
-fixing one means changing a token, which is a founder decision (`CLAUDE.md §12`).
+`§3.4` says its ratios were computed by hand and that the CI check is the real gate. The check
+(`packages/tokens/src/contrast/check.ts`) contradicted five figures in `§3.4`. Each was tracked as a
+`knownIssue` in `packages/tokens/src/contrast/matrix.ts` so it printed on every run and did not silently
+pass. Fixing one meant changing a token, which is a founder decision (`CLAUDE.md §12`). The decisions
+below are applied (FU-3): no row sets a `knownIssue`, and `§3.4` / `§3.6` match the gate.
 
 **Independently re-verified** with the WCAG 2.1 relative-luminance formula in a second implementation.
-`white on teal.600 = 4.78:1` is confirmed exactly as the doc states; these five are not.
+`white on teal.600 = 4.78:1` was confirmed exactly as the doc stated; these five were not. The measured
+column is the figure the gate reported when the question was opened.
 
 | # | Question | Measured | `§3.4` claims |
 |---|---|---|---|
-| **DSQ4** ⚠️ | **`white on kelp.600` fails AA.** `§3.4` records 5.0:1 ✅ and instructs "use `kelp.600`+ for white text". The real figure is **4.43:1**, so that instruction produces failing text. Either darken `success/fill`'s white-text step to ~`kelp.700` (#0A6836, 7.0:1) or switch success buttons to dark-on-light like gold. **This one is actively misleading and should be answered first.** ✅ **Decided 2026-11-17 (founder):** white text on success uses **`kelp.700`** (#0A6836, 7.0:1). `§3.4` updated; token change pending. | **4.43:1** | 5.0:1 ✅ |
-| **DSQ3** | **`text/tertiary` (`silver.500`) fails AA on white at 3.54:1.** `§3.4` never measured it. It is a real text token offered to feature code. `silver.600` (5.6:1) already exists and passes — is `text/tertiary` meant to be large-text-only, or should it become `silver.600` and `text/secondary` move darker? ✅ **Decided 2026-11-17 (founder):** `text/tertiary` → **`silver.600`** (5.6:1). Token change pending. | **3.54:1** | not measured |
-| **DSQ1** | **`border/hairline` vs `bg/surface` is 1.28:1 light / 1.27:1 dark**, under the 1.4:1 floor `§3.4` asserts. Visually this may well be the intent — a hairline is meant to be quiet. Is the floor wrong, or the token? ✅ **Decided 2026-11-17 (founder):** the hairline stays quiet by design; the 1.4:1 floor applies to borders that carry meaning (inputs, separators between content), not to `border/hairline`. | 1.28 / 1.27:1 | ≥ 1.4:1 ✅ |
-| **DSQ2** | **`focus/ring` vs `bg/page` is 2.52:1 in light theme**, under the 3:1 WCAG 2.1 SC 1.4.11 requires of a focus indicator. `§3.4` sets no figure for it. `teal.600` would give 4.3:1. Keyboard focus matters for `apps/admin` and for switch-access users on Android. ✅ **Decided 2026-11-17 (founder):** `focus/ring` → **`teal.600`** (4.3:1). Token change pending. | **2.52:1** | not measured |
-| **DSQ5** | **Dataviz series 1 (`teal.600`) and 8 (`silver.600`) are indistinguishable in deuteranopia** — ΔE*ab **3.6**, against ~2.3 for a just-noticeable difference. `§3.6` claims the sequence is "distinguishable in deuteranopia"; for this one pair it is not. Every other pair of the 28 clears ΔE 10 comfortably. Reorder so 1 and 8 are never adjacent in a legend, or replace series 8. ✅ **Decided 2026-11-17 (founder):** replace series 8 with a hue clearly distinct from series 1 in deuteranopia (ΔE ≥ 10, re-run the gate). Token change pending. | ΔE 3.6 | "distinguishable" |
+| **DSQ4** ⚠️ | **`white on kelp.600` fails AA.** `§3.4` records 5.0:1 ✅ and instructs "use `kelp.600`+ for white text". The real figure is **4.43:1**, so that instruction produces failing text. Either darken `success/fill`'s white-text step to ~`kelp.700` (#0A6836, 7.0:1) or switch success buttons to dark-on-light like gold. **This one is actively misleading and should be answered first.** ✅ **Decided 2026-11-17 (founder):** white text on success uses **`kelp.700`** (#0A6836, 7.0:1). `§3.4` updated; Done (FU-3). | **4.43:1** | 5.0:1 ✅ |
+| **DSQ3** | **`text/tertiary` (`silver.500`) fails AA on white at 3.54:1.** `§3.4` never measured it. It is a real text token offered to feature code. `silver.600` (5.6:1) already exists and passes — is `text/tertiary` meant to be large-text-only, or should it become `silver.600` and `text/secondary` move darker? ✅ **Decided 2026-11-17 (founder):** `text/tertiary` → **`silver.600`** (5.6:1). Done (FU-3). | **3.54:1** | not measured |
+| **DSQ1** | **`border/hairline` vs `bg/surface` is 1.28:1 light / 1.27:1 dark**, under the 1.4:1 floor `§3.4` asserts. Visually this may well be the intent — a hairline is meant to be quiet. Is the floor wrong, or the token? ✅ **Decided 2026-11-17 (founder):** the hairline stays quiet by design; the 1.4:1 floor applies to borders that carry meaning (inputs, separators between content), not to `border/hairline`. Done (FU-3). | 1.28 / 1.27:1 | ≥ 1.4:1 ✅ |
+| **DSQ2** | **`focus/ring` vs `bg/page` is 2.52:1 in light theme**, under the 3:1 WCAG 2.1 SC 1.4.11 requires of a focus indicator. `§3.4` sets no figure for it. `teal.600` would give 4.3:1. Keyboard focus matters for `apps/admin` and for switch-access users on Android. ✅ **Decided 2026-11-17 (founder):** `focus/ring` → **`teal.600`** (4.3:1). Done (FU-3). | **2.52:1** | not measured |
+| **DSQ5** | **Dataviz series 1 (`teal.600`) and 8 (`silver.600`) are indistinguishable in deuteranopia** — ΔE*ab **3.6**, against ~2.3 for a just-noticeable difference. `§3.6` claims the sequence is "distinguishable in deuteranopia"; for this one pair it is not. Every other pair of the 28 clears ΔE 10 comfortably. Reorder so 1 and 8 are never adjacent in a legend, or replace series 8. ✅ **Decided 2026-11-17 (founder):** replace series 8 with a hue clearly distinct from series 1 in deuteranopia (ΔE ≥ 10, re-run the gate). Done (FU-3). | ΔE 3.6 | "distinguishable" |
 
-**Six further figures in `§3.4` are mis-stated with no behavioural consequence** — the ✅/❌ verdict is
-unchanged in each case, only the number is wrong. One is correct. `§3.4` should be corrected to the measured
-column in the same PR that answers DSQ1–DSQ5; `packages/tokens/src/__tests__/contrast.test.ts` already
-asserts the measured value for every row, so the table and the code cannot drift again.
+**Six further figures in `§3.4` were mis-stated with no behavioural consequence** — the ✅/❌ verdict is
+unchanged in each case, only the number was wrong. One was already correct. `§3.4` now uses the measured
+column (FU-3); `packages/tokens/src/__tests__/contrast.test.ts` asserts the measured value for every row,
+so the table and the code cannot drift again.
 
-| Pair | `§3.4` says | Measured | Verdict |
+| Pair | `§3.4` used to say | Measured | Verdict |
 |---|---|---|---|
 | `white on teal.600` | 4.78:1 | **4.78:1** | ✅ correct as written |
 | `silver.900 on silver.0` | 16.9:1 | 17.02:1 | ✅ unchanged |
@@ -741,5 +748,10 @@ asserts the measured value for every row, so the table and the code cannot drift
 | `white on teal.500` | 2.9:1 | 2.64:1 | ❌ unchanged — but now also under the 3:1 large-text floor, so `brand/vivid` is illustration-only, not "large-text only" |
 | `white on kelp.500` | 3.2:1 | 2.84:1 | ❌ unchanged — likewise now under the 3:1 large-text floor |
 
-Note the two ❌ rows: both were above 3:1 as the doc states them and are below it as measured, so the
-"illustration/large-text only" caveat on `teal.500` and `kelp.500` should read **illustration only**.
+The two ❌ rows were above 3:1 as `§3.4` used to state them and are below it as measured, so the caveat
+on `teal.500` and `kelp.500` reads **illustration only**.
+
+Three dark-theme rows in the old table were also off (`#EAF2F5` 16.6:1, `#A6BCC8` 9.54:1, `teal.300` on
+`meghna.800` 9.48:1), as were `silver.600` on white (5.53:1, not 5.6), white on `kelp.700` (6.89:1, not
+7.0) and `teal.600` on `silver.50` (4.56:1, not the 4.3 the decision estimated). `§3.4` uses these measured
+figures. The decision sentences above keep the figures the founder was shown.

@@ -7,7 +7,7 @@ import {
   simulateDeuteranopia,
   hexToLab,
 } from '../contrast/perceptual.js';
-import { palette, semantic } from '../colors.js';
+import { dataviz, palette, semantic } from '../colors.js';
 import { fontFamily, typography } from '../typography.js';
 import { BANGLA_FAMILIES, FONT_FACES, MOBILE_FAMILIES, allFaces, fontFace } from '../fontFaces.js';
 import { resolveTheme, textStyle } from '../exporters/native.js';
@@ -36,24 +36,27 @@ describe('contrast primitives', () => {
 
 describe('the figures asserted in 04 §3.4', () => {
   /**
-   * Locks in the MEASURED ratio for each pair the doc tabulates, so a token change
-   * cannot move one silently. Where `doc` differs from `measured`, the doc's
-   * hand-computed figure is wrong — see `04 §11.1` (DSQ1–DSQ5), which records each
-   * discrepancy and is the thing that has to be answered, not this test.
+   * Locks in the MEASURED ratio for each pair `04 §3.4` tabulates, so a token
+   * change cannot move one silently. `measured` is the gate's rounding
+   * (`Math.round(ratio * 100) / 100`).
    */
   const cases: ReadonlyArray<{
     name: string;
     fg: string;
     bg: string;
     measured: number;
-    doc?: number;
   }> = [
     {
       name: 'silver.900 on silver.0',
       fg: palette.silver[900],
       bg: palette.silver[0],
       measured: 17.02,
-      doc: 16.9,
+    },
+    {
+      name: 'silver.600 on silver.0',
+      fg: palette.silver[600],
+      bg: palette.silver[0],
+      measured: 5.53,
     },
     { name: 'white on teal.600', fg: palette.silver[0], bg: palette.teal[600], measured: 4.78 },
     {
@@ -61,57 +64,110 @@ describe('the figures asserted in 04 §3.4', () => {
       fg: palette.silver[0],
       bg: palette.teal[500],
       measured: 2.64,
-      doc: 2.9,
     },
     {
       name: 'teal.700 on silver.0',
       fg: palette.teal[700],
       bg: palette.silver[0],
       measured: 7.38,
-      doc: 7.0,
     },
-    { name: 'white on gold.500', fg: palette.silver[0], bg: palette.gold[500], measured: 1.8 },
+    { name: 'white on gold.500', fg: palette.silver[0], bg: palette.gold[500], measured: 1.79 },
     {
       name: 'white on korai.600',
       fg: palette.silver[0],
       bg: palette.korai[600],
       measured: 5.95,
-      doc: 5.9,
     },
-    // Doc figures that do not hold. Verdict unchanged, number wrong:
     {
       name: 'silver.900 on gold.500',
       fg: palette.silver[900],
       bg: palette.gold[500],
       measured: 9.48,
-      doc: 11.7,
     },
     {
       name: 'white on kelp.500',
       fg: palette.silver[0],
       bg: palette.kelp[500],
       measured: 2.84,
-      doc: 3.2,
     },
-    // Doc figure wrong AND the verdict with it — DSQ4, the one that matters:
     {
       name: 'white on kelp.600',
       fg: palette.silver[0],
       bg: palette.kelp[600],
       measured: 4.43,
-      doc: 5.0,
+    },
+    {
+      name: 'white on kelp.700',
+      fg: palette.silver[0],
+      bg: palette.kelp[700],
+      measured: 6.89,
+    },
+    {
+      name: 'white on success/fill, light',
+      fg: palette.silver[0],
+      bg: semantic.light['success/fill'],
+      measured: 6.89,
+    },
+    {
+      name: 'text/tertiary on silver.0',
+      fg: semantic.light['text/tertiary'],
+      bg: palette.silver[0],
+      measured: 5.53,
+    },
+    {
+      name: 'focus/ring on page, light',
+      fg: semantic.light['focus/ring'],
+      bg: semantic.light['bg/page'],
+      measured: 4.56,
+    },
+    {
+      name: '#EAF2F5 on meghna.900',
+      fg: semantic.dark['text/primary'],
+      bg: semantic.dark['bg/page'],
+      measured: 16.6,
+    },
+    {
+      name: '#A6BCC8 on meghna.900',
+      fg: semantic.dark['text/secondary'],
+      bg: semantic.dark['bg/page'],
+      measured: 9.54,
+    },
+    {
+      name: 'teal.300 on meghna.800',
+      fg: palette.teal[300],
+      bg: semantic.dark['bg/surface'],
+      measured: 9.48,
+    },
+    {
+      name: 'hairline vs surface, light',
+      fg: semantic.light['border/hairline'],
+      bg: semantic.light['bg/surface'],
+      measured: 1.28,
+    },
+    {
+      name: 'hairline vs surface, dark',
+      fg: semantic.dark['border/hairline'],
+      bg: semantic.dark['bg/surface'],
+      measured: 1.27,
     },
   ];
 
   for (const c of cases) {
-    const suffix = c.doc === undefined ? '' : ` (04 §3.4 says ${c.doc}:1 — see DSQ in 04 §11.1)`;
-    it(`${c.name} is ${c.measured}:1${suffix}`, () => {
+    it(`${c.name} is ${c.measured}:1`, () => {
       expect(contrastRatio(c.fg, c.bg)).toBeCloseTo(c.measured, 1);
     });
   }
 
-  it('confirms kelp.700 as the white-text-safe success step DSQ4 could move to', () => {
-    expect(contrastRatio(palette.silver[0], palette.kelp[700])).toBeGreaterThanOrEqual(4.5);
+  it('applies the decided light-theme steps (DSQ2, DSQ3, DSQ4, DSQ5)', () => {
+    expect(semantic.light['text/tertiary']).toBe(palette.silver[600]);
+    expect(semantic.light['focus/ring']).toBe(palette.teal[600]);
+    expect(semantic.light['success/fill']).toBe(palette.kelp[700]);
+    expect(dataviz.categorical[7]).toBe(palette.korai[500]);
+    // Secondary text and the dark theme stay where they were.
+    expect(semantic.light['text/secondary']).toBe(palette.silver[600]);
+    expect(semantic.dark['text/tertiary']).toBe('#7D95A3');
+    expect(semantic.dark['focus/ring']).toBe(palette.teal[300]);
+    expect(semantic.dark['success/fill']).toBe(palette.kelp[400]);
   });
 });
 
@@ -154,12 +210,12 @@ describe('perceptual distance', () => {
 
 describe('the contrast gate', () => {
   it('has no untracked failure in the matrix', () => {
-    const blocking = evaluateMatrix().filter((r) => !r.ok && r.knownIssue === undefined);
+    const blocking = evaluateMatrix().filter((r) => !r.ok);
     expect(blocking.map((f) => `${f.name}: ${f.measured}:1 (min ${f.min})`)).toEqual([]);
   });
 
   it('keeps every dataviz pair perceptually distinct, normal and deuteranopic', () => {
-    const blocking = evaluateDataviz().filter((r) => !r.ok && r.knownIssue === undefined);
+    const blocking = evaluateDataviz().filter((r) => !r.ok);
     expect(blocking.map((f) => `${f.name}: ΔE ${f.measured} (min ${f.min})`)).toEqual([]);
   });
 
@@ -167,29 +223,31 @@ describe('the contrast gate', () => {
     expect(evaluateSequential().filter((r) => !r.ok)).toEqual([]);
   });
 
-  it('still reports the known issues rather than dropping them', () => {
-    // If a token change fixes one of DSQ1–DSQ5, this test fails and prompts the
-    // doc correction — a silently-passing known issue is how a doc goes stale.
-    const known = [...evaluateMatrix(), ...evaluateDataviz()].filter(
+  it('sets no knownIssue', () => {
+    // The field and its printing in check.ts stay for the next one. No row sets one.
+    const known = [...evaluateMatrix(), ...evaluateDataviz(), ...evaluateSequential()].filter(
       (r) => r.knownIssue !== undefined,
     );
-    expect(known.length).toBeGreaterThan(0);
-    for (const k of known) {
-      expect(k.ok, `${k.knownIssue} (${k.name}) now passes — correct 04 §3.4 and §11.1`).toBe(
-        false,
-      );
+    expect(known).toEqual([]);
+  });
+
+  it('keeps the hairline visible and quieter than a meaningful border (DSQ1)', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const surface = semantic[theme]['bg/surface'];
+      const hairline = contrastRatio(semantic[theme]['border/hairline'], surface);
+      const strong = contrastRatio(semantic[theme]['border/strong'], surface);
+      expect(hairline, theme).toBeGreaterThan(1);
+      expect(hairline, theme).toBeLessThan(strong);
     }
   });
 
-  it('offers no text token that fails AA except the tracked one', () => {
+  it('offers no text token that fails AA', () => {
     // A guard against someone adding a `text/*` token without a matrix row.
-    const tracked = new Set(['text/tertiary']); // DSQ3
     for (const theme of ['light', 'dark'] as const) {
       const bg = semantic[theme]['bg/surface'];
       for (const [token, value] of Object.entries(semantic[theme])) {
         if (!token.startsWith('text/')) continue;
         if (token === 'text/on-brand' || token === 'text/on-gold') continue; // measured against their own fill
-        if (theme === 'light' && tracked.has(token)) continue;
         expect(contrastRatio(value, bg), `${theme} ${token}`).toBeGreaterThanOrEqual(4.5);
       }
     }

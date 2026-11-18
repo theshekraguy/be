@@ -95,7 +95,7 @@ Findings that need a founder decision are tracked in each document's own
 
 | | |
 |---|---|
-| `docs/04 §11.1` | **DSQ1–DSQ5** — five contrast and perceptual figures in `§3.4`/`§3.6` that do not hold, one of which (`white on kelp.600`) gives actively unsafe guidance. |
+| `docs/04 §11.1` | **DSQ1–DSQ5** — five contrast and perceptual figures in `§3.4`/`§3.6` that did not hold. All decided 2026-11-17 and applied to the tokens; `pnpm tokens:contrast` tracks 0 known issues. |
 | `docs/06 §17` | **DBQ1–DBQ4** — 100 unindexed foreign keys; the append-only enforcement that `§0` claimed but did not have (now fixed); stale object counts; and a missing `learning_steps` column that would silently stop the Forest filling. |
 | `docs/07 §15.1` | **AQ1–AQ8** — Bangla tolerance extensions, and four FSRS-6 behaviour differences from the FSRS-5 that D6 names. |
 
