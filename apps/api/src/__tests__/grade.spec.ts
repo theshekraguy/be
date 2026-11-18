@@ -165,7 +165,7 @@ describeDb('T-030b · POST /v1/review/cards/:id/grade', () => {
     const created = await app.inject({
       method: 'POST',
       url: '/v1/learn/lesson-sessions',
-      headers: headers(undefined, token),
+      headers: headers(randomUUID(), token),
       payload: {
         lessonId: SEED_IDS.completableLesson,
         mode: 'normal',

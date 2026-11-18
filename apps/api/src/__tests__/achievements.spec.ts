@@ -146,7 +146,7 @@ describeDb('T-039 · achievements', () => {
     const created = await app.inject({
       method: 'POST',
       url: '/v1/learn/lesson-sessions',
-      headers: headers(),
+      headers: headers(randomUUID()),
       payload: {
         lessonId: SEED_IDS.completableLesson,
         mode: 'normal',

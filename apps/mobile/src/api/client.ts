@@ -160,11 +160,17 @@ export function gradeCard(
 export function createSession(
   cfg: ApiConfig,
   body: CreateSessionRequest,
+  /**
+   * Held by the CALLER across retries, with the body it was first sent with: a retry
+   * must return the same session, not open another (`05 §4.3`).
+   */
+  idempotencyKey: string,
 ): Promise<CreateSessionResponse> {
   return asLearner(cfg, {
     path: '/v1/learn/lesson-sessions',
     body,
     parse: (v) => CreateSessionResponse.parse(v),
+    idempotencyKey,
   });
 }
 

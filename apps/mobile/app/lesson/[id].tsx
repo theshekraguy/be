@@ -20,15 +20,19 @@ export default function LessonScreen(): React.ReactElement {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
 
+  // One key and one body per screen visit, held across query retries: a retry is
+  // the same request, so the server answers with the same session (`05 §4.3`).
+  const startKeyRef = useRef<string>(newIdempotencyKey());
+  const startBodyRef = useRef({
+    lessonId: id,
+    mode: 'normal' as const,
+    clientStartedAt: new Date().toISOString(),
+    tzOffsetMinutes: -new Date().getTimezoneOffset(),
+  });
+
   const session = useQuery({
-    queryKey: ['lesson-session', id],
-    queryFn: () =>
-      createSession(apiConfig(), {
-        lessonId: id,
-        mode: 'normal',
-        clientStartedAt: new Date().toISOString(),
-        tzOffsetMinutes: -new Date().getTimezoneOffset(),
-      }),
+    queryKey: ['lesson-session', id, startKeyRef.current],
+    queryFn: () => createSession(apiConfig(), startBodyRef.current, startKeyRef.current),
     retry: 1,
   });
 

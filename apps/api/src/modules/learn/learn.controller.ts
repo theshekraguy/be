@@ -32,14 +32,20 @@ import { LEARN_SERVICE } from './learn.tokens.js';
 export class LearnController {
   constructor(@Inject(LEARN_SERVICE) private readonly learn: LearnService) {}
 
+  /**
+   * `Idempotency-Key` is required (T-026, `05 §4.3`): a retried start on a flaky
+   * connection must return the same session, not open a second one.
+   */
   @Post()
+  @Idempotent()
   @ApiOperation({ summary: 'Start a lesson session and get its item queue' })
   async create(
     @CurrentLearner() learner: AuthenticatedLearner,
+    @Headers('idempotency-key') key: string,
     @Body(new ZodValidationPipe(CreateSessionRequest)) body: CreateSessionRequest,
   ): Promise<CreateSessionResponse> {
     // Whole days from this timestamp decide the hearts grace (`02 §5.4`).
-    return this.learn.createSession(learner.userId, learner.createdAt, body);
+    return this.learn.createSession(learner.userId, learner.createdAt, body, key);
   }
 
   /**
