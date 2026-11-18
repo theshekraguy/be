@@ -169,6 +169,8 @@ export {
 export type { HeartLoss, HeartsContext, HeartsState } from './gamify/hearts.js';
 export { dailyQuestSeed, drawDailyQuests } from './gamify/quests.js';
 export { allocateGp, completeLesson, tallyAnswers } from './gamify/completion.js';
+export { reviewReward } from './gamify/reviewReward.js';
+export type { ReviewReward, ReviewRewardInput } from './gamify/reviewReward.js';
 export type {
   AnswerTally,
   DayBefore,

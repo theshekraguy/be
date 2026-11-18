@@ -70,16 +70,26 @@ export {
   listReviewExercises,
 } from './queries/review.js';
 export type { ReviewCardRow, ReviewExerciseRow, ReviewLearner } from './queries/review.js';
-export { completeLessonSession, learnerRewardTotals } from './queries/completion.js';
+export {
+  completeLessonSession,
+  gradeReviewCard,
+  learnerRewardTotals,
+} from './queries/completion.js';
 export type {
   CompleteLessonArgs,
   CompleteLessonOutcome,
   CompletionState,
   CompletionWrites,
+  DayState,
+  GradeReviewArgs,
+  GradeReviewOutcome,
+  RewardWrites,
   MaturedWord,
   RewardTotals,
   StreakRow,
 } from './queries/completion.js';
+export { findLearnerCard, findLiveExercise } from './queries/grade.js';
+export type { GradableCard, GradableExercise } from './queries/grade.js';
 export type {
   AuthUserRow,
   CreateAccountResult,

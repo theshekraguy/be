@@ -27,7 +27,8 @@ import { AUTH_SERVICE } from '../modules/auth/auth.tokens.js';
 import { createTokenIssuer } from '../modules/auth/tokens.js';
 import { ReviewController } from '../modules/review/review.controller.js';
 import { ReviewService } from '../modules/review/review.service.js';
-import { REVIEW_SERVICE } from '../modules/review/review.tokens.js';
+import { GradeService } from '../modules/review/grade.service.js';
+import { GRADE_SERVICE, REVIEW_SERVICE } from '../modules/review/review.tokens.js';
 import { TEST_PRIVATE_KEY_PEM } from './keys.js';
 
 /**
@@ -101,6 +102,10 @@ async function buildApp(db: Database): Promise<NestFastifyApplication> {
       {
         provide: REVIEW_SERVICE,
         useFactory: (): ReviewService => new ReviewService(db, fixedClock(NOW)),
+      },
+      {
+        provide: GRADE_SERVICE,
+        useFactory: (): GradeService => new GradeService(db, fixedClock(NOW)),
       },
       AuthGuard,
       OptionalAuthGuard,
