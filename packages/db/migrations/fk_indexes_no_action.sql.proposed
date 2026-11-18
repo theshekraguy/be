@@ -1,0 +1,42 @@
+-- fk_indexes_no_action.sql.proposed — PROPOSED, NOT APPLIED
+--
+-- ⚠️  Not named `NNNN_*.sql`, so `scripts/migrate.ts` never picks it up.
+--
+-- What is left of the original `0003_fk_indexes.sql.proposed` after DBQ1 (`06 §17`)
+-- was decided on 2026-11-17: groups 1 and 2 (CASCADE / SET NULL) were applied as
+-- `0006_fk_indexes.sql`. These are the 27 NO ACTION foreign keys with no index.
+--
+-- THE RULE: add one of these only when a real query makes the reverse lookup, in
+-- its own numbered migration, with a `06 §16` row naming the query. Several are
+-- admin audit columns (`reviewed_by`, `granted_by`) that are never queried in that
+-- direction, and an index there is pure write cost.
+--
+-- Each line records the delete action and the parent.
+
+CREATE INDEX IF NOT EXISTS admin_roles_granted_by_fk_idx ON admin_roles (granted_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS certificates_type_id_fk_idx ON certificates (type_id);  -- ON DELETE NO ACTION -> certificate_types
+CREATE INDEX IF NOT EXISTS certificates_png_asset_id_fk_idx ON certificates (png_asset_id);  -- ON DELETE NO ACTION -> media_assets
+CREATE INDEX IF NOT EXISTS certificates_pdf_asset_id_fk_idx ON certificates (pdf_asset_id);  -- ON DELETE NO ACTION -> media_assets
+CREATE INDEX IF NOT EXISTS content_review_queue_assigned_to_fk_idx ON content_review_queue (assigned_to);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS content_review_queue_reviewed_by_fk_idx ON content_review_queue (reviewed_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS duels_winner_id_fk_idx ON duels (winner_id);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS exam_attempt_flags_reviewed_by_fk_idx ON exam_attempt_flags (reviewed_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS exam_attempts_exam_id_fk_idx ON exam_attempts (exam_id);  -- ON DELETE NO ACTION -> exams
+CREATE INDEX IF NOT EXISTS league_divisions_tier_id_fk_idx ON league_divisions (tier_id);  -- ON DELETE NO ACTION -> league_tiers
+CREATE INDEX IF NOT EXISTS lesson_versions_published_by_fk_idx ON lesson_versions (published_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS mnemonics_authored_by_fk_idx ON mnemonics (authored_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS mnemonics_reviewed_by_fk_idx ON mnemonics (reviewed_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS payments_price_id_fk_idx ON payments (price_id);  -- ON DELETE NO ACTION -> prices
+CREATE INDEX IF NOT EXISTS promo_codes_created_by_fk_idx ON promo_codes (created_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS promo_codes_plan_id_fk_idx ON promo_codes (plan_id);  -- ON DELETE NO ACTION -> plans
+CREATE INDEX IF NOT EXISTS refunds_requested_by_fk_idx ON refunds (requested_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS share_cards_asset_id_fk_idx ON share_cards (asset_id);  -- ON DELETE NO ACTION -> media_assets
+CREATE INDEX IF NOT EXISTS subscriptions_owner_user_id_fk_idx ON subscriptions (owner_user_id);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS subscriptions_plan_id_fk_idx ON subscriptions (plan_id);  -- ON DELETE NO ACTION -> plans
+CREATE INDEX IF NOT EXISTS subscriptions_price_id_fk_idx ON subscriptions (price_id);  -- ON DELETE NO ACTION -> prices
+CREATE INDEX IF NOT EXISTS tournament_answers_exercise_id_fk_idx ON tournament_answers (exercise_id);  -- ON DELETE NO ACTION -> exercises
+CREATE INDEX IF NOT EXISTS tournaments_course_id_fk_idx ON tournaments (course_id);  -- ON DELETE NO ACTION -> courses
+CREATE INDEX IF NOT EXISTS translations_updated_by_fk_idx ON translations (updated_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS user_league_state_tier_id_fk_idx ON user_league_state (tier_id);  -- ON DELETE NO ACTION -> league_tiers
+CREATE INDEX IF NOT EXISTS user_reports_reviewed_by_fk_idx ON user_reports (reviewed_by);  -- ON DELETE NO ACTION -> users
+CREATE INDEX IF NOT EXISTS writing_submissions_rubric_id_fk_idx ON writing_submissions (rubric_id);  -- ON DELETE NO ACTION -> rubrics

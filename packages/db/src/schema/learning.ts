@@ -61,6 +61,10 @@ export const enrollments = pgTable(
       .notNull(),
   },
   (table) => [
+    index('enrollments_course_id_fk_idx').using(
+      'btree',
+      table.courseId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.courseId],
       foreignColumns: [courses.id],
@@ -107,6 +111,14 @@ export const lessonSessions = pgTable(
       .notNull(),
   },
   (table) => [
+    index('lesson_sessions_device_id_fk_idx').using(
+      'btree',
+      table.deviceId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('lesson_sessions_lesson_id_fk_idx').using(
+      'btree',
+      table.lessonId.asc().nullsLast().op('uuid_ops'),
+    ),
     uniqueIndex('lesson_sessions_idem')
       .using(
         'btree',
@@ -172,6 +184,14 @@ export const srsCards = pgTable(
     learningSteps: smallint('learning_steps').default(0).notNull(),
   },
   (table) => [
+    index('srs_cards_word_sense_id_fk_idx').using(
+      'btree',
+      table.wordSenseId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('srs_cards_skill_id_fk_idx').using(
+      'btree',
+      table.skillId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('srs_cards_due_idx')
       .using(
         'btree',
@@ -345,6 +365,14 @@ export const wordCaptureRequests = pgTable(
     resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('word_capture_requests_word_id_fk_idx').using(
+      'btree',
+      table.wordId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('word_capture_requests_user_id_fk_idx').using(
+      'btree',
+      table.userId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('wcr_lemma_idx')
       .using('btree', table.lemmaGuess.asc().nullsLast().op('text_ops'))
       .where(sql`(status = ANY (ARRAY['drafted'::text, 'failed'::text]))`),
@@ -400,6 +428,18 @@ export const speechAttempts = pgTable(
     audioDeleteAfter: timestamp('audio_delete_after', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('speech_attempts_exercise_id_fk_idx').using(
+      'btree',
+      table.exerciseId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('speech_attempts_prompt_id_fk_idx').using(
+      'btree',
+      table.promptId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('speech_attempts_audio_id_fk_idx').using(
+      'btree',
+      table.audioId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('speech_attempts_purge_idx')
       .using('btree', table.audioDeleteAfter.asc().nullsLast().op('timestamptz_ops'))
       .where(sql`(audio_id IS NOT NULL)`),
@@ -451,6 +491,19 @@ export const mistakes = pgTable(
     resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('mistakes_skill_id_fk_idx').using(
+      'btree',
+      table.skillId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('mistakes_word_id_fk_idx').using('btree', table.wordId.asc().nullsLast().op('uuid_ops')),
+    index('mistakes_error_pattern_id_fk_idx').using(
+      'btree',
+      table.errorPatternId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('mistakes_exercise_id_fk_idx').using(
+      'btree',
+      table.exerciseId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('mistakes_open_idx')
       .using(
         'btree',
@@ -523,6 +576,18 @@ export const writingSubmissions = pgTable(
     scoredAt: timestamp('scored_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('writing_submissions_exercise_id_fk_idx').using(
+      'btree',
+      table.exerciseId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('writing_submissions_exam_attempt_id_fk_idx').using(
+      'btree',
+      table.examAttemptId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('writing_submissions_prompt_id_fk_idx').using(
+      'btree',
+      table.promptId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('writing_user_idx').using(
       'btree',
       table.userId.asc().nullsLast().op('timestamptz_ops'),
@@ -570,6 +635,10 @@ export const noteFolders = pgTable(
       .notNull(),
   },
   (table) => [
+    index('note_folders_user_id_fk_idx').using(
+      'btree',
+      table.userId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [users.id],
@@ -606,6 +675,7 @@ export const notes = pgTable(
     deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('notes_folder_id_fk_idx').using('btree', table.folderId.asc().nullsLast().op('uuid_ops')),
     index('notes_plain_trgm').using('gin', table.bodyPlain.asc().nullsLast().op('gin_trgm_ops')),
     index('notes_search_idx').using('gin', table.searchTsv.asc().nullsLast().op('tsvector_ops')),
     index('notes_user_idx')
@@ -642,6 +712,10 @@ export const noteRevisions = pgTable(
       .notNull(),
   },
   (table) => [
+    index('note_revisions_note_id_fk_idx').using(
+      'btree',
+      table.noteId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.noteId],
       foreignColumns: [notes.id],
@@ -671,6 +745,10 @@ export const journeyEnrollments = pgTable(
       .notNull(),
   },
   (table) => [
+    index('journey_enrollments_journey_id_fk_idx').using(
+      'btree',
+      table.journeyId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('journey_enr_active_idx')
       .using('btree', table.userId.asc().nullsLast().op('uuid_ops'))
       .where(sql`(status = 'active'::text)`),
@@ -751,6 +829,10 @@ export const skillMastery = pgTable(
       .notNull(),
   },
   (table) => [
+    index('skill_mastery_skill_id_fk_idx').using(
+      'btree',
+      table.skillId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('skill_mastery_weak_idx').using(
       'btree',
       table.userId.asc().nullsLast().op('float4_ops'),
@@ -785,6 +867,10 @@ export const journeyDayProgress = pgTable(
     completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('journey_day_progress_journey_day_id_fk_idx').using(
+      'btree',
+      table.journeyDayId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('jdp_due_idx').using(
       'btree',
       table.enrollmentId.asc().nullsLast().op('date_ops'),
@@ -825,6 +911,10 @@ export const unitProgress = pgTable(
       .notNull(),
   },
   (table) => [
+    index('unit_progress_unit_id_fk_idx').using(
+      'btree',
+      table.unitId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('unit_progress_user_state_idx').using(
       'btree',
       table.userId.asc().nullsLast().op('uuid_ops'),
@@ -889,6 +979,10 @@ export const lessonProgress = pgTable(
       .notNull(),
   },
   (table) => [
+    index('lesson_progress_lesson_id_fk_idx').using(
+      'btree',
+      table.lessonId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.lessonId],
       foreignColumns: [lessons.id],
@@ -919,6 +1013,10 @@ export const userWords = pgTable(
     capturedAt: timestamp('captured_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('user_words_word_id_fk_idx').using(
+      'btree',
+      table.wordId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('user_words_captured_idx')
       .using(
         'btree',

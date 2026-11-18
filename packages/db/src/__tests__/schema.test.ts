@@ -122,11 +122,18 @@ describe('the generated migration', () => {
     }
   });
 
-  it('leaves the FK-index migration unapplied pending DBQ1', () => {
-    // Named `.proposed` on purpose: migrate.ts globs *.sql only, so renaming it is
-    // the deliberate act that applies it.
+  it('applies the CASCADE / SET NULL FK indexes and only those (DBQ1)', () => {
+    // Decided 2026-11-17: groups 1 + 2 ship as 0006; the NO ACTION group stays a
+    // proposal. migrate.ts globs *.sql only, so the `.proposed` suffix keeps it out.
     const files = readdirSync(MIGRATIONS);
-    expect(files).toContain('0003_fk_indexes.sql.proposed');
-    expect(files).not.toContain('0003_fk_indexes.sql');
+    expect(files).toContain('fk_indexes_no_action.sql.proposed');
+    const applied = readFileSync(join(MIGRATIONS, '0006_fk_indexes.sql'), 'utf8');
+    const lines = applied.split('\n').filter((l) => l.startsWith('CREATE INDEX'));
+    expect(lines).toHaveLength(73);
+    for (const l of lines) expect(l, l).toMatch(/ON DELETE (CASCADE|SET NULL) -> /);
+    const proposed = readFileSync(join(MIGRATIONS, 'fk_indexes_no_action.sql.proposed'), 'utf8');
+    for (const l of proposed.split('\n').filter((x) => x.startsWith('CREATE INDEX'))) {
+      expect(l, l).toMatch(/ON DELETE NO ACTION -> /);
+    }
   });
 });

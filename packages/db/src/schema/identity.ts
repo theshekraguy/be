@@ -241,6 +241,10 @@ export const refreshTokens = pgTable(
     revokeReason: text('revoke_reason'),
   },
   (table) => [
+    index('refresh_tokens_device_id_fk_idx').using(
+      'btree',
+      table.deviceId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('refresh_tokens_family_idx').using(
       'btree',
       table.familyId.asc().nullsLast().op('uuid_ops'),
