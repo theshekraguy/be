@@ -27,8 +27,6 @@ export const SEED_IDS = {
   unsupportedExercise: '01932000-0000-7000-8000-000000000007',
   word: '01932000-0000-7000-8000-000000000005',
   sense: '01932000-0000-7000-8000-000000000006',
-  /** The development learner. Only reachable with `DEV_LEARNER_AUTH` on. */
-  devUser: '01932000-0000-7000-8000-00000000000d',
 } as const;
 
 /**
@@ -67,7 +65,6 @@ export interface SeedResult {
   readonly lessonId: string;
   readonly exerciseId: string;
   readonly senseId: string;
-  readonly devUserId: string;
 }
 
 export async function seedMvp(db: Database): Promise<SeedResult> {
@@ -240,27 +237,10 @@ export async function seedMvp(db: Database): Promise<SeedResult> {
       },
     });
 
-  // The development learner. `created_at` is left at `now()` on first insert, so the
-  // `02 §5.4` three-day hearts grace applies — which is the truth for this account,
-  // not a shortcut.
-  await db
-    .insert(users)
-    // `users_identity_present` requires a phone or an email. The address uses the
-    // reserved `.test` TLD (RFC 2606), so it can never route anywhere and cannot be
-    // confused with a real learner.
-    .values({
-      id: SEED_IDS.devUser,
-      username: 'dev-learner',
-      email: 'dev-learner@boro-eilish.test',
-      status: 'active',
-    })
-    .onConflictDoNothing();
-
   return {
     lessonId: SEED_IDS.lesson,
     exerciseId: SEED_IDS.exercise,
     senseId: SEED_IDS.sense,
-    devUserId: SEED_IDS.devUser,
   };
 }
 
