@@ -25,6 +25,18 @@ export function localDateOf(clock: Clock, tzOffsetMinutes: number): LocalDate {
   return localDate(clock.now(), tzOffsetMinutes);
 }
 
+/**
+ * Whole 24-hour days from `fromMs` to `nowMs`. A partial day does not count.
+ *
+ * The hearts grace (`02 §5.4`) is this many days, not local midnights: an account
+ * created at 23:00 is still inside day 0 an hour later. A clock that sits at or
+ * before `fromMs` is 0 — it must not mint a negative age.
+ */
+export function wholeDaysElapsed(fromMs: number, nowMs: number): number {
+  if (!(nowMs > fromMs)) return 0;
+  return Math.floor((nowMs - fromMs) / 86_400_000);
+}
+
 /** Whole days from `a` to `b`, both `YYYY-MM-DD`. Negative if `b` precedes `a`. */
 export function daysBetween(a: LocalDate, b: LocalDate): number {
   const ms = Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`);

@@ -45,6 +45,7 @@ export {
   localDate,
   localDateOf,
   startOfLocalDayUtc,
+  wholeDaysElapsed,
 } from './timing/localDay.js';
 export type { LocalDate, OffsetJump } from './timing/localDay.js';
 
@@ -134,6 +135,7 @@ export {
   checkInterleaving,
 } from './selection/interleave.js';
 export type { Interleavable, InterleaveViolation } from './selection/interleave.js';
+export { buildLessonQueue, reviewSlotCount } from './selection/lessonQueue.js';
 export { allowedReviewExerciseTypes, pickReviewExercise } from './selection/reviewExercise.js';
 export type { ReviewExerciseCandidate } from './selection/reviewExercise.js';
 

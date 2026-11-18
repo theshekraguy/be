@@ -1,24 +1,38 @@
 import {
   DEFAULT_SRS,
+  applyWrongAttempt,
+  buildLessonQueue,
+  buildReviewQueue,
   completeLesson,
+  currentHearts,
   dailyGoalXp,
   deriveRating,
-  localDate,
-  speciesForOrdinal,
   heartsEnabled,
+  localDate,
+  nextRefillAt,
   newCard,
+  reviewSlotCount,
   scheduleCard,
+  speciesForOrdinal,
+  spendHeart,
+  tallyAnswers,
   thresholds,
+  wholeDaysElapsed,
   type Card,
   type Clock,
+  type HeartsState as EngineHearts,
+  type Interleavable,
   type LessonCompletion,
   type SessionSummary,
   type StreakState as EngineStreak,
 } from '@boro/learning-engine';
 import {
+  AUDIO_EXERCISE_TYPES,
   CompleteSessionResponse,
   CreateSessionResponse,
   ExerciseAnswerKey,
+  PRODUCTION_EXERCISE_TYPES,
+  SPEAKING_EXERCISE_TYPES,
   SubmitAnswerResponse,
   type CompleteSessionRequest,
   type CreateSessionRequest,
@@ -30,34 +44,41 @@ import {
   bumpSessionCounters,
   completeLessonSession,
   createLessonSession,
+  ensureHeartsState,
   findLiveLesson,
   findOpenSession,
   findOrCreateCard,
+  listExercisesByIds,
   listLessonExercises,
+  listSessionRatings,
   recordReview,
+  saveHeartsState,
   type CardRow,
   type CompletionState,
   type CompletionWrites,
   type Database,
-  type StreakRow,
   type ExerciseRow,
+  type HeartsRow,
+  type LessonRow,
+  type StreakRow,
 } from '@boro/db';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
 import { ZodError, type ZodType } from 'zod';
+import { loadServableDue } from '../review/servable-due.js';
+
+/**
+ * Exercise types `answers` can grade today. A due card whose chosen exercise is
+ * not in this list is left out of the queue: an item the server cannot score
+ * would block `complete`. T-027 and T-028 extend the list.
+ */
+const LESSON_GRADABLE_TYPES: readonly string[] = ['mcq_text'];
 
 /**
  * The lesson session — ring 2.
  *
- * It orchestrates and does no product arithmetic (CLAUDE.md §3.1): grading,
- * the FSRS rating and the schedule all come from `packages/learning-engine`. What
+ * It orchestrates and does no product arithmetic (CLAUDE.md §3.1). The queue, the
+ * FSRS rating, hearts and the combo all come from `packages/learning-engine`. What
  * lives here is the order of operations, the transaction boundary and the DTO.
- *
- * **T-008 is a vertical slice, not T-026.** It serves one lesson's items and accepts
- * one answer so that the database, the engine, the API and the app meet. Deliberately
- * absent until T-026: adaptive selection, SRS injection, hearts persistence, the
- * combo ramp, XP/GP and `complete`. Where a response field has no source of truth
- * yet, it carries the value the docs define for a learner in this state — never an
- * invented one — and says so.
  */
 export class LearnService {
   constructor(
@@ -67,7 +88,7 @@ export class LearnService {
 
   async createSession(
     userId: string,
-    accountAgeDays: number,
+    accountCreatedAt: string,
     req: CreateSessionRequest,
   ): Promise<CreateSessionResponse> {
     const lesson = await findLiveLesson(this.db, req.lessonId);
@@ -85,34 +106,33 @@ export class LearnService {
       });
     }
 
+    const nowMs = this.clock.now();
+    const placed = await placeQueue(this.db, userId, lesson, rows, nowMs);
+    const srsInjected = placed.filter((item) => item.source === 'srs_due').length;
+
     const session = await createLessonSession(this.db, {
       userId,
       lessonId: lesson.id,
       lessonVersion: lesson.currentVersion,
       mode: req.mode === 'legendary' || req.mode === 'practice' ? req.mode : 'normal',
-      itemCount: rows.length,
-      // T-026 injects due cards (`07 §5`). Zero is the truth today, not a placeholder.
-      srsInjected: 0,
+      itemCount: placed.length,
+      srsInjected,
+      itemIds: placed.map((item) => item.itemId),
       startedAt: req.clientStartedAt,
       clientTzOffsetMinutes: req.tzOffsetMinutes,
     });
 
-    const enabled = lesson.heartsEnabled && heartsEnabled({ accountAgeDays, surface: 'lesson' });
+    const hearts = await heartsFor(this.db, userId, accountCreatedAt, lesson.heartsEnabled, nowMs);
 
     return parseOwnResponse(CreateSessionResponse, {
       sessionId: session.id,
       mode: session.mode,
-      items: rows.map((row, i) => this.toQueueItem(row, i)),
-      hearts: {
-        // `02 §5.4`: hearts are disabled for the first 3 days, so a new account
-        // genuinely has none to spend. Persistence lands with T-026.
-        hearts: enabled ? 5 : null,
-        max: 5,
-        nextRefillAt: null,
-        enabled,
-      },
-      srsInjected: 0,
-      expiresAt: new Date(this.clock.now() + SESSION_TTL_MS).toISOString(),
+      items: placed.map((item, position) =>
+        this.toQueueItem(item.row, position, item.source, item.srsCardId),
+      ),
+      hearts: hearts.dto,
+      srsInjected,
+      expiresAt: new Date(nowMs + SESSION_TTL_MS).toISOString(),
     });
   }
 
@@ -121,6 +141,7 @@ export class LearnService {
     sessionId: string,
     req: SubmitAnswerRequest,
     idempotencyKey: string | null,
+    accountCreatedAt: string,
   ): Promise<SubmitAnswerResponse> {
     const session = await findOpenSession(this.db, sessionId, userId);
     if (session === null) throw new NotFoundError('SESSION_NOT_FOUND', { meta: { sessionId } });
@@ -128,11 +149,7 @@ export class LearnService {
       throw new AppError('SESSION_NOT_FOUND', { detail: 'session has no lesson' });
     }
 
-    const rows = await listLessonExercises(this.db, session.lessonId);
-    const row = rows.find((r) => r.id === req.itemId);
-    if (row === undefined) {
-      throw new AppError('SESSION_ITEM_NOT_IN_QUEUE', { meta: { itemId: req.itemId } });
-    }
+    const row = await queuedExercise(this.db, session.lessonId, session.itemIds, req.itemId);
     if (row.type !== 'mcq_text') {
       // Honest refusal rather than a half-grade. T-027/T-028 add the other types.
       throw new AppError('EXERCISE_TYPE_UNSUPPORTED', {
@@ -141,11 +158,25 @@ export class LearnService {
       });
     }
 
-    const key = ExerciseAnswerKey.parse(row.answerKey);
-    const correct = gradeMcq(req, key.correct);
-
     const reviewedAtMs = this.clock.now();
     const reviewedAt = new Date(reviewedAtMs).toISOString();
+    const lesson = await findLiveLesson(this.db, session.lessonId);
+    const hearts = await heartsFor(
+      this.db,
+      userId,
+      accountCreatedAt,
+      lesson?.heartsEnabled ?? false,
+      reviewedAtMs,
+    );
+    // `02 §5.4`: with hearts on and none left, refuse before any write. A replay
+    // that already recorded the review fails on `srs_reviews_idem` before a second
+    // heart can be spent, because the spend is after `recordReview`.
+    if (hearts.enabled && currentHearts(hearts.state, reviewedAtMs) === 0) {
+      throw new AppError('OUT_OF_HEARTS', { meta: { sessionId } });
+    }
+
+    const key = ExerciseAnswerKey.parse(row.answerKey);
+    const correct = gradeMcq(req, key.correct);
 
     const rating = deriveRating(
       {
@@ -161,7 +192,7 @@ export class LearnService {
       thresholds({ type: row.type, medianElapsedMs: row.medianElapsedMs }),
     );
 
-    // I3: one memory engine. Even this slice writes to the same card store.
+    // I3: one memory engine. A review item and a new item both write this store.
     const cardRow = await findOrCreateCard(
       this.db,
       {
@@ -212,10 +243,38 @@ export class LearnService {
       },
     );
 
+    let heartsState = hearts.state;
+    let heartsLost = 0;
+    // `lessons.hearts_enabled` is part of the gate: a lesson that turned hearts off
+    // does not spend one, even when the account is past the grace period.
+    if (!correct && hearts.enabled) {
+      const loss = applyWrongAttempt(
+        heartsState,
+        reviewedAtMs,
+        req.attemptNo,
+        { accountAgeDays: hearts.accountAgeDays, surface: 'lesson' },
+        'wrong',
+      );
+      if (loss.lost) {
+        const spent = spendHeart(heartsState, reviewedAtMs);
+        await saveHeartsState(this.db, userId, {
+          hearts: spent.hearts,
+          lastRefillAt: new Date(spent.lastRefillAtMs).toISOString(),
+          unlimitedUntil:
+            spent.unlimitedUntilMs === null ? null : new Date(spent.unlimitedUntilMs).toISOString(),
+        });
+        heartsState = spent;
+        heartsLost = 1;
+      }
+    }
+
     await bumpSessionCounters(this.db, sessionId, {
       correct: correct ? 1 : 0,
-      heartsLost: 0,
+      heartsLost,
     });
+
+    const recorded = await listSessionRatings(this.db, userId, sessionId);
+    const tally = tallyAnswers(recorded.map((entry) => ({ correct: entry.rating > FSRS_AGAIN })));
 
     return parseOwnResponse(SubmitAnswerResponse, {
       correct,
@@ -224,9 +283,8 @@ export class LearnService {
       ...(correct ? {} : { expected: key.correct }),
       explanationId: null,
       autoOpenExplanation: false,
-      hearts: { hearts: null, max: 5, nextRefillAt: null, enabled: false },
-      // The combo ramp (`07 §9.1`) needs session-wide state that lands with T-026.
-      comboMultiplier: 1,
+      hearts: heartsDto(hearts.enabled, heartsState, reviewedAtMs),
+      comboMultiplier: tally.currentComboMultiplier,
       srsUpdate: {
         cardId: cardRow.id,
         stability: result.card.stability,
@@ -357,7 +415,12 @@ export class LearnService {
   }
 
   /** The learner's copy of an item. The answer key never leaves the server. */
-  private toQueueItem(row: ExerciseRow, position: number): QueueItem {
+  private toQueueItem(
+    row: QueueExercise,
+    position: number,
+    source: 'new' | 'srs_due',
+    srsCardId: string | null,
+  ): QueueItem {
     const payload = row.payload as Record<string, unknown>;
     const exercise = {
       ...payload,
@@ -371,11 +434,182 @@ export class LearnService {
     return {
       itemId: row.id,
       exercise,
-      source: 'new',
-      srsCardId: null,
+      source,
+      srsCardId,
       position,
     };
   }
+}
+
+interface QueueExercise {
+  readonly id: string;
+  readonly type: string;
+  readonly payload: unknown;
+  readonly skillId: string | null;
+  readonly irtDifficulty: number | null;
+  readonly irtDiscrimination: number | null;
+  readonly medianElapsedMs: number | null;
+}
+
+interface PlacedItem {
+  readonly itemId: string;
+  readonly source: 'new' | 'srs_due';
+  readonly srsCardId: string | null;
+  readonly row: QueueExercise;
+}
+
+/**
+ * Lesson items, in authored order, with due reviews spread through the gaps.
+ *
+ * The review target, the servable filter and the cap are the same decisions the
+ * review queue makes. A card is skipped when its chosen exercise is already a
+ * lesson item, or when that exercise is a type this server cannot grade yet.
+ */
+async function placeQueue(
+  db: Database,
+  userId: string,
+  lesson: LessonRow,
+  rows: readonly ExerciseRow[],
+  nowMs: number,
+): Promise<PlacedItem[]> {
+  const lessonItems: PlacedItem[] = rows.map((row) => ({
+    itemId: row.id,
+    source: 'new',
+    srsCardId: null,
+    row,
+  }));
+
+  const reviewItems: PlacedItem[] = [];
+  const target = reviewSlotCount(rows.length, lesson.newItemRatio);
+  if (target > 0) {
+    const lessonIds = new Set(rows.map((row) => row.id));
+    const servable = await loadServableDue(db, userId, new Date(nowMs).toISOString());
+    const injectable = servable.filter(
+      (item) =>
+        LESSON_GRADABLE_TYPES.includes(item.exercise.type) && !lessonIds.has(item.exercise.id),
+    );
+    const queued = buildReviewQueue(
+      injectable.map((item) => item.due),
+      nowMs,
+      { limit: target },
+    );
+    const byDue = new Map(injectable.map((item) => [item.due, item]));
+    for (const due of queued.cards) {
+      const item = byDue.get(due);
+      if (item === undefined) {
+        throw new AppError('INTERNAL', { detail: 'lesson queue lost a review card' });
+      }
+      reviewItems.push({
+        itemId: item.exercise.id,
+        source: 'srs_due',
+        srsCardId: item.row.id,
+        row: item.exercise,
+      });
+    }
+  }
+
+  const byId = new Map<string, PlacedItem>();
+  for (const item of [...lessonItems, ...reviewItems]) byId.set(item.itemId, item);
+  const ordered = buildLessonQueue(
+    lessonItems.map(toInterleavable),
+    reviewItems.map(toInterleavable),
+  );
+  const placed: PlacedItem[] = [];
+  for (const entry of ordered) {
+    const item = byId.get(entry.itemId);
+    if (item === undefined) throw new AppError('INTERNAL', { detail: 'lesson queue lost an item' });
+    placed.push(item);
+  }
+  return placed;
+}
+
+function toInterleavable(item: PlacedItem): Interleavable {
+  return {
+    itemId: item.itemId,
+    type: item.row.type,
+    skillId: item.row.skillId,
+    isAudio: (AUDIO_EXERCISE_TYPES as readonly string[]).includes(item.row.type),
+    isProduction: (PRODUCTION_EXERCISE_TYPES as readonly string[]).includes(item.row.type),
+    isSpeaking: (SPEAKING_EXERCISE_TYPES as readonly string[]).includes(item.row.type),
+    source: item.source,
+  };
+}
+
+/**
+ * The exercise behind a queued item.
+ *
+ * `item_ids` null is a session created before migration 0009: the queue was the
+ * lesson's own exercises, and it still is. Anything else must be one of the ids
+ * stored at create — a review exercise lives outside the lesson, so the lesson
+ * list alone cannot see it.
+ */
+async function queuedExercise(
+  db: Database,
+  lessonId: string,
+  itemIds: readonly string[] | null,
+  itemId: string,
+): Promise<ExerciseRow> {
+  if (itemIds === null) {
+    const rows = await listLessonExercises(db, lessonId);
+    const row = rows.find((candidate) => candidate.id === itemId);
+    if (row === undefined) {
+      throw new AppError('SESSION_ITEM_NOT_IN_QUEUE', { meta: { itemId } });
+    }
+    return row;
+  }
+  if (!itemIds.includes(itemId)) {
+    throw new AppError('SESSION_ITEM_NOT_IN_QUEUE', { meta: { itemId } });
+  }
+  const found = await listExercisesByIds(db, [itemId]);
+  const row = found[0];
+  if (row === undefined) {
+    throw new AppError('SESSION_ITEM_NOT_IN_QUEUE', { meta: { itemId } });
+  }
+  return row;
+}
+
+interface HeartsView {
+  readonly enabled: boolean;
+  readonly accountAgeDays: number;
+  readonly state: EngineHearts;
+  readonly dto: {
+    readonly hearts: number | null;
+    readonly max: 5;
+    readonly nextRefillAt: string | null;
+    readonly enabled: boolean;
+  };
+}
+
+async function heartsFor(
+  db: Database,
+  userId: string,
+  accountCreatedAt: string,
+  lessonHeartsEnabled: boolean,
+  nowMs: number,
+): Promise<HeartsView> {
+  const accountAgeDays = wholeDaysElapsed(Date.parse(accountCreatedAt), nowMs);
+  const enabled = lessonHeartsEnabled && heartsEnabled({ accountAgeDays, surface: 'lesson' });
+  const row = await ensureHeartsState(db, userId, new Date(nowMs).toISOString());
+  const state = toEngineHearts(row);
+  return { enabled, accountAgeDays, state, dto: heartsDto(enabled, state, nowMs) };
+}
+
+function heartsDto(enabled: boolean, state: EngineHearts, nowMs: number): HeartsView['dto'] {
+  const next = enabled ? nextRefillAt(state, nowMs) : null;
+  return {
+    hearts: enabled ? currentHearts(state, nowMs) : null,
+    max: 5,
+    nextRefillAt: next === null ? null : new Date(next).toISOString(),
+    enabled,
+  };
+}
+
+function toEngineHearts(row: HeartsRow): EngineHearts {
+  return {
+    hearts: row.hearts,
+    lastRefillAtMs: Date.parse(row.lastRefillAt),
+    unlimitedUntilMs: row.unlimitedUntil === null ? null : Date.parse(row.unlimitedUntil),
+  };
 }
 
 /**
