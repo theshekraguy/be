@@ -5,6 +5,7 @@
  * low-contrast token ships. Known issues print loudly but do not block: fixing one
  * means changing a token, which is a founder decision (CLAUDE.md §12).
  */
+import { pathToFileURL } from 'node:url';
 import { CONTRAST_MATRIX } from './matrix.js';
 import { contrastRatio } from './ratio.js';
 import { DELTA_E, deltaE76, deltaE76Deuteranopia } from './perceptual.js';
@@ -73,9 +74,6 @@ export function evaluateDataviz(): CheckRow[] {
         unit: 'deltaE',
         ok: deut >= DELTA_E.deuteranopiaMin,
         expectFail: false,
-        // teal-600 and silver-600 collapse onto each other for a deuteranope.
-        // Changing a palette entry is a founder decision (CLAUDE.md §12).
-        knownIssue: i === 0 && j === 7 ? 'DSQ5' : undefined,
       });
     }
   }
@@ -131,6 +129,8 @@ function main(): void {
       `\n${known.length} tracked known issue(s): ${[...new Set(known.map((k) => k.knownIssue))].join(', ')}.` +
         `\nThese are open questions in docs/04-DESIGN-SYSTEM.md §11 — they need a token decision, not a code fix.`,
     );
+  } else {
+    console.log('\n0 tracked known issues.');
   }
 
   if (blocking.length > 0) {
@@ -142,4 +142,7 @@ function main(): void {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+// `file://${argv}` never matches `import.meta.url` on Windows (backslashes, no
+// drive slash). `pathToFileURL` is the same comparison on Linux and here.
+const entry = process.argv[1];
+if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) main();

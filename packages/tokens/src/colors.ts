@@ -2,9 +2,9 @@
  * Colour tokens — `04 §3.2`/`§3.3`. DO NOT hardcode a hex value anywhere else in the repo
  * (CLAUDE.md R5). The palette is শর্ষে ইলিশ: silver-teal fish against golden mustard.
  *
- * Note which steps are text-safe: `teal.500` is 2.9:1 against white and is for
+ * Note which steps are text-safe: `teal.500` is 2.64:1 against white and is for
  * illustration only. Text on a teal fill uses `brand/fill` (teal.600). Gold ALWAYS
- * takes dark text — white on gold is 1.8:1 (`04 §3.4`).
+ * takes dark text — white on gold is 1.79:1 (`04 §3.4`).
  */
 export const palette = {
   /** Padma Teal (পদ্মা) — river water, the hilsha's iridescence. */
@@ -109,7 +109,8 @@ export const semantic = {
     'border/strong': palette.silver[300],
     'text/primary': palette.silver[900],
     'text/secondary': palette.silver[600],
-    'text/tertiary': palette.silver[500],
+    /** DSQ3: silver.600 clears AA on white. Same step as secondary, in light only. */
+    'text/tertiary': palette.silver[600],
     'text/on-brand': palette.silver[0],
     /** Gold always takes dark text. */
     'text/on-gold': palette.silver[900],
@@ -117,11 +118,12 @@ export const semantic = {
     'brand/fill-hover': palette.teal[700],
     'brand/tint': palette.teal[50],
     'brand/text': palette.teal[700],
-    /** Illustration and accent only — never text (2.9:1). */
+    /** Illustration and accent only — never text (2.64:1). */
     'brand/vivid': palette.teal[500],
     'reward/fill': palette.gold[500],
     'reward/text': palette.gold[700],
-    'success/fill': palette.kelp[500],
+    /** DSQ4: white text on success. kelp.600 is 4.43:1 and is not a white-text step. */
+    'success/fill': palette.kelp[700],
     'success/text': palette.kelp[700],
     'success/tint': palette.kelp[50],
     'danger/fill': palette.korai[600],
@@ -129,7 +131,8 @@ export const semantic = {
     'danger/tint': palette.korai[50],
     'premium/fill': palette.shapla[500],
     'premium/text': palette.shapla[600],
-    'focus/ring': palette.teal[500],
+    /** DSQ2: teal.600 clears the 3:1 focus-indicator floor on bg/page. */
+    'focus/ring': palette.teal[600],
   },
   dark: {
     'bg/page': palette.meghna[900],
@@ -180,7 +183,8 @@ export const dataviz = {
     '#8C5BD1',
     palette.kelp[600],
     '#B26B00',
-    palette.silver[600],
+    // DSQ5: korai.500 stays distinct from teal.600 (and the other six) in deuteranopia.
+    palette.korai[500],
   ],
   sequential: [
     palette.teal[50],
