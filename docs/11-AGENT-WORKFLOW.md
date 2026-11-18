@@ -339,7 +339,8 @@ Task: Fix <bug>.
 //  · XP: never negative; idempotent replay awards once
 //  · Streak: timezone changes cannot mint or destroy a day
 //  · Streak: a qualifying action on consecutive local days always extends by exactly 1
-//  · FSRS: replaying a review log in clientTs order always reproduces the same card state
+//  · FSRS: replaying a review log in (clientTs, id) order always reproduces the same card state
+//    (clientTs alone is not a total order: two reviews can share a millisecond — 24 §6)
 //  · FSRS: a GOOD rating never shortens the interval
 //  · Theta: never moves more than maxSessionDelta within one session
 //  · Theta: stays within [thetaMin, thetaMax] for any input sequence
