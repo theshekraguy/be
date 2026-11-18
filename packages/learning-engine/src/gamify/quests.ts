@@ -7,10 +7,11 @@ import type { LocalDate } from '../timing/localDay.js';
  * Daily quest draw — `07 §9.6`, MVP `GM-8` (3 a day from a pool of ~15).
  *
  * One quest from each slot, without replacement: volume, then skill, then a
- * shared quality/social slot. The skill slot is biased toward the learner's
- * weakest skill. It runs on the server and again on the device from the same
- * seed, so a learner who draws offline already holds the quests the server
- * would have assigned (CLAUDE.md §3.2).
+ * shared quality/social slot. An empty slot is backfilled from the volume
+ * quests still left (`07 §15` GQ9), never from another category. The skill
+ * slot is biased toward the learner's weakest skill. It runs on the server
+ * and again on the device from the same seed, so a learner who draws offline
+ * already holds the quests the server would have assigned (CLAUDE.md §3.2).
  *
  * The caller loads the pool (`scope = 'daily'`, `status = 'live'`) and the ids
  * failed twice in the last 7 days. This function only decides.
@@ -52,12 +53,20 @@ export interface DrawDailyQuestsInput {
 export interface DrawnDailyQuest {
   readonly slot: QuestSlot;
   readonly quest: QuestCandidate;
+  /**
+   * Set when `slot`'s own category had no eligible quest and this one was
+   * drawn from volume instead (`07 §15` GQ9). `slot` is the slot it fills.
+   */
+  readonly backfilledFrom?: 'volume';
 }
 
 export interface DailyQuestDraw {
-  /** Drawn quests in slot order. An empty slot is omitted, so this can be shorter than 3. */
+  /**
+   * Drawn quests in slot order, one per filled slot. A slot volume could not
+   * fill is omitted, so this can be shorter than 3.
+   */
   readonly quests: readonly DrawnDailyQuest[];
-  /** Slots that had no eligible quest, in slot order, so the caller can log them. */
+  /** Slots left empty, in slot order, so the caller can log them. */
   readonly emptySlots: readonly QuestSlot[];
 }
 
@@ -136,6 +145,20 @@ function compareId(a: string, b: string): number {
 }
 
 /**
+ * Eligible quests for one slot that have not been drawn yet, in id order.
+ * Id order, not load order: the draw is a function of the set (`07 §9.6`).
+ */
+function candidatesFor(
+  eligible: readonly Classified[],
+  slot: QuestSlot,
+  picked: ReadonlySet<string>,
+): Classified[] {
+  return eligible
+    .filter((row) => row.slot === slot && !picked.has(row.quest.id))
+    .sort((a, b) => compareId(a.quest.id, b.quest.id));
+}
+
+/**
  * Walk a cumulative weight with one uniform draw. `items` is non-empty and
  * every weight is positive, so the walk lands on exactly one of them.
  * Probability is proportional to `weightOf`.
@@ -162,31 +185,34 @@ export function drawDailyQuests(input: DrawDailyQuestsInput): DailyQuestDraw {
     if (row !== undefined) eligible.push(row);
   }
 
-  // One generator, consumed in slot order, and only for a slot that has a
-  // candidate. Both runtimes see the same empty slots, so they draw on the
-  // same steps.
+  // One generator, consumed in slot order, and only when a slot actually
+  // draws. A backfilled slot draws with the same weighted pick, so both
+  // runtimes consume the seed on the same steps.
   const rng = mulberry32(input.seed);
   const quests: DrawnDailyQuest[] = [];
   const emptySlots: QuestSlot[] = [];
   const picked = new Set<string>();
 
   for (const slot of SLOT_ORDER) {
-    // Sort a copy. Postgres and the on-device store will not hand the pool
-    // back in the same order, and the walk assigns intervals in array order.
-    // Id order makes the draw a function of the set, the learner, and the seed.
-    const candidates = eligible
-      .filter((row) => row.slot === slot && !picked.has(row.quest.id))
-      .sort((a, b) => compareId(a.quest.id, b.quest.id));
+    const own = candidatesFor(eligible, slot, picked);
+    // `07 §15` GQ9: an empty category is filled from the volume quests still
+    // left. Never from any other category. Volume cannot backfill itself, and
+    // a slot stays empty when volume has nothing left either.
+    const fromVolume = own.length === 0 && slot !== 'volume';
+    const candidates = fromVolume ? candidatesFor(eligible, 'volume', picked) : own;
 
     if (candidates.length === 0) {
-      // TODO(spec): 07 §9.6 says "exactly 1" and does not cover an empty category.
       emptySlots.push(slot);
       continue;
     }
 
     const chosen = pickWeighted(candidates, (row) => drawWeight(row, input.weakestSkill), rng);
     picked.add(chosen.quest.id);
-    quests.push({ slot, quest: chosen.quest });
+    quests.push(
+      fromVolume
+        ? { slot, quest: chosen.quest, backfilledFrom: 'volume' }
+        : { slot, quest: chosen.quest },
+    );
   }
 
   return { quests, emptySlots };

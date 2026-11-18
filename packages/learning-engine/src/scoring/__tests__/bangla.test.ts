@@ -8,7 +8,13 @@ import {
   SIBILANT_VECTORS,
   WRONG_VECTORS,
 } from './bangla.fixtures.js';
-import { EQUIV_CLASSES, canonicalizeBn, checkBnAnswer, normalizeBn } from '../bangla.js';
+import {
+  BN_FUZZY_THRESHOLD,
+  EQUIV_CLASSES,
+  canonicalizeBn,
+  checkBnAnswer,
+  normalizeBn,
+} from '../bangla.js';
 import { avroCandidates, avroToUnicode, looksRomanised } from '../avro.js';
 
 describe('normalizeBn', () => {
@@ -108,6 +114,62 @@ describe('checkBnAnswer', () => {
   it('prefers exact over spelling when both are available', () => {
     // A target list containing both forms must not downgrade a correct answer.
     expect(checkBnAnswer('নদী', ['নদি', 'নদী']).kind).toBe('exact');
+  });
+});
+
+describe('short answers — 07 §15.1 AQ4', () => {
+  it('accepts one substitution, insertion, or deletion on a 3- or 4-character target', () => {
+    const cases = [
+      ['কলন', 'কলম'],
+      ['কলমা', 'কলম'],
+      ['কল', 'কলম'],
+      ['আসার', 'আমার'],
+      ['আমারে', 'আমার'],
+      ['আমা', 'আমার'],
+    ] as const;
+    for (const [given, target] of cases) {
+      const r = checkBnAnswer(given, [target]);
+      expect(r, `${given} / ${target}`).toMatchObject({
+        ok: true,
+        kind: 'typo',
+        corrected: target,
+      });
+      expect(r.similarity, `${given} / ${target}`).toBeLessThan(BN_FUZZY_THRESHOLD);
+    }
+  });
+
+  it('rejects two edits on a short target', () => {
+    expect(checkBnAnswer('কনত', ['কলম']).kind).toBe('wrong');
+    expect(checkBnAnswer('আসান', ['আমার']).kind).toBe('wrong');
+  });
+
+  it('counts the canonical target, and a 5-character target uses the threshold', () => {
+    // শব্দক is 5 code points and canonicalises to শবদক (4). One edit is a typo
+    // only because the length `levenshtein` sees is 4. Similarity is 0.75.
+    const conjunct = checkBnAnswer('শবদগ', ['শব্দক']);
+    expect(canonicalizeBn('শব্দক')).toBe('শবদক');
+    expect(conjunct.kind).toBe('typo');
+    expect(conjunct.similarity).toBeCloseTo(0.75, 5);
+
+    // One substitution in বাংলা scores 0.8, under 0.82. One insertion scores
+    // 5/6, which the threshold accepts — the short-word rule does not apply.
+    expect(checkBnAnswer('বাংলি', ['বাংলা']).ok).toBe(false);
+    expect(checkBnAnswer('বাংলি', ['বাংলা']).similarity).toBeCloseTo(0.8, 5);
+    const inserted = checkBnAnswer('বাংলার', ['বাংলা']);
+    expect(inserted.kind).toBe('typo');
+    expect(inserted.similarity).toBeGreaterThanOrEqual(BN_FUZZY_THRESHOLD);
+  });
+
+  it('picks the target the rule accepts, and exact still beats a one-edit neighbour', () => {
+    // বাংলা is the closer long miss (0.8, under 0.82). বাংল is the one-edit match.
+    expect(checkBnAnswer('বাংলি', ['বাংলা', 'বাংল'])).toMatchObject({
+      ok: true,
+      kind: 'typo',
+      corrected: 'বাংল',
+    });
+    expect(checkBnAnswer('কলম', ['কলন', 'কলম']).kind).toBe('exact');
+    // An ই/ঈ slip on a short word stays a spelling note, not a typo.
+    expect(checkBnAnswer('নদি', ['নদী']).kind).toBe('spelling');
   });
 });
 

@@ -1,5 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { C } from '../../constants.js';
+import {
+  C,
+  REVIEW_TYPES_LEARNING,
+  REVIEW_TYPES_MATURE,
+  REVIEW_TYPES_YOUNG_EXTRA,
+} from '../../constants.js';
 import { allowedReviewExerciseTypes, pickReviewExercise } from '../reviewExercise.js';
 
 /** `02 §6.4`, locked as text so a quiet edit of the constant fails here. */
@@ -9,9 +17,12 @@ const LEARNING = [
   'mcq_audio',
   'type_translate_en',
   'fill_blank',
+  'mcq_text',
+  'tap_build',
+  'mnemonic_recall',
 ] as const;
 
-const YOUNG = [...LEARNING, 'dictation', 'collocation_pick', 'speak_repeat'] as const;
+const YOUNG = [...LEARNING, 'dictation', 'collocation_pick', 'speak_repeat', 'word_form'] as const;
 
 const MATURE = ['fill_blank', 'error_correct', 'write_sentence', 'speak_answer'] as const;
 
@@ -37,6 +48,29 @@ describe('allowedReviewExerciseTypes — 02 §6.4', () => {
     expect(allowedReviewExerciseTypes('new', 0)).toEqual([]);
     expect(allowedReviewExerciseTypes('suspended', 30)).toEqual([]);
   });
+
+  it('uses only types named by the exercise-type enum in packages/schemas', () => {
+    // Read the catalogue rather than importing `@boro/schemas`: this task adds
+    // no dependency, and the engine stays free of one. The regex is the enum.
+    const source = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../../../../schemas/src/content/exerciseTypes.ts',
+      ),
+      'utf8',
+    );
+    const body = /export const EXERCISE_TYPES = \[([\s\S]*?)\] as const;/.exec(source)?.[1];
+    if (body === undefined) throw new Error('EXERCISE_TYPES not found in packages/schemas');
+    const known = new Set([...body.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]));
+    expect(known.size).toBeGreaterThan(0);
+    for (const type of [
+      ...REVIEW_TYPES_LEARNING,
+      ...REVIEW_TYPES_YOUNG_EXTRA,
+      ...REVIEW_TYPES_MATURE,
+    ]) {
+      expect(known.has(type), type).toBe(true);
+    }
+  });
 });
 
 describe('pickReviewExercise', () => {
@@ -51,8 +85,9 @@ describe('pickReviewExercise', () => {
     ];
     expect(pickReviewExercise(candidates, learning, 0)?.type).toBe('mcq_image');
     expect(pickReviewExercise(candidates, learning, 1)?.type).toBe('match_pairs');
-    // `mcq_text` is not in the learning set, so it is not in the rotation.
-    expect(pickReviewExercise(candidates, learning, 2)?.type).toBe('mcq_image');
+    // `mcq_text` is in the learning set (CQ6), after the five earlier types.
+    expect(pickReviewExercise(candidates, learning, 2)?.type).toBe('mcq_text');
+    expect(pickReviewExercise(candidates, learning, 3)?.type).toBe('mcq_image');
   });
 
   it('breaks a tie inside one type by id', () => {
@@ -70,12 +105,12 @@ describe('pickReviewExercise', () => {
 
   it('falls back to any live candidate when none of the allowed types exist', () => {
     const candidates = [
-      candidate('00000000-0000-4000-8000-00000000000b', 'tap_build'),
-      candidate('00000000-0000-4000-8000-00000000000a', 'mcq_text'),
+      candidate('00000000-0000-4000-8000-00000000000b', 'write_sentence'),
+      candidate('00000000-0000-4000-8000-00000000000a', 'error_correct'),
     ];
     // Neither type is in the learning set. Alphabetical type, then id.
-    expect(pickReviewExercise(candidates, learning, 0)?.type).toBe('mcq_text');
-    expect(pickReviewExercise(candidates, learning, 1)?.type).toBe('tap_build');
+    expect(pickReviewExercise(candidates, learning, 0)?.type).toBe('error_correct');
+    expect(pickReviewExercise(candidates, learning, 1)?.type).toBe('write_sentence');
   });
 
   it('returns null when there is no candidate, or the card is not reviewable here', () => {

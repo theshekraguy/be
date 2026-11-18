@@ -61,6 +61,7 @@ describe('drawDailyQuests — 07 §9.6', () => {
     expect(draw.quests.map((d) => d.slot)).toEqual(['volume', 'skill', 'quality_social']);
     expect(ids(draw)).toEqual(['v', 's', 'q']);
     expect(draw.emptySlots).toEqual([]);
+    expect(draw.quests.every((d) => d.backfilledFrom === undefined)).toBe(true);
   });
 
   it('returns the pool object itself, slug included', () => {
@@ -224,20 +225,114 @@ describe('drawDailyQuests — 07 §9.6', () => {
     expect(ids(draw)).toEqual(['beat']);
   });
 
-  it('names the empty slot and does not backfill it from another category', () => {
+  it('backfills an empty skill slot from the volume quests still left', () => {
     const draw = drawDailyQuests(
       input({
         pool: [
           quest({ id: 'v1', metric: 'lessons' }),
           quest({ id: 'v2', metric: 'xp' }),
-          quest({ id: 'v3', metric: 'minutes' }),
+          quest({ id: 'q', metric: 'accuracy' }),
         ],
-        seed: 'only-volume',
+        seed: 'skill-empty',
       }),
     );
-    expect(draw.quests).toHaveLength(1);
-    expect(draw.quests[0]?.slot).toBe('volume');
-    expect(draw.emptySlots).toEqual(['skill', 'quality_social']);
+    expect(draw.emptySlots).toEqual([]);
+    expect(draw.quests.map((d) => d.slot)).toEqual(['volume', 'skill', 'quality_social']);
+    expect(new Set(ids(draw))).toEqual(new Set(['v1', 'v2', 'q']));
+    expect(draw.quests.find((d) => d.slot === 'quality_social')?.quest.id).toBe('q');
+    expect(draw.quests.find((d) => d.slot === 'quality_social')?.backfilledFrom).toBeUndefined();
+    const skill = draw.quests.find((d) => d.slot === 'skill');
+    expect(skill?.backfilledFrom).toBe('volume');
+    expect(['v1', 'v2']).toContain(skill?.quest.id);
+    expect(draw.quests.find((d) => d.slot === 'volume')?.backfilledFrom).toBeUndefined();
+  });
+
+  it('backfills an empty quality slot from volume, not from skill', () => {
+    const draw = drawDailyQuests(
+      input({
+        pool: [
+          quest({ id: 'v1', metric: 'lessons' }),
+          quest({ id: 'v2', metric: 'xp' }),
+          quest({ id: 's', metric: 'reviews' }),
+        ],
+        seed: 'quality-empty',
+      }),
+    );
+    expect(draw.emptySlots).toEqual([]);
+    expect(draw.quests.map((d) => d.slot)).toEqual(['volume', 'skill', 'quality_social']);
+    const skill = draw.quests.find((d) => d.slot === 'skill');
+    expect(skill?.quest.id).toBe('s');
+    expect(skill?.backfilledFrom).toBeUndefined();
+    const quality = draw.quests.find((d) => d.slot === 'quality_social');
+    expect(quality?.backfilledFrom).toBe('volume');
+    expect(['v1', 'v2']).toContain(quality?.quest.id);
+    expect(new Set(ids(draw))).toEqual(new Set(['v1', 'v2', 's']));
+  });
+
+  it('backfills both empty slots from volume when volume has three quests', () => {
+    const pool = [
+      quest({ id: 'v1', metric: 'lessons' }),
+      quest({ id: 'v2', metric: 'xp' }),
+      quest({ id: 'v3', metric: 'minutes' }),
+    ];
+    const draw = drawDailyQuests(input({ pool, seed: 'only-volume' }));
+    expect(draw.emptySlots).toEqual([]);
+    expect(draw.quests.map((d) => d.slot)).toEqual(['volume', 'skill', 'quality_social']);
+    expect(new Set(ids(draw))).toEqual(new Set(['v1', 'v2', 'v3']));
+    expect(draw.quests.find((d) => d.slot === 'volume')?.backfilledFrom).toBeUndefined();
+    expect(draw.quests.find((d) => d.slot === 'skill')?.backfilledFrom).toBe('volume');
+    expect(draw.quests.find((d) => d.slot === 'quality_social')?.backfilledFrom).toBe('volume');
+    expect(draw).toEqual(
+      drawDailyQuests(input({ pool: [...pool].reverse(), seed: 'only-volume' })),
+    );
+  });
+
+  it('leaves the slot empty when volume has nothing left to backfill', () => {
+    // The volume slot consumes the only volume quest, so skill cannot be filled
+    // from it — and must not be filled from quality either.
+    const tooSmall = drawDailyQuests(
+      input({
+        pool: [
+          quest({ id: 'v1', metric: 'lessons' }),
+          quest({ id: 'q1', metric: 'accuracy' }),
+          quest({ id: 'q2', metric: 'perfect_lesson' }),
+        ],
+        seed: 'volume-spent',
+      }),
+    );
+    expect(tooSmall.quests.map((d) => d.slot)).toEqual(['volume', 'quality_social']);
+    expect(tooSmall.emptySlots).toEqual(['skill']);
+    expect(tooSmall.quests.find((d) => d.slot === 'volume')?.quest.id).toBe('v1');
+    expect(tooSmall.quests.every((d) => d.backfilledFrom === undefined)).toBe(true);
+    expect(['q1', 'q2']).toContain(
+      tooSmall.quests.find((d) => d.slot === 'quality_social')?.quest.id,
+    );
+
+    // Two volume quests fill volume and the first empty slot. The later one stays empty.
+    const oneSpare = drawDailyQuests(
+      input({
+        pool: [quest({ id: 'v1', metric: 'lessons' }), quest({ id: 'v2', metric: 'xp' })],
+        seed: 'one-spare',
+      }),
+    );
+    expect(oneSpare.quests.map((d) => d.slot)).toEqual(['volume', 'skill']);
+    expect(oneSpare.emptySlots).toEqual(['quality_social']);
+    expect(oneSpare.quests.find((d) => d.slot === 'skill')?.backfilledFrom).toBe('volume');
+
+    // No volume at all: quality does not donate a second quest to the skill slot.
+    const none = drawDailyQuests(
+      input({
+        pool: [
+          quest({ id: 'q1', metric: 'accuracy' }),
+          quest({ id: 'q2', metric: 'perfect_lesson' }),
+          quest({ id: 'q3', metric: 'mistake_ledger_clear' }),
+        ],
+        seed: 'no-volume',
+      }),
+    );
+    expect(none.quests.map((d) => d.slot)).toEqual(['quality_social']);
+    expect(none.emptySlots).toEqual(['volume', 'skill']);
+    expect(none.quests).toHaveLength(1);
   });
 
   it('keeps slot order when the first slot is the empty one', () => {
@@ -434,7 +529,13 @@ describe('drawDailyQuests — properties', () => {
           seen.add(drawn.slot);
           expect(args.pool).toContain(drawn.quest);
           expect(eligible(drawn.quest, args)).toBe(true);
-          expect(slotOf(drawn.quest.metric)).toBe(drawn.slot);
+          if (drawn.backfilledFrom === 'volume') {
+            expect(drawn.slot).not.toBe('volume');
+            expect(slotOf(drawn.quest.metric)).toBe('volume');
+          } else {
+            expect(drawn.backfilledFrom).toBeUndefined();
+            expect(slotOf(drawn.quest.metric)).toBe(drawn.slot);
+          }
         }
         for (const slot of draw.emptySlots) expect(seen.has(slot)).toBe(false);
 
@@ -510,10 +611,10 @@ describe('drawDailyQuests — properties', () => {
   });
 
   it('draws the weakest skill about twice as often when the two weights are equal', () => {
-    // TODO(spec): the magnitude is the constant, pinned at 2. Expected rate is
-    // m / (m + 1) = 2/3. The bounds sit many standard deviations out at n = 3000
-    // (a missing bias lands near 1/2 and fails; a 4× bias lands near 4/5 and fails)
-    // and far enough in that mulberry32 over this fixed seed list cannot flake.
+    // `07 §15` GQ9: the magnitude is ×2. Expected rate is m / (m + 1) = 2/3.
+    // The bounds sit many standard deviations out at n = 3000 (a missing bias
+    // lands near 1/2 and fails; a 4× bias lands near 4/5 and fails) and far
+    // enough in that mulberry32 over this fixed seed list cannot flake.
     expect(C.quests.weakestSkillWeightMultiplier).toBe(2);
     const pool = [
       quest({ id: 'speak', metric: 'speaking_attempts', weight: 1 }),
@@ -534,5 +635,79 @@ describe('drawDailyQuests — properties', () => {
     const rate = speak / n;
     expect(rate).toBeGreaterThan(0.58);
     expect(rate).toBeLessThan(0.76);
+  });
+
+  it('backfills an empty skill or quality category from volume', () => {
+    // GQ9 fills an empty slot from volume only. A non-empty category still
+    // contributes one quest, so three quests need
+    // `volumeCount + (skill ? 1 : 0) + (quality ? 1 : 0) >= 3`.
+    // A surplus sitting in quality cannot fill the skill slot.
+    const volumeMetric = fc.constantFrom('lessons', 'xp', 'minutes');
+    const skillMetric = fc.constantFrom(
+      'speaking_attempts',
+      'listening_attempts',
+      'writing_attempts',
+      'reviews',
+    );
+    const qualityMetric = fc.constantFrom('accuracy', 'perfect_lesson', 'mistake_ledger_clear');
+    const row = (metric: fc.Arbitrary<string>) =>
+      fc.record({ metric, weight: fc.integer({ min: 1, max: 5 }) });
+
+    fc.assert(
+      fc.property(
+        fc.record({
+          volumes: fc.array(row(volumeMetric), { maxLength: 6 }),
+          skills: fc.array(row(skillMetric), { maxLength: 4 }),
+          qualities: fc.array(row(qualityMetric), { maxLength: 4 }),
+          empty: fc.constantFrom('skill' as const, 'quality' as const),
+          weakestSkill: skillArb,
+          seed: fc.string({ maxLength: 24 }),
+        }),
+        ({ volumes, skills, qualities, empty, weakestSkill, seed }) => {
+          const pool = [
+            ...volumes.map((item, i) => quest({ id: `v${i}`, ...item })),
+            ...(empty === 'skill' ? [] : skills.map((item, i) => quest({ id: `s${i}`, ...item }))),
+            ...(empty === 'quality'
+              ? []
+              : qualities.map((item, i) => quest({ id: `q${i}`, ...item }))),
+          ];
+          const args = input({
+            pool,
+            weakestSkill,
+            followCount: 0,
+            failedTwiceIds: [],
+            seed,
+            band: 'beginner',
+          });
+          const draw = drawDailyQuests(args);
+          expect(draw).toEqual(drawDailyQuests(args));
+          expect(ids(draw)).toEqual(ids(drawDailyQuests({ ...args, pool: [...pool].reverse() })));
+          expect(new Set(ids(draw)).size).toBe(draw.quests.length);
+
+          const volumeCount = volumes.length;
+          const skillCount = empty === 'skill' ? 0 : skills.length;
+          const qualityCount = empty === 'quality' ? 0 : qualities.length;
+          const cover = volumeCount + (skillCount > 0 ? 1 : 0) + (qualityCount > 0 ? 1 : 0);
+          expect(draw.quests).toHaveLength(Math.min(3, cover));
+          if (cover >= 3) {
+            expect(draw.quests).toHaveLength(3);
+            expect(draw.emptySlots).toEqual([]);
+          }
+
+          for (const item of draw.quests) {
+            if (item.slot === 'volume') expect(item.backfilledFrom).toBeUndefined();
+            if (item.slot === 'skill' && skillCount > 0)
+              expect(item.backfilledFrom).toBeUndefined();
+            if (item.slot === 'quality_social' && qualityCount > 0) {
+              expect(item.backfilledFrom).toBeUndefined();
+            }
+            if (item.backfilledFrom === 'volume') {
+              expect(item.slot).not.toBe('volume');
+              expect(slotOf(item.quest.metric)).toBe('volume');
+            }
+          }
+        },
+      ),
+    );
   });
 });

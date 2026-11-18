@@ -1,5 +1,6 @@
 import { avroCandidates, looksRomanised } from './avro.js';
 import { levenshtein, similarity } from './levenshtein.js';
+import { codePointLength, isTypoEdit } from './shortAnswer.js';
 import type { MatchResult } from './types.js';
 
 /**
@@ -89,7 +90,8 @@ export const BN_FUZZY_THRESHOLD = 0.82;
  *   1. exact      — normalised, identical
  *   2. spelling   — differs only by an equivalence class; correct, gently noted
  *   3. translit   — romanised input that transliterates to the target
- *   4. typo       — within the fuzzy threshold after canonicalisation
+ *   4. typo       — one edit when the canonical target is ≤ 4 code points,
+ *                   otherwise within the fuzzy threshold (`07 §15.1` AQ4)
  *
  * Everything from `spelling` down is still `ok: true`. Only `wrong` is wrong.
  */
@@ -126,19 +128,29 @@ export function checkBnAnswer(given: string, targets: readonly string[]): MatchR
   // Comparing ASCII "mach" against মাছ scores ~0 and tells us nothing; comparing
   // মাচ against মাছ is the comparison that means something.
   const forms = [gCanon, ...candidates];
-  let best: { target: string; score: number } | null = null;
+  // Length is the canonical target: that is the string `levenshtein` compares.
+  // A hasanta that canonicalisation drops does not keep a 4-code-point word on
+  // the long-word threshold.
+  let bestTypo: { target: string; similarity: number } | null = null;
+  let bestSimilarity = -1;
   for (const t of targets) {
     const tc = canonicalizeBn(t);
+    const targetLen = codePointLength(tc);
     for (const form of forms) {
+      const distance = levenshtein(form, tc);
       const score = similarity(form, tc);
-      if (best === null || score > best.score) best = { target: t, score };
+      if (score > bestSimilarity) bestSimilarity = score;
+      if (!isTypoEdit(distance, score, targetLen, BN_FUZZY_THRESHOLD)) continue;
+      if (bestTypo === null || score > bestTypo.similarity) {
+        bestTypo = { target: t, similarity: score };
+      }
     }
   }
-  if (best !== null && best.score >= BN_FUZZY_THRESHOLD) {
-    return { ok: true, kind: 'typo', similarity: best.score, corrected: best.target };
+  if (bestTypo !== null) {
+    return { ok: true, kind: 'typo', similarity: bestTypo.similarity, corrected: bestTypo.target };
   }
 
-  return { ok: false, kind: 'wrong', ...(best !== null ? { similarity: best.score } : {}) };
+  return { ok: false, kind: 'wrong', similarity: bestSimilarity };
 }
 
 export { levenshtein };

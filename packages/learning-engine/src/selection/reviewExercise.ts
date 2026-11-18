@@ -63,7 +63,9 @@ export function pickReviewExercise<T extends ReviewExerciseCandidate>(
   if (matching.length > 0) {
     pool = matching;
   } else {
-    // TODO(spec): 02 §6.4 does not place mcq_text, tap_build, word_form, mnemonic_recall
+    // CQ6 (`02 §17`) placed the four types that used to miss the fade list.
+    // A card that still has none of the allowed types falls back to any live
+    // exercise, so the review is not empty.
     pool = candidates;
   }
 
