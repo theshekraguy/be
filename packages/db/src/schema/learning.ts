@@ -106,6 +106,8 @@ export const lessonSessions = pgTable(
     clientTzOffsetMinutes: smallint('client_tz_offset_minutes'),
     deviceId: uuid('device_id'),
     idempotencyKey: text('idempotency_key'),
+    /** Added by `migrations/0009_lesson_session_items.sql` (DBQ9): the queue, fixed at create. */
+    itemIds: uuid('item_ids').array(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),

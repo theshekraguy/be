@@ -964,6 +964,9 @@ CREATE TABLE skill_mastery (
 CREATE INDEX skill_mastery_weak_idx ON skill_mastery (user_id, mastery);
 ```
 
+> **`lesson_sessions.item_ids uuid[]`** is added by `migrations/0009_lesson_session_items.sql`, not by the
+> SQL above (DBQ9, `§17`): the session's item queue, exercise ids in order, fixed at `create`.
+
 ### 7.1 SRS — the memory engine (invariant I3)
 
 ```sql
@@ -2390,6 +2393,7 @@ found two things `§0` asserts that the DDL does not actually do.
 | **DBQ4** ⚠️ | **`srs_cards` has no column for FSRS-6's `learning_steps`, and losing it stops cards graduating.** `ts-fsrs@6` added a `learning_steps` field to its card — the position in the learning-steps sequence. Verified by replaying two `GOOD` ratings with and without it persisted: with it, the card graduates to `review` with a 2-day interval; without it, the card stays in `learning` on a 20-minute interval **forever**. A card that never graduates never matures, so it never fires a `word_matured` GP event and never reaches `tree_word_journal` — the Forest would simply stop filling. `Card.learningSteps` in the engine already round-trips the value, so the fix is one `smallint` column; it is held as a proposal rather than applied because a `srs_cards` migration is a schema change (`CLAUDE.md §12`). See AQ7 in `07 §15.1` for the wider FSRS-5 vs FSRS-6 question this came from. | ✅ **Decided 2026-11-12: apply.** `0004_srs_learning_steps.sql` is live, ring 2 round-trips the value, and `apps/api` `learn.spec.ts` asserts a card graduates to `review` across two answers. Keeping the column means staying on FSRS-6; AQ7's scheduler-API half is still open. |
 | **DBQ7** | **The Drizzle schema and the migration disagree on `skills.prerequisites`' default.** `0001_initial.sql` and `§4` above say `DEFAULT '{}'`; `packages/db/src/schema/curriculum.ts:197` says `.default([''])` — an array holding one empty string, which is not a uuid. Inserts through the migrated DB get the right default today, but anything that generates SQL from the Drizzle schema (a future `drizzle-kit generate`) would emit the wrong one. Found by T-030a's fixture, which now sets `prerequisites: []` explicitly. One-line fix; not made here (R3). | ✅ **Decided 2026-11-17 (founder):** fix it. **Done** — the Drizzle default is now `[]` |
 | **DBQ8** | **`streaks` has no column for the length a repair restores.** `07 §9.3` and `03 GM-4` restore `previousLengthForRepair + 1` within 48 h of a break, and the engine returns that value, but `§8` gave it nowhere to live — the first break would lose it and no repair could ever work. Found while building T-026's `complete`. | ✅ **Decided 2026-11-18 (founder): add it.** `0008_streak_repair_length.sql`, nullable `integer` with a `>= 0` CHECK. |
+| **DBQ9** | **A lesson session does not record its item queue.** Once `create` mixes due SRS cards into the lesson (`07 §5.2`), `answers` cannot check an item belongs to the session and `complete` cannot check every queued item was answered (P37). | ✅ **Decided 2026-11-18 — delegated to Claude (recommended default):** `0009_lesson_session_items.sql` adds `lesson_sessions.item_ids uuid[]`, written once at `create`. |
 
 > **`uuidv7()` note, re-confirmed.** `§0`'s warning is correct: `select uuidv7()` still fails on
 > PostgreSQL 16.15 with `function uuidv7() does not exist`. The verification above was run on
