@@ -36,7 +36,7 @@ import { userProfiles, userSettings } from '../schema/identity.js';
 import { lessonProgress, lessonSessions, srsCards, srsReviews } from '../schema/learning.js';
 import { recordReview, type CardAfter, type ReviewToRecord } from './learn.js';
 
-type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export interface StreakRow {
   readonly currentLength: number;
@@ -230,7 +230,7 @@ export interface DayState {
   readonly pearls: number;
 }
 
-interface DayArgs {
+export interface DayArgs {
   readonly userId: string;
   readonly localDate: string;
   readonly newTreeSpecies: CompleteLessonArgs['newTreeSpecies'];
@@ -242,7 +242,7 @@ interface DayArgs {
  * reward path calls this first in its transaction, so two rewards for one learner
  * serialise and the daily cap holds.
  */
-async function loadDay(tx: Tx, args: DayArgs): Promise<DayState> {
+export async function loadDay(tx: Tx, args: DayArgs): Promise<DayState> {
   const { userId, localDate } = args;
 
   // The learner lock. The row may not exist yet for a first reward.
@@ -445,7 +445,7 @@ export interface RewardContext {
   /** The request's key. Each ledger row gets `<key>:<ledger>:<source>`. */
   readonly idempotencyKey: string;
   readonly at: string;
-  readonly refType: 'lesson_session' | 'srs_review';
+  readonly refType: 'lesson_session' | 'srs_review' | 'daily_chest';
   readonly refId: string;
   /** What this event adds to `user_xp_daily`'s counters. */
   readonly lessons: number;
@@ -460,7 +460,7 @@ export type RewardWrites = Omit<CompletionWrites, 'maxCombo' | 'accuracy'>;
  * `complete` and a review's `grade`, so the two can never disagree on how a GP row
  * reaches a tree or a pearl reaches a wallet.
  */
-async function persistRewards(
+export async function persistRewards(
   tx: Tx,
   ctx: RewardContext,
   state: Pick<DayState, 'tree' | 'pearls'> & { readonly newlyMatured: readonly MaturedWord[] },
