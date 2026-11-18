@@ -4,12 +4,18 @@ import { Module, VersioningType } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { systemClock } from '@boro/learning-engine';
-import { AuthResponse, CreateSessionResponse, SubmitAnswerResponse } from '@boro/schemas';
+import {
+  AuthResponse,
+  CompleteSessionResponse,
+  CreateSessionResponse,
+  SubmitAnswerResponse,
+} from '@boro/schemas';
 import {
   SEED_IDS,
   cardTargets,
   createDb,
   learnerCards,
+  learnerRewardTotals,
   learnerReviews,
   seedMvp,
   type Database,
@@ -499,6 +505,188 @@ describeDb('T-008 · one exercise end to end', () => {
       });
       const reviews = await learnerReviews(db, LEARNER);
       expect(reviews[0]?.rating).toBe(2);
+    });
+  });
+  describe('POST /v1/learn/lesson-sessions/:id/complete (T-026)', () => {
+    /** A session on the one-item lesson, answered correctly, ready to complete. */
+    async function answeredSession(token: string = TOKEN): Promise<string> {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/v1/learn/lesson-sessions',
+        headers: headers(undefined, token),
+        payload: {
+          lessonId: SEED_IDS.completableLesson,
+          mode: 'normal',
+          clientStartedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+        },
+      });
+      expect(created.statusCode, created.body).toBe(201);
+      const { sessionId } = CreateSessionResponse.parse(created.json());
+      const answered = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/answers`,
+        headers: headers(randomUUID(), token),
+        payload: { ...answerBody('a'), itemId: SEED_IDS.completableExercise },
+      });
+      expect(answered.statusCode, answered.body).toBe(201);
+      return sessionId;
+    }
+
+    const completeBody = () => ({
+      clientCompletedAt: new Date().toISOString(),
+      tzOffsetMinutes: 360,
+      answers: [
+        {
+          itemId: SEED_IDS.completableExercise,
+          correct: true,
+          attempts: 1,
+          elapsedMs: 2400,
+          skillKey: 'vocabulary',
+        },
+      ],
+    });
+
+    const complete = (sessionId: string, key: string | undefined, payload = completeBody()) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/complete`,
+        headers: headers(key),
+        payload,
+      });
+
+    it('awards what 07 §9 and §13 say a first perfect lesson earns', async () => {
+      const res = await complete(await answeredSession(), randomUUID());
+      expect(res.statusCode, res.body).toBe(200);
+      const body = CompleteSessionResponse.parse(res.json());
+
+      // 1 correct × 2 + completion 10 + perfect 10 + first of the day 5.
+      expect(body.xp).toMatchObject({ base: 2, completion: 10, perfect: 10, firstToday: 5 });
+      expect(body.xp.total).toBe(27);
+      // Lesson 2 + perfect 2.
+      expect(body.pearls).toBe(4);
+      expect(body.streak).toMatchObject({ currentLength: 1, extendedToday: true });
+      // Lesson 8 + perfect 4 + an active streak 4; the goal (50) is not met yet.
+      expect(body.tree).toMatchObject({ gpBefore: 0, gpAwarded: 16, gpAfter: 16, stageAfter: 0 });
+      expect(body.dailyGoal).toEqual({ targetXp: 50, earnedXp: 27, met: false });
+      expect(body.nextSuggestion.kind).toBe('lesson');
+      expect(body.questProgress).toEqual([]);
+    });
+
+    it('keeps every ledger equal to its rollup (11 §8.2)', async () => {
+      await complete(await answeredSession(), randomUUID());
+      await complete(await answeredSession(), randomUUID());
+      const t = await learnerRewardTotals(db, LEARNER);
+      expect(t.xpEvents).toBeGreaterThan(0);
+      expect(t.xpTotal).toBe(t.xpEvents);
+      expect(t.xpDaily).toBe(t.xpEvents);
+      expect(t.treeGp).toBe(t.gpEvents);
+      expect(t.walletPearls).toBe(t.pearlTransactions);
+    });
+
+    it('does not pay the first-of-the-day bonus or the streak twice in a day', async () => {
+      await complete(await answeredSession(), randomUUID());
+      const second = CompleteSessionResponse.parse(
+        (await complete(await answeredSession(), randomUUID())).json(),
+      );
+      expect(second.xp.firstToday).toBe(0);
+      expect(second.streak.currentLength).toBe(1);
+      // Lesson 8 + perfect 4 only: the streak GP is once a day.
+      expect(second.tree?.gpAwarded).toBe(12);
+    });
+
+    it('replays a repeated Idempotency-Key without awarding twice', async () => {
+      const sessionId = await answeredSession();
+      const key = randomUUID();
+      const payload = completeBody();
+      const first = await complete(sessionId, key, payload);
+      const before = await learnerRewardTotals(db, LEARNER);
+      const second = await complete(sessionId, key, payload);
+      expect(second.statusCode).toBe(first.statusCode);
+      expect(second.json()).toEqual(first.json());
+      expect(await learnerRewardTotals(db, LEARNER)).toEqual(before);
+    });
+
+    it('refuses a second completion under a new key, and awards nothing', async () => {
+      // The in-memory key cache is gone after a restart; the database claim is what
+      // actually stops a double award.
+      const sessionId = await answeredSession();
+      await complete(sessionId, randomUUID());
+      const before = await learnerRewardTotals(db, LEARNER);
+      const again = await complete(sessionId, randomUUID());
+      expect(again.statusCode).toBe(409);
+      expect(again.json()).toMatchObject({ code: 'SESSION_ALREADY_COMPLETE' });
+      expect(await learnerRewardTotals(db, LEARNER)).toEqual(before);
+    });
+
+    it('refuses a session whose items were not all answered, and leaves it completable', async () => {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/v1/learn/lesson-sessions',
+        headers: headers(),
+        payload: {
+          lessonId: SEED_IDS.completableLesson,
+          mode: 'normal',
+          clientStartedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+        },
+      });
+      const { sessionId } = CreateSessionResponse.parse(created.json());
+
+      const early = await complete(sessionId, randomUUID());
+      expect(early.statusCode).toBe(422);
+      expect((await learnerRewardTotals(db, LEARNER)).xpEvents).toBe(0);
+
+      await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/answers`,
+        headers: headers(randomUUID()),
+        payload: { ...answerBody('a'), itemId: SEED_IDS.completableExercise },
+      });
+      expect((await complete(sessionId, randomUUID())).statusCode).toBe(200);
+    });
+
+    it('scores from the answers the server recorded, not the client summary (I8)', async () => {
+      const sessionId = await answeredSession();
+      // A wrong first answer was never sent; the client claims ten correct items.
+      const inflated = {
+        ...completeBody(),
+        answers: Array.from({ length: 10 }, () => completeBody().answers[0]!),
+      };
+      const body = CompleteSessionResponse.parse(
+        (await complete(sessionId, randomUUID(), inflated)).json(),
+      );
+      expect(body.xp.base).toBe(2);
+    });
+
+    it("404s another learner's session", async () => {
+      const sessionId = await answeredSession();
+      const other = await startGuest();
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/complete`,
+        headers: headers(randomUUID(), other.accessToken),
+        payload: completeBody(),
+      });
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ code: 'SESSION_NOT_FOUND' });
+    });
+
+    it('requires an Idempotency-Key', async () => {
+      const res = await complete(await answeredSession(), undefined);
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REQUIRED' });
+    });
+
+    it('401s without an access token', async () => {
+      const sessionId = await answeredSession();
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/complete`,
+        headers: { 'content-type': 'application/json', 'idempotency-key': randomUUID() },
+        payload: completeBody(),
+      });
+      expect(res.statusCode).toBe(401);
     });
   });
 });

@@ -25,6 +25,13 @@ export const SEED_IDS = {
   /** A second item, deliberately NOT mcq_text, so the unsupported-type path is
    *  reachable in tests until T-027 adds the other exercise components. */
   unsupportedExercise: '01932000-0000-7000-8000-000000000007',
+  /**
+   * A second lesson whose only item is `mcq_text`, so a session on it can be
+   * answered in full and COMPLETED today (T-026). The first lesson cannot: its second
+   * item is a type the server does not grade until T-027.
+   */
+  completableLesson: '01932000-0000-7000-8000-000000000008',
+  completableExercise: '01932000-0000-7000-8000-000000000009',
   word: '01932000-0000-7000-8000-000000000005',
   sense: '01932000-0000-7000-8000-000000000006',
 } as const;
@@ -232,6 +239,48 @@ export async function seedMvp(db: Database): Promise<SeedResult> {
         wordId: SEED_IDS.word,
         senseId: SEED_IDS.sense,
         ordinal: 2,
+        cefr: 'A1',
+        status: 'live',
+      },
+    });
+
+  await db
+    .insert(lessons)
+    .values({
+      id: SEED_IDS.completableLesson,
+      unitId: SEED_IDS.unit,
+      slug: 'l02-hilsa-again',
+      ordinal: 2,
+      kind: 'lesson',
+      estimatedMinutes: 1,
+      status: 'live',
+    })
+    .onConflictDoUpdate({ target: lessons.id, set: { status: 'live', ordinal: 2 } });
+
+  const completableKey = { ...ANSWER_KEY, exerciseId: SEED_IDS.completableExercise };
+  await db
+    .insert(exercises)
+    .values({
+      id: SEED_IDS.completableExercise,
+      lessonId: SEED_IDS.completableLesson,
+      type: 'mcq_text',
+      ordinal: 1,
+      payload: EXERCISE_PAYLOAD,
+      answerKey: completableKey,
+      wordId: SEED_IDS.word,
+      senseId: SEED_IDS.sense,
+      cefr: 'A1',
+      status: 'live',
+    })
+    .onConflictDoUpdate({
+      target: exercises.id,
+      // Every field the fixture owns — the same rule as the items above.
+      set: {
+        payload: EXERCISE_PAYLOAD,
+        answerKey: completableKey,
+        wordId: SEED_IDS.word,
+        senseId: SEED_IDS.sense,
+        ordinal: 1,
         cefr: 'A1',
         status: 'live',
       },

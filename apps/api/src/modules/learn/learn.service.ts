@@ -1,17 +1,26 @@
 import {
   DEFAULT_SRS,
+  completeLesson,
+  dailyGoalXp,
   deriveRating,
+  localDate,
+  speciesForOrdinal,
   heartsEnabled,
   newCard,
   scheduleCard,
   thresholds,
   type Card,
   type Clock,
+  type LessonCompletion,
+  type SessionSummary,
+  type StreakState as EngineStreak,
 } from '@boro/learning-engine';
 import {
+  CompleteSessionResponse,
   CreateSessionResponse,
   ExerciseAnswerKey,
   SubmitAnswerResponse,
+  type CompleteSessionRequest,
   type CreateSessionRequest,
   type Exercise,
   type QueueItem,
@@ -19,6 +28,7 @@ import {
 } from '@boro/schemas';
 import {
   bumpSessionCounters,
+  completeLessonSession,
   createLessonSession,
   findLiveLesson,
   findOpenSession,
@@ -26,7 +36,10 @@ import {
   listLessonExercises,
   recordReview,
   type CardRow,
+  type CompletionState,
+  type CompletionWrites,
   type Database,
+  type StreakRow,
   type ExerciseRow,
 } from '@boro/db';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
@@ -228,6 +241,121 @@ export class LearnService {
     });
   }
 
+  /**
+   * `05 §4.4` `complete`. Everything awarded is decided by the engine from what the
+   * SERVER recorded for this session (I8) — the request's `answers` summary is the
+   * client's view and is not trusted for any amount. The database claims the
+   * session first, so a replayed `complete` can never award twice (CLAUDE.md §5).
+   */
+  async completeSession(
+    userId: string,
+    sessionId: string,
+    req: CompleteSessionRequest,
+    idempotencyKey: string,
+  ): Promise<CompleteSessionResponse> {
+    const nowMs = this.clock.now();
+    // A completion cannot be in the future. An offline one arriving late keeps the
+    // moment the learner finished, so it lands on the day they earned it.
+    const completedAtMs = Math.min(Date.parse(req.clientCompletedAt), nowMs);
+    const today = localDate(completedAtMs, req.tzOffsetMinutes);
+
+    let decided: Decided | null = null;
+    const outcome = await completeLessonSession(this.db, {
+      userId,
+      sessionId,
+      completedAt: new Date(completedAtMs).toISOString(),
+      localDate: today,
+      tzOffsetMinutes: req.tzOffsetMinutes,
+      idempotencyKey,
+      newTreeSpecies: speciesForOrdinal(1),
+      defaultGoalXp: dailyGoalXp('regular'),
+      decide: (state) => {
+        if (state.itemsAnsweredCorrectly < state.session.itemCount) {
+          // Thrown inside the transaction, so the session claim rolls back and the
+          // learner can finish the lesson and complete it properly.
+          // TODO(spec): a dedicated problem code (and its bn/en copy) for "complete
+          // called before every item was answered".
+          throw new AppError('VALIDATION_FAILED', {
+            detail: 'Every item in the session must be answered correctly before it completes',
+            meta: {
+              sessionId,
+              itemCount: state.session.itemCount,
+              answeredCorrectly: state.itemsAnsweredCorrectly,
+            },
+          });
+        }
+        const result = completeLesson({
+          answers: state.ratings.map((rating) => ({ correct: rating > FSRS_AGAIN })),
+          mode: toXpMode(state.session.mode),
+          wordsNewlyMatured: state.newlyMatured.length,
+          today,
+          nowMs: completedAtMs,
+          day: state.day,
+          streak: toEngineStreak(state.streak),
+          onVacation: state.onVacation,
+          treeGpBefore: state.tree.gp,
+          dueReviews: state.dueReviews,
+        });
+        decided = { result, state };
+        return toWrites(result, state.streak);
+      },
+    });
+
+    if (outcome.kind === 'not_found') {
+      throw new NotFoundError('SESSION_NOT_FOUND', { meta: { sessionId } });
+    }
+    if (outcome.kind === 'already_complete') {
+      throw new AppError('SESSION_ALREADY_COMPLETE', { meta: { sessionId } });
+    }
+    const done = decided as Decided | null;
+    if (done === null) throw new AppError('INTERNAL', { detail: 'completion was not decided' });
+    const { result, state } = done;
+    const s = result.streak;
+
+    return parseOwnResponse(CompleteSessionResponse, {
+      xp: result.xp,
+      pearls: result.pearls.reduce((sum, p) => sum + p.amount, 0),
+      streak: {
+        currentLength: s.currentLength,
+        longestLength: s.longestLength,
+        lastActiveDate: s.lastActiveDate,
+        freezesHeld: s.freezesHeld,
+        frozeYesterday: s.frozeYesterday,
+        repairAvailableUntil:
+          s.repairAvailableUntilMs !== null
+            ? new Date(s.repairAvailableUntilMs).toISOString()
+            : null,
+        previousLengthForRepair: s.previousLengthForRepair,
+        extendedToday: s.lastActiveDate === today,
+      },
+      tree: {
+        treeId: state.tree.id,
+        gpBefore: result.tree.gpBefore,
+        gpAfter: result.tree.gpAfter,
+        gpAwarded: result.gp.awarded,
+        gpRaw: result.gp.raw,
+        capped: result.gp.capped,
+        stageBefore: result.tree.stageBefore,
+        stageAfter: result.tree.stageAfter,
+        withinStage: result.tree.within,
+        wordsAddedToJournal: state.newlyMatured.map((m) => m.wordId),
+        sealed: false,
+      },
+      // T-038b and T-039 add these; nothing is tracked yet, so nothing progressed.
+      questProgress: [],
+      achievementsUnlocked: [],
+      dailyGoal: {
+        targetXp: result.goal.targetXp,
+        earnedXp: result.goal.earnedXp,
+        met: result.goal.met,
+      },
+      nextSuggestion: {
+        kind: result.nextSuggestion,
+        lessonId: result.nextSuggestion === 'lesson' ? outcome.nextLessonId : null,
+      },
+    });
+  }
+
   /** The learner's copy of an item. The answer key never leaves the server. */
   private toQueueItem(row: ExerciseRow, position: number): QueueItem {
     const payload = row.payload as Record<string, unknown>;
@@ -272,6 +400,83 @@ function parseOwnResponse<T>(schema: ZodType<T>, value: unknown): T {
     }
     throw err;
   }
+}
+
+interface Decided {
+  readonly result: LessonCompletion;
+  readonly state: CompletionState;
+}
+
+/** `07 §2.2`: rating 1 is `AGAIN`, the only rating a wrong answer gets. */
+const FSRS_AGAIN = 1;
+
+/** `session_mode` (`06 §5`) onto the XP modes `07 §9.1` prices. Lab and journey
+ *  sessions are priced as normal lessons. */
+function toXpMode(mode: string): SessionSummary['mode'] {
+  return mode === 'practice' || mode === 'legendary' || mode === 'review' ? mode : 'normal';
+}
+
+/**
+ * The stored streak, as the engine reads it. `broken_at` and `last_repair_at` are
+ * timestamps in the table and local dates in the engine; only the date is ever
+ * written, as UTC midnight of that local date (`toWrites`).
+ */
+function toEngineStreak(r: StreakRow): EngineStreak {
+  return {
+    currentLength: r.currentLength,
+    longestLength: r.longestLength,
+    lastActiveDate: r.lastActiveDate,
+    freezesHeld: r.freezesHeld,
+    frozeYesterday: r.frozeToday,
+    brokenAt: r.brokenAt !== null ? r.brokenAt.slice(0, 10) : null,
+    repairAvailableUntilMs:
+      r.repairAvailableUntil !== null ? Date.parse(r.repairAvailableUntil) : null,
+    previousLengthForRepair: r.previousLengthForRepair,
+    lastFreeRepairDate: r.lastRepairAt !== null ? r.lastRepairAt.slice(0, 10) : null,
+  };
+}
+
+/** The engine's decision as rows. Classifying the streak change is all that is added. */
+function toWrites(r: LessonCompletion, before: StreakRow): CompletionWrites {
+  const s = r.streak;
+  const events: { kind: 'extended' | 'frozen' | 'broken' }[] = [];
+  if (r.streakExtendedNow) {
+    if (s.freezesHeld < before.freezesHeld) events.push({ kind: 'frozen' });
+    const broke =
+      s.previousLengthForRepair !== null &&
+      s.previousLengthForRepair !== before.previousLengthForRepair;
+    events.push({ kind: broke ? 'broken' : 'extended' });
+  }
+  return {
+    xpRows: r.xpRows,
+    xpTotal: r.xp.total,
+    goalXp: r.goal.targetXp,
+    goalMet: r.goal.met,
+    streak: {
+      currentLength: s.currentLength,
+      longestLength: s.longestLength,
+      lastActiveDate: s.lastActiveDate,
+      freezesHeld: s.freezesHeld,
+      brokenAt: s.brokenAt !== null ? `${s.brokenAt}T00:00:00.000Z` : null,
+      repairAvailableUntil:
+        s.repairAvailableUntilMs !== null ? new Date(s.repairAvailableUntilMs).toISOString() : null,
+      previousLengthForRepair: s.previousLengthForRepair,
+      events,
+    },
+    gpRows: r.gpRows,
+    tree: {
+      gpAfter: r.tree.gpAfter,
+      stageAfter: r.tree.stageAfter,
+      stagesReached: r.tree.stagesReached,
+      completedNow: r.tree.completedNow,
+    },
+    pearlRows: r.pearls,
+    maxCombo: r.tally.maxCombo,
+    accuracy:
+      r.tally.itemsCorrect + r.tally.mistakes === 0
+        ? 0
+        : r.tally.itemsCorrect / (r.tally.itemsCorrect + r.tally.mistakes),
+  };
 }
 
 /** `05 §4.4`: a session the client never completed should not stay open forever. */
