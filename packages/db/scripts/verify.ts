@@ -115,15 +115,18 @@ export async function verify(sql: postgres.Sql): Promise<Finding[]> {
         AND (i.indkey::int2[])[0:array_length(fk.conkey, 1) - 1] = fk.conkey)
     ORDER BY tbl, cols`;
 
+  // DBQ1, decided 2026-11-17: every CASCADE / SET NULL FK is indexed (`0006`). A NO
+  // ACTION FK is indexed only where a real query makes the reverse lookup, so an
+  // unindexed one is reported, not failed.
   const cascading = unindexed.filter((u) => u.action === 'CASCADE' || u.action === 'SET NULL');
   findings.push({
-    check: 'every FK has a usable index (06 §0)',
-    ok: unindexed.length === 0,
-    knownIssue: 'DBQ1',
+    check: 'every CASCADE / SET NULL FK has an index (06 §0)',
+    ok: cascading.length === 0,
     detail:
-      `${unindexed.length} foreign keys have no index whose leading columns match them, ` +
-      `of which ${cascading.length} are ON DELETE CASCADE or SET NULL and are therefore ` +
-      `scanned in full on every parent delete`,
+      cascading.length === 0
+        ? `none unindexed; ${unindexed.length} NO ACTION FK(s) left unindexed by design (DBQ1)`
+        : `${cascading.length} are scanned in full on every parent delete: ` +
+          cascading.map((u) => `${u.tbl}(${u.cols})`).join(', '),
   });
 
   // ── 06 §0: append-only ledgers must not be UPDATE-able ────────────────────

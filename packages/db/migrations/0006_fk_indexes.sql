@@ -1,30 +1,37 @@
--- 0003_fk_indexes.sql — PROPOSED, NOT APPLIED
+-- 0006_fk_indexes.sql
 --
--- ⚠️  This file is deliberately NOT named so that `scripts/migrate.ts` picks it up.
---     Rename it to `0003_fk_indexes.sql` to apply. See DBQ1 in `06 §17` first.
+-- An index on every foreign key whose parent delete CASCADEs or SETs NULL. DBQ1 in
+-- `06 §17`.
 --
--- `06 §0` says "Every FK gets an index". Verifying the applied schema found 100 of
--- the 198 foreign keys with no index whose leading columns match them. 73 of those
--- are ON DELETE CASCADE or SET NULL, which means Postgres sequentially scans the
--- child table on every parent delete. 28 of them point at `users`, so a single
--- account deletion — a Play policy requirement (T-058) — scans those tables in full.
+-- DECIDED 2026-11-17 by the founder: apply groups 1 and 2 of what was
+-- `0003_fk_indexes.sql.proposed` — all 73 CASCADE / SET NULL foreign keys that had
+-- no index whose leading columns match them. The 27 NO ACTION ones (group 3) are
+-- NOT applied: an index there is added only where a real query makes the reverse
+-- lookup, with a `06 §16` note. They are kept, for reference, in
+-- `fk_indexes_no_action.sql.proposed`.
 --
--- WHY THIS IS NOT APPLIED: 100 indexes is not free. Each one costs write throughput
--- on insert and update, and some of these tables sit on the lesson path, where
--- `06 §16` asks for an explicit note about any new index. Picking which to add is a
--- schema judgement with a performance trade-off, so it is a founder decision
--- (CLAUDE.md §12), not an agent's.
+-- WHY: without an index, Postgres sequentially scans the child table on every
+-- parent delete. Fifteen of these point at `users`, so account deletion (`T-058`,
+-- a Play requirement) would scan each of those tables in full.
 --
--- SUGGESTED ORDER, if you want to stage it:
---   1. The CASCADE and SET NULL ones that point at `users`. These are correctness-
---      adjacent: without them, account deletion gets slower as the product grows and
---      eventually times out.
---   2. The remaining CASCADE and SET NULL ones.
---   3. The NO ACTION ones, only where a reverse lookup is actually a query the
---      product makes. Several are admin audit columns (`reviewed_by`, `granted_by`)
---      that are never queried in that direction, and an index there is pure cost.
+-- Numbered 0006, not 0003: `0004` and `0005` are applied on every dev and CI
+-- database, and `scripts/migrate.ts` applies unapplied files in name order. A new
+-- 0003 would still apply, but it would read as older than it is.
 --
--- Generated from the live schema; each line records the delete action and the parent.
+-- Review note (`06 §15`):
+--   * Plain CREATE INDEX, not CONCURRENTLY: CONCURRENTLY cannot run in a transaction
+--     and `migrate.ts` wraps each file in one. It takes a SHARE lock per table,
+--     blocking writes for the build. No production database exists yet (T-010 has
+--     not shipped), so every table is empty or near it. Once one exists, an index
+--     like this ships as CONCURRENTLY in a file of its own.
+--   * Partitioned parents (none in this list today) would cascade to partitions.
+--   * `IF NOT EXISTS` makes a re-run a no-op.
+--   * Write cost: every INSERT on these tables maintains one more btree. Two sit on
+--     the lesson path — `srs_cards` (skill_id, word_sense_id) and `exercises`
+--     (sense_id); see `06 §16`.
+--   * Rollback: DROP INDEX for each name below. Nothing depends on them.
+--
+-- Each line records the delete action and the parent.
 
 BEGIN;
 
@@ -104,34 +111,5 @@ CREATE INDEX IF NOT EXISTS word_capture_requests_word_id_fk_idx ON word_capture_
 CREATE INDEX IF NOT EXISTS writing_submissions_prompt_id_fk_idx ON writing_submissions (prompt_id);  -- ON DELETE SET NULL -> prompts
 CREATE INDEX IF NOT EXISTS writing_submissions_exam_attempt_id_fk_idx ON writing_submissions (exam_attempt_id);  -- ON DELETE SET NULL -> exam_attempts
 CREATE INDEX IF NOT EXISTS writing_submissions_exercise_id_fk_idx ON writing_submissions (exercise_id);  -- ON DELETE SET NULL -> exercises
-
--- ─── group 3: NO ACTION / RESTRICT — add only where a reverse lookup is real ───
-CREATE INDEX IF NOT EXISTS admin_roles_granted_by_fk_idx ON admin_roles (granted_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS certificates_type_id_fk_idx ON certificates (type_id);  -- ON DELETE NO ACTION -> certificate_types
-CREATE INDEX IF NOT EXISTS certificates_png_asset_id_fk_idx ON certificates (png_asset_id);  -- ON DELETE NO ACTION -> media_assets
-CREATE INDEX IF NOT EXISTS certificates_pdf_asset_id_fk_idx ON certificates (pdf_asset_id);  -- ON DELETE NO ACTION -> media_assets
-CREATE INDEX IF NOT EXISTS content_review_queue_assigned_to_fk_idx ON content_review_queue (assigned_to);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS content_review_queue_reviewed_by_fk_idx ON content_review_queue (reviewed_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS duels_winner_id_fk_idx ON duels (winner_id);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS exam_attempt_flags_reviewed_by_fk_idx ON exam_attempt_flags (reviewed_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS exam_attempts_exam_id_fk_idx ON exam_attempts (exam_id);  -- ON DELETE NO ACTION -> exams
-CREATE INDEX IF NOT EXISTS league_divisions_tier_id_fk_idx ON league_divisions (tier_id);  -- ON DELETE NO ACTION -> league_tiers
-CREATE INDEX IF NOT EXISTS lesson_versions_published_by_fk_idx ON lesson_versions (published_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS mnemonics_authored_by_fk_idx ON mnemonics (authored_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS mnemonics_reviewed_by_fk_idx ON mnemonics (reviewed_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS payments_price_id_fk_idx ON payments (price_id);  -- ON DELETE NO ACTION -> prices
-CREATE INDEX IF NOT EXISTS promo_codes_created_by_fk_idx ON promo_codes (created_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS promo_codes_plan_id_fk_idx ON promo_codes (plan_id);  -- ON DELETE NO ACTION -> plans
-CREATE INDEX IF NOT EXISTS refunds_requested_by_fk_idx ON refunds (requested_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS share_cards_asset_id_fk_idx ON share_cards (asset_id);  -- ON DELETE NO ACTION -> media_assets
-CREATE INDEX IF NOT EXISTS subscriptions_owner_user_id_fk_idx ON subscriptions (owner_user_id);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS subscriptions_plan_id_fk_idx ON subscriptions (plan_id);  -- ON DELETE NO ACTION -> plans
-CREATE INDEX IF NOT EXISTS subscriptions_price_id_fk_idx ON subscriptions (price_id);  -- ON DELETE NO ACTION -> prices
-CREATE INDEX IF NOT EXISTS tournament_answers_exercise_id_fk_idx ON tournament_answers (exercise_id);  -- ON DELETE NO ACTION -> exercises
-CREATE INDEX IF NOT EXISTS tournaments_course_id_fk_idx ON tournaments (course_id);  -- ON DELETE NO ACTION -> courses
-CREATE INDEX IF NOT EXISTS translations_updated_by_fk_idx ON translations (updated_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS user_league_state_tier_id_fk_idx ON user_league_state (tier_id);  -- ON DELETE NO ACTION -> league_tiers
-CREATE INDEX IF NOT EXISTS user_reports_reviewed_by_fk_idx ON user_reports (reviewed_by);  -- ON DELETE NO ACTION -> users
-CREATE INDEX IF NOT EXISTS writing_submissions_rubric_id_fk_idx ON writing_submissions (rubric_id);  -- ON DELETE NO ACTION -> rubrics
 
 COMMIT;

@@ -39,6 +39,28 @@ export const Wallet = z.object({
   lifetimeEarned: z.number().int().min(0),
 });
 
+/**
+ * What a quest counts (`07 §9.6`). GQ10: this list, the `quests_metric_check`
+ * CHECK (`packages/db` migration 0007) and the engine's `QUEST_METRICS` move
+ * together or not at all — the exercise-type rule (CLAUDE.md §3.5). A test in
+ * `packages/db` and one in `apps/api` fail if they drift.
+ */
+export const QUEST_METRIC_IDS = [
+  'lessons',
+  'xp',
+  'minutes',
+  'speaking_attempts',
+  'listening_attempts',
+  'writing_attempts',
+  'reviews',
+  'accuracy',
+  'perfect_lesson',
+  'mistake_ledger_clear',
+  'friend_beat',
+] as const;
+export const QuestMetric = z.enum(QUEST_METRIC_IDS);
+export type QuestMetric = z.infer<typeof QuestMetric>;
+
 export const Quest = z.object({
   id: Uuid,
   title: LocalisedText,

@@ -173,6 +173,10 @@ export const lessonObjectives = pgTable(
     key: text().notNull(),
   },
   (table) => [
+    index('lesson_objectives_lesson_id_fk_idx').using(
+      'btree',
+      table.lessonId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.lessonId],
       foreignColumns: [lessons.id],
@@ -442,6 +446,10 @@ export const exercises = pgTable(
       .notNull(),
   },
   (table) => [
+    index('exercises_sense_id_fk_idx').using(
+      'btree',
+      table.senseId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('exercises_lesson_idx').using(
       'btree',
       table.lessonId.asc().nullsLast().op('int4_ops'),
@@ -508,6 +516,7 @@ export const stories = pgTable(
     status: contentStatus().default('draft').notNull(),
   },
   (table) => [
+    index('stories_unit_id_fk_idx').using('btree', table.unitId.asc().nullsLast().op('uuid_ops')),
     foreignKey({
       columns: [table.unitId],
       foreignColumns: [units.id],
@@ -531,6 +540,10 @@ export const storyLines = pgTable(
     exerciseId: uuid('exercise_id'),
   },
   (table) => [
+    index('story_lines_exercise_id_fk_idx').using(
+      'btree',
+      table.exerciseId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.exerciseId],
       foreignColumns: [exercises.id],
@@ -599,6 +612,10 @@ export const modelAnswers = pgTable(
     status: contentStatus().default('draft').notNull(),
   },
   (table) => [
+    index('model_answers_prompt_id_fk_idx').using(
+      'btree',
+      table.promptId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.promptId],
       foreignColumns: [prompts.id],
@@ -633,6 +650,10 @@ export const mediaAssets = pgTable(
       .notNull(),
   },
   (table) => [
+    index('media_assets_variant_of_fk_idx').using(
+      'btree',
+      table.variantOf.asc().nullsLast().op('uuid_ops'),
+    ),
     uniqueIndex('media_tts_dedupe')
       .using('btree', sql`tts_voice`, sql`quality_tier`, sql`md5(tts_text)`)
       .where(sql`((kind = 'audio'::text) AND (tts_text IS NOT NULL))`),
@@ -726,6 +747,10 @@ export const l1ErrorPatterns = pgTable(
     status: contentStatus().default('draft').notNull(),
   },
   (table) => [
+    index('l1_error_patterns_skill_id_fk_idx').using(
+      'btree',
+      table.skillId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('l1_error_patterns_cat_idx').using(
       'btree',
       table.l1Locale.asc().nullsLast().op('text_ops'),
@@ -775,6 +800,10 @@ export const lessonSkills = pgTable(
     role: text().default('teaches').notNull(),
   },
   (table) => [
+    index('lesson_skills_skill_id_fk_idx').using(
+      'btree',
+      table.skillId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.lessonId],
       foreignColumns: [lessons.id],
@@ -820,6 +849,14 @@ export const lessonWords = pgTable(
     role: text().default('teaches').notNull(),
   },
   (table) => [
+    index('lesson_words_sense_id_fk_idx').using(
+      'btree',
+      table.senseId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('lesson_words_word_id_fk_idx').using(
+      'btree',
+      table.wordId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.lessonId],
       foreignColumns: [lessons.id],

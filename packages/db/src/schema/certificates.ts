@@ -53,6 +53,14 @@ export const certificates = pgTable(
     revokeReason: text('revoke_reason'),
   },
   (table) => [
+    index('certificates_exam_attempt_id_fk_idx').using(
+      'btree',
+      table.examAttemptId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('certificates_journey_enrollment_id_fk_idx').using(
+      'btree',
+      table.journeyEnrollmentId.asc().nullsLast().op('uuid_ops'),
+    ),
     uniqueIndex('certificates_one_live')
       .using(
         'btree',

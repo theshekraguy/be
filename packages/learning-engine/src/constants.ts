@@ -184,7 +184,9 @@ export type Species = (typeof SPECIES_ORDER)[number];
  * metrics also name the skill they train, so the weakest-skill bias knows what
  * to multiply. A metric absent from this map is never drawn.
  *
- * TODO(spec): 06 lists metric values only in a comment; this map is the supervisor's reading.
+ * GQ10 (`07 §15`): the keys are exactly `QuestMetric` in `packages/schemas` and the
+ * `quests_metric_check` CHECK (migration 0007). Change all three together;
+ * `apps/api`'s quest-metric parity test fails if they drift.
  */
 export const QUEST_METRICS = {
   lessons: { category: 'volume' },

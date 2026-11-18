@@ -117,6 +117,10 @@ export const examAttempts = pgTable(
       .notNull(),
   },
   (table) => [
+    index('exam_attempts_device_id_fk_idx').using(
+      'btree',
+      table.deviceId.asc().nullsLast().op('uuid_ops'),
+    ),
     uniqueIndex('exam_attempts_idem')
       .using(
         'btree',
@@ -207,6 +211,10 @@ export const examAttemptFlags = pgTable(
     resolution: text(),
   },
   (table) => [
+    index('exam_attempt_flags_attempt_id_fk_idx').using(
+      'btree',
+      table.attemptId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('exam_flags_open_idx')
       .using('btree', table.detectedAt.desc().nullsFirst().op('timestamptz_ops'))
       .where(sql`(reviewed_at IS NULL)`),
@@ -239,6 +247,10 @@ export const examSectionPool = pgTable(
     exposureCount: integer('exposure_count').default(0).notNull(),
   },
   (table) => [
+    index('exam_section_pool_exercise_id_fk_idx').using(
+      'btree',
+      table.exerciseId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('exam_pool_exposure_idx').using(
       'btree',
       table.examSectionId.asc().nullsLast().op('int4_ops'),
