@@ -167,8 +167,20 @@ export {
   spendHeart,
 } from './gamify/hearts.js';
 export type { HeartLoss, HeartsContext, HeartsState } from './gamify/hearts.js';
-export { dailyQuestSeed, drawDailyQuests } from './gamify/quests.js';
+export {
+  TRACKED_QUEST_METRICS,
+  chestClaimable,
+  dailyQuestSeed,
+  drawDailyQuests,
+  isTrackedQuestMetric,
+  questProgress,
+} from './gamify/quests.js';
+export type { QuestDay, TrackedQuestMetric } from './gamify/quests.js';
 export { allocateGp, completeLesson, tallyAnswers } from './gamify/completion.js';
+export { reviewReward } from './gamify/reviewReward.js';
+export { chestReward } from './gamify/chest.js';
+export type { ChestReward, ChestRewardInput } from './gamify/chest.js';
+export type { ReviewReward, ReviewRewardInput } from './gamify/reviewReward.js';
 export type {
   AnswerTally,
   DayBefore,

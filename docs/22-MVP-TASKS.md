@@ -122,7 +122,7 @@ Goal: a learner signs up, places, does a lesson offline, and reviews it the next
 
 > **T-032 is the single hardest task in the MVP.** Offline reconciliation is where subtle double-XP and
 > lost-progress bugs live. Insist on the property tests from `11 §8.2` — especially "replaying a review log
-> in clientTs order always reproduces the same card state."
+> in (clientTs, id) order always reproduces the same card state."
 
 ---
 

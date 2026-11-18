@@ -19,7 +19,7 @@ PR that updates both.**
 | Enums | Postgres `ENUM` types for closed, stable sets; `text` + CHECK for sets likely to grow |
 | Money | `amount_minor bigint` + `currency char(3)`. Never `float`/`numeric` for money in transit. |
 | JSON | `jsonb` for genuinely open shapes (exercise payloads, cosmetics, provider blobs). **Never** for anything we filter or join on at scale. |
-| Append-only ledgers | `xp_events`, `gp_events`, `srs_reviews`, `wallet_transactions`, `audit_log` — INSERT only, no UPDATE/DELETE. Enforced by a trigger + a revoked UPDATE grant. |
+| Append-only ledgers | `xp_events`, `gp_events`, `srs_reviews`, `wallet_transactions`, `audit_log`, `tree_word_journal` — INSERT only, no UPDATE/DELETE (the six `CLAUDE.md §5` names; `0002` enforces all six). Enforced by a trigger + a revoked UPDATE grant. |
 | Idempotency | Any table written by an idempotent endpoint carries `idempotency_key text` with a partial unique index. |
 | Multi-L1 | Learner-facing text is in `translations`, never in a `*_bn` column (see `05 §6`). Exception: `words.lemma` (always English) and admin-only fields. |
 | Naming of FKs | `<referenced_table_singular>_id` |

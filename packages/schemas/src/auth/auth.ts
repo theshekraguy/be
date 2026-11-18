@@ -12,10 +12,18 @@ export type AuthMethod = z.infer<typeof AuthMethod>;
 export const Email = z.email().max(254).toLowerCase();
 
 /**
- * Minimum 10 characters rather than a composition rule. NIST SP 800-63B and every
- * study since: length beats forced symbols, which push people to "Password1!".
+ * Minimum 8 characters (`05 §7.1`, AQ11, founder 2026-11-17) rather than a
+ * composition rule — NIST SP 800-63B: length beats forced symbols, which push people
+ * to "Password1!". The breached-password check (HIBP) is v0.2.
  */
-export const Password = z.string().min(10).max(128);
+export const Password = z.string().min(8).max(128);
+
+/**
+ * `05 §16` AQ12 (founder, 2026-11-17): the client says what it is, so `devices.platform`
+ * is true once an iOS or web client exists. Optional; v0.1 is Android-only (`20 §1`).
+ */
+export const Platform = z.enum(['android', 'ios', 'web']);
+export type Platform = z.infer<typeof Platform>;
 
 export const RegisterRequest = z.object({
   email: Email,
@@ -24,15 +32,26 @@ export const RegisterRequest = z.object({
   locale: Locale.default('bn'),
   /** Lets a guest's progress be merged in one step (`03 ON-6`). */
   deviceInstallId: Uuid,
+  platform: Platform.default('android'),
 });
 
-export const LoginRequest = z.object({ email: Email, password: Password, deviceInstallId: Uuid });
+export const LoginRequest = z.object({
+  email: Email,
+  password: Password,
+  deviceInstallId: Uuid,
+  platform: Platform.default('android'),
+});
 
-export const GoogleSignInRequest = z.object({ idToken: z.string().min(1), deviceInstallId: Uuid });
+export const GoogleSignInRequest = z.object({
+  idToken: z.string().min(1),
+  deviceInstallId: Uuid,
+  platform: Platform.default('android'),
+});
 
 export const GuestStartRequest = z.object({
   deviceInstallId: Uuid,
   locale: Locale.default('bn'),
+  platform: Platform.default('android'),
 });
 
 /**
@@ -55,7 +74,11 @@ export const TokenPair = z.object({
 });
 export type TokenPair = z.infer<typeof TokenPair>;
 
-export const RefreshRequest = z.object({ refreshToken: z.string().min(1), deviceInstallId: Uuid });
+export const RefreshRequest = z.object({
+  refreshToken: z.string().min(1),
+  deviceInstallId: Uuid,
+  platform: Platform.default('android'),
+});
 
 /** Signs this device out: revokes the refresh-token family the token belongs to. */
 export const LogoutRequest = z.object({ refreshToken: z.string().min(1) });

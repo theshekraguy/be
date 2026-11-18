@@ -1,7 +1,14 @@
 export { createDb, createSql, ping, wrapSql } from './client.js';
 export type { Database, DbConfig, Sql } from './client.js';
 export * as schema from './schema/index.js';
-export { SEED_IDS, isSeeded, seedLearner, seedMvp } from './seed/mvp.js';
+export {
+  SEED_IDS,
+  SEED_QUESTS,
+  isSeeded,
+  seedLearner,
+  seedMvp,
+  seedQuestFixtures,
+} from './seed/mvp.js';
 export type { SeedResult } from './seed/mvp.js';
 export {
   seedReviewCard,
@@ -48,6 +55,7 @@ export {
 } from './partitions.js';
 export type { MonthRange, PartitionedTable } from './partitions.js';
 export {
+  linkIdentity,
   createAccount,
   findRefreshToken,
   findSessionUser,
@@ -70,16 +78,39 @@ export {
   listReviewExercises,
 } from './queries/review.js';
 export type { ReviewCardRow, ReviewExerciseRow, ReviewLearner } from './queries/review.js';
-export { completeLessonSession, learnerRewardTotals } from './queries/completion.js';
+export {
+  completeLessonSession,
+  gradeReviewCard,
+  learnerRewardTotals,
+} from './queries/completion.js';
 export type {
   CompleteLessonArgs,
   CompleteLessonOutcome,
   CompletionState,
   CompletionWrites,
+  DayState,
+  GradeReviewArgs,
+  GradeReviewOutcome,
+  RewardWrites,
   MaturedWord,
   RewardTotals,
   StreakRow,
 } from './queries/completion.js';
+export { findLearnerCard, findLiveExercise } from './queries/grade.js';
+export {
+  assignDailyQuests,
+  claimDailyChest,
+  markQuestsComplete,
+  questDay,
+} from './queries/quests.js';
+export type {
+  AssignedQuest,
+  ClaimChestOutcome,
+  DrawContext,
+  QuestDayRow,
+  QuestPoolRow,
+} from './queries/quests.js';
+export type { GradableCard, GradableExercise } from './queries/grade.js';
 export type {
   AuthUserRow,
   CreateAccountResult,

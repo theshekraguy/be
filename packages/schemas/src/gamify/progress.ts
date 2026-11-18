@@ -7,6 +7,7 @@ import {
   SkillKey,
   SubLevel,
   Theta,
+  TzOffsetMinutes,
   Uuid,
 } from '../common/primitives.js';
 
@@ -73,6 +74,40 @@ export const Quest = z.object({
   assignedForDate: LocalDate,
 });
 export type Quest = z.infer<typeof Quest>;
+
+/** `GET /v1/quests/today` — the learner's local day comes from the offset (`07 §9.3`). */
+export const DailyQuestsQuery = z.object({
+  tzOffsetMinutes: z.coerce.number().pipe(TzOffsetMinutes),
+});
+
+/**
+ * Today's quests, assigned on first read (`07 §9.6`), and the chest they open
+ * (`03 GM-8`). Progress is derived from the day's ledgers (`07 §15` GQ20).
+ */
+export const DailyQuestsResponse = z.object({
+  date: LocalDate,
+  quests: z.array(Quest),
+  chest: z.object({
+    claimable: z.boolean(),
+    claimed: z.boolean(),
+    /** `07 §9.2`: 15 pearls for all three daily quests. */
+    rewardPearls: z.number().int().min(0),
+  }),
+});
+export type DailyQuestsResponse = z.infer<typeof DailyQuestsResponse>;
+
+export const ClaimChestRequest = z.object({
+  clientTs: IsoDateTime,
+  tzOffsetMinutes: TzOffsetMinutes,
+});
+export type ClaimChestRequest = z.infer<typeof ClaimChestRequest>;
+
+export const ClaimChestResponse = z.object({
+  pearls: z.number().int().min(0),
+  /** `07 §13.1` `all_quests`, capped against the day. */
+  gpAwarded: z.number().int().min(0),
+});
+export type ClaimChestResponse = z.infer<typeof ClaimChestResponse>;
 
 export const Achievement = z.object({
   id: Uuid,

@@ -387,7 +387,7 @@ export class LearnService {
  * come back as a 422 pointing at a request field the client got right. `INTERNAL`
  * keeps the detail in the log and tells the client the truth.
  */
-function parseOwnResponse<T>(schema: ZodType<T>, value: unknown): T {
+export function parseOwnResponse<T>(schema: ZodType<T>, value: unknown): T {
   try {
     return schema.parse(value);
   } catch (err: unknown) {
@@ -421,7 +421,7 @@ function toXpMode(mode: string): SessionSummary['mode'] {
  * timestamps in the table and local dates in the engine; only the date is ever
  * written, as UTC midnight of that local date (`toWrites`).
  */
-function toEngineStreak(r: StreakRow): EngineStreak {
+export function toEngineStreak(r: StreakRow): EngineStreak {
   return {
     currentLength: r.currentLength,
     longestLength: r.longestLength,
@@ -436,11 +436,18 @@ function toEngineStreak(r: StreakRow): EngineStreak {
   };
 }
 
-/** The engine's decision as rows. Classifying the streak change is all that is added. */
-function toWrites(r: LessonCompletion, before: StreakRow): CompletionWrites {
-  const s = r.streak;
+/**
+ * The engine's new streak as the `streaks` row and its `streak_events`. Shared by a
+ * lesson's `complete` and a review's `grade`. `broken_at` is stored as UTC midnight of
+ * the local date (`toEngineStreak` reads only the date back).
+ */
+export function streakWrites(
+  s: EngineStreak,
+  before: StreakRow,
+  extendedNow: boolean,
+): CompletionWrites['streak'] {
   const events: { kind: 'extended' | 'frozen' | 'broken' }[] = [];
-  if (r.streakExtendedNow) {
+  if (extendedNow) {
     if (s.freezesHeld < before.freezesHeld) events.push({ kind: 'frozen' });
     const broke =
       s.previousLengthForRepair !== null &&
@@ -448,21 +455,27 @@ function toWrites(r: LessonCompletion, before: StreakRow): CompletionWrites {
     events.push({ kind: broke ? 'broken' : 'extended' });
   }
   return {
+    currentLength: s.currentLength,
+    longestLength: s.longestLength,
+    lastActiveDate: s.lastActiveDate,
+    freezesHeld: s.freezesHeld,
+    brokenAt: s.brokenAt !== null ? `${s.brokenAt}T00:00:00.000Z` : null,
+    repairAvailableUntil:
+      s.repairAvailableUntilMs !== null ? new Date(s.repairAvailableUntilMs).toISOString() : null,
+    previousLengthForRepair: s.previousLengthForRepair,
+    events,
+  };
+}
+
+/** The engine's decision as rows. Classifying the streak change is all that is added. */
+function toWrites(r: LessonCompletion, before: StreakRow): CompletionWrites {
+  const s = r.streak;
+  return {
     xpRows: r.xpRows,
     xpTotal: r.xp.total,
     goalXp: r.goal.targetXp,
     goalMet: r.goal.met,
-    streak: {
-      currentLength: s.currentLength,
-      longestLength: s.longestLength,
-      lastActiveDate: s.lastActiveDate,
-      freezesHeld: s.freezesHeld,
-      brokenAt: s.brokenAt !== null ? `${s.brokenAt}T00:00:00.000Z` : null,
-      repairAvailableUntil:
-        s.repairAvailableUntilMs !== null ? new Date(s.repairAvailableUntilMs).toISOString() : null,
-      previousLengthForRepair: s.previousLengthForRepair,
-      events,
-    },
+    streak: streakWrites(s, before, r.streakExtendedNow),
     gpRows: r.gpRows,
     tree: {
       gpAfter: r.tree.gpAfter,
@@ -486,10 +499,10 @@ const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
  * `07 §12.6`: client-reported time is capped server-side. Ten minutes on one tap
  * item is already far past any real answer, and an uncapped value feeds the rating.
  */
-const MAX_TRUSTED_ELAPSED_MS = 600_000;
+export const MAX_TRUSTED_ELAPSED_MS = 600_000;
 
 /** Exact option match — `02 §5.2` scores `mcq_text` as exact. */
-function gradeMcq(req: SubmitAnswerRequest, expected: string | readonly string[]): boolean {
+export function gradeMcq(req: SubmitAnswerRequest, expected: string | readonly string[]): boolean {
   if (req.answer.kind !== 'option') return false;
   const accepted = typeof expected === 'string' ? [expected] : expected;
   return accepted.includes(req.answer.optionId);
@@ -503,7 +516,7 @@ function gradeMcq(req: SubmitAnswerRequest, expected: string | readonly string[]
  * every time never graduates out of `learning`, never matures, and never reaches the
  * Forest. `learn.spec.ts` asserts a card graduates across two separate answers.
  */
-function toEngineCard(row: CardRow): Card {
+export function toEngineCard(row: CardRow): Card {
   if (row.state === 'new' || row.stability === null || row.difficulty === null) {
     return newCard(row.dueAt !== null ? Date.parse(row.dueAt) : Date.now());
   }

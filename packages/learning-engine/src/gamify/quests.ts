@@ -217,3 +217,51 @@ export function drawDailyQuests(input: DrawDailyQuestsInput): DailyQuestDraw {
 
   return { quests, emptySlots };
 }
+
+/**
+ * Metrics the server can count today — `07 §15` GQ20 (delegated to Claude,
+ * 2026-11-18). A quest on any other metric could never progress, and `07 §9.6`
+ * forbids dangling an unreachable goal, so it is left out of the pool until its
+ * source exists: minutes (no session timer), speaking / listening / writing
+ * attempts (no graders yet), the Mistake Ledger (T-045), friends (v0.2), and
+ * per-lesson accuracy (not stored per session).
+ */
+export const TRACKED_QUEST_METRICS = ['lessons', 'xp', 'reviews', 'perfect_lesson'] as const;
+export type TrackedQuestMetric = (typeof TRACKED_QUEST_METRICS)[number];
+
+export function isTrackedQuestMetric(metric: string): metric is TrackedQuestMetric {
+  return (TRACKED_QUEST_METRICS as readonly string[]).includes(metric);
+}
+
+/** The learner's local day, from the ledgers and rollups. */
+export interface QuestDay {
+  readonly lessons: number;
+  readonly xp: number;
+  readonly reviews: number;
+  readonly perfectLessons: number;
+}
+
+/**
+ * A daily quest's progress, DERIVED from the day rather than counted alongside it
+ * (GQ20): it is right however late in the day the quest was assigned, and it can
+ * never disagree with the ledgers. Capped at the target; never negative.
+ */
+export function questProgress(metric: TrackedQuestMetric, target: number, day: QuestDay): number {
+  const raw =
+    metric === 'lessons'
+      ? day.lessons
+      : metric === 'xp'
+        ? day.xp
+        : metric === 'reviews'
+          ? day.reviews
+          : day.perfectLessons;
+  return Math.max(0, Math.min(target, Math.floor(raw)));
+}
+
+/** The chest opens when every assigned quest is complete (`03 GM-8`), and only once. */
+export function chestClaimable(
+  quests: readonly { readonly progress: number; readonly target: number }[],
+  claimed: boolean,
+): boolean {
+  return !claimed && quests.length > 0 && quests.every((q) => q.progress >= q.target);
+}

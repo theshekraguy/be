@@ -108,7 +108,9 @@ describe('the first launch', () => {
     const token = await manager(store, t).accessToken();
 
     expect(token).toBe('access-1');
-    expect(t.calls.guest).toEqual([{ deviceInstallId: INSTALL, locale: 'bn' }]);
+    expect(t.calls.guest).toEqual([
+      { deviceInstallId: INSTALL, locale: 'bn', platform: 'android' },
+    ]);
     expect(store.data.get(STORAGE_KEYS.installId)).toBe(INSTALL);
     expect(JSON.parse(store.data.get(STORAGE_KEYS.session) ?? 'null')).toMatchObject({
       isGuest: true,
@@ -165,7 +167,9 @@ describe('a stored session', () => {
     });
     const t = transport();
     expect(await manager(store, t).accessToken()).toBe('access-1');
-    expect(t.calls.refresh).toEqual([{ refreshToken: 'refresh-7', deviceInstallId: INSTALL }]);
+    expect(t.calls.refresh).toEqual([
+      { refreshToken: 'refresh-7', deviceInstallId: INSTALL, platform: 'android' },
+    ]);
     expect(store.data.get(STORAGE_KEYS.session)).toContain('refresh-1');
   });
 
@@ -232,7 +236,9 @@ describe('when the refresh fails', () => {
       },
     });
     expect(await manager(expired(true), t).accessToken()).toBe('access-2');
-    expect(t.calls.guest).toEqual([{ deviceInstallId: INSTALL, locale: 'bn' }]);
+    expect(t.calls.guest).toEqual([
+      { deviceInstallId: INSTALL, locale: 'bn', platform: 'android' },
+    ]);
   });
 
   it('signs a full account out instead of swapping it for an empty guest', async () => {

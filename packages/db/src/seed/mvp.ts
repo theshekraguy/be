@@ -13,6 +13,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { courses, exercises, lessons, units, wordSenses, words } from '../schema/curriculum.js';
+import { quests } from '../schema/gamification.js';
 import { translations } from '../schema/translations.js';
 import { users } from '../schema/identity.js';
 
@@ -330,4 +331,92 @@ export async function isSeeded(db: Database): Promise<boolean> {
     .from(exercises)
     .where(eq(exercises.id, SEED_IDS.exercise));
   return (rows[0]?.n ?? 0) > 0;
+}
+
+/**
+ * A daily-quest pool for tests and the dev fixture (T-038b). Two volume quests and
+ * one quality quest, all completable by one perfect lesson, plus one quest with NO
+ * titles — `assignDailyQuests` must never serve it (I1). Upserts; no teardown (P17).
+ */
+export const SEED_QUESTS = {
+  lessons: '01932000-0000-7000-8000-0000000000a1',
+  xp: '01932000-0000-7000-8000-0000000000a2',
+  perfect: '01932000-0000-7000-8000-0000000000a3',
+  untitled: '01932000-0000-7000-8000-0000000000a4',
+} as const;
+
+export async function seedQuestFixtures(db: Database): Promise<void> {
+  const pool = [
+    {
+      id: SEED_QUESTS.lessons,
+      slug: 'fixture-one-lesson',
+      metric: 'lessons',
+      target: 1,
+      bn: 'একটা পাঠ শেষ করো',
+      en: 'Finish a lesson',
+    },
+    {
+      id: SEED_QUESTS.xp,
+      slug: 'fixture-ten-xp',
+      metric: 'xp',
+      target: 10,
+      bn: '১০ XP অর্জন করো',
+      en: 'Earn 10 XP',
+    },
+    {
+      id: SEED_QUESTS.perfect,
+      slug: 'fixture-perfect',
+      metric: 'perfect_lesson',
+      target: 1,
+      bn: 'একটা পাঠ নির্ভুল করো',
+      en: 'Get a lesson perfect',
+    },
+    {
+      id: SEED_QUESTS.untitled,
+      slug: 'fixture-untitled',
+      metric: 'lessons',
+      target: 1,
+      bn: null,
+      en: null,
+    },
+  ] as const;
+  for (const q of pool) {
+    await db
+      .insert(quests)
+      .values({
+        id: q.id,
+        slug: q.slug,
+        scope: 'daily',
+        metric: q.metric,
+        target: q.target,
+        weight: 1,
+        status: 'live',
+      })
+      .onConflictDoUpdate({ target: quests.id, set: { status: 'live', target: q.target } });
+    for (const [locale, value] of [
+      ['bn', q.bn],
+      ['en', q.en],
+    ] as const) {
+      if (value === null) continue;
+      await db
+        .insert(translations)
+        .values({
+          entityType: 'quest',
+          entityId: q.id,
+          locale,
+          field: 'title',
+          value,
+          status: 'live',
+        })
+        .onConflictDoUpdate({
+          target: [
+            translations.entityType,
+            translations.entityId,
+            translations.locale,
+            translations.field,
+          ],
+          set: { value, status: 'live' },
+        });
+    }
+  }
 }
