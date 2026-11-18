@@ -61,6 +61,9 @@ export const STORAGE_KEYS = {
  */
 const EXPIRY_SKEW_MS = 60_000;
 
+/** `05 §16` AQ12. v0.1 ships on Android only (`20 §1`). */
+const PLATFORM = 'android';
+
 const StoredSession = z.object({ tokens: TokenPair, isGuest: z.boolean() });
 type StoredSession = z.infer<typeof StoredSession>;
 
@@ -118,6 +121,7 @@ export function createSessionManager(deps: SessionDeps): SessionManager {
     const res = await deps.transport.startGuest({
       deviceInstallId: await installId(),
       locale: 'bn',
+      platform: PLATFORM,
     });
     await save({ tokens: res.tokens, isGuest: res.user.isGuest });
     return res.tokens.accessToken;
@@ -128,6 +132,7 @@ export function createSessionManager(deps: SessionDeps): SessionManager {
       const tokens = await deps.transport.refresh({
         refreshToken: session.tokens.refreshToken,
         deviceInstallId: await installId(),
+        platform: PLATFORM,
       });
       await save({ tokens, isGuest: session.isGuest });
       return tokens.accessToken;

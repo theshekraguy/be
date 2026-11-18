@@ -225,7 +225,7 @@ implementation follow-ups (**FU**), each small and each one PR:
 | FU-1 | Engine: review types for the four unplaced MVP types (CQ6), quest backfill from volume (GQ9), one edit on ≤ 4-char words (`07` AQ4) | `02 §6.4`, `07 §9.6`, `07 §3` | ✅ Grok — engine 404 tests, 99.2%; api 175, db 76 on PG 18.4; two mutation checks caught. GQ14 raised (1–2-letter answers) |
 | FU-2 | Review queue: group vocab by earliest unit (GQ11); `dueTotal` counts only servable cards (GQ12) | `07 §15` | ✅ Grok — db 72, api 173 tests on PG 18.4; two mutation checks caught |
 | FU-3 | Tokens: DSQ1–DSQ5 | `04 §3.4`, `§11.1` | ✅ Grok — gate 99/99, 0 known issues; tokens 70, ui 60, mobile 38 tests |
-| FU-4 | Auth: link Google after a password sign-in (AQ8), per-IP limits (AQ10), password min 8 (AQ11, contract), optional `platform` (AQ12, contract) | `05 §16` | supervisor (auth) |
+| FU-4 | Auth: link Google after a password sign-in (AQ8), per-IP limits (AQ10), password min 8 (AQ11, contract), optional `platform` (AQ12, contract) | `05 §16` | ✅ supervisor — API 204 tests on PG 18.4, 94.4%; link-guard mutation caught |
 | FU-5 | Migrations: FK indexes groups 1+2 (DBQ1), `quests.metric` CHECK + Zod enum (GQ10) | `06 §17`, `07 §15` | ✅ supervisor — `0006`, `0007`; `verify --strict` 14/14 on PG 18 (shimmed); db 74, api 173 tests |
 | FU-6 | Entitlements contract rewritten to `08 §6` (MQ10), then `T-056` | `08 §6` | supervisor (money) |
 

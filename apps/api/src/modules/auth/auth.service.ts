@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '@boro/learning-engine';
 import type {
+  Platform,
   AuthResponse,
   GoogleSignInRequest,
   GuestStartRequest,
@@ -16,6 +17,7 @@ import {
   findRefreshToken,
   findSessionUser,
   findUserByEmail,
+  linkIdentity,
   findUserById,
   findUserByIdentity,
   insertRefreshToken,
@@ -92,7 +94,7 @@ export class AuthService {
     this.throttle(this.guestPerIp.hit(ip, now));
 
     const existing = await this.findGuest(req.deviceInstallId);
-    if (existing !== null) return this.issueSession(existing.id, req.deviceInstallId, now);
+    if (existing !== null) return this.issueSession(existing.id, req, now);
 
     const created = await createAccount(this.db, {
       email: null,
@@ -106,12 +108,12 @@ export class AuthService {
       isGuest: true,
     });
     if (created.kind === 'created') {
-      return this.issueSession(created.userId, req.deviceInstallId, now);
+      return this.issueSession(created.userId, req, now);
     }
     // Two first launches raced on one install (a double tap, a retry): use the winner.
     const winner = await this.findGuest(req.deviceInstallId);
     if (winner === null) throw new AppError('INTERNAL', { detail: 'guest identity vanished' });
-    return this.issueSession(winner.id, req.deviceInstallId, now);
+    return this.issueSession(winner.id, req, now);
   }
 
   /**
@@ -138,7 +140,7 @@ export class AuthService {
         now,
       });
       if (upgraded.kind === 'upgraded') {
-        return this.issueSession(caller.userId, req.deviceInstallId, now);
+        return this.issueSession(caller.userId, req, now);
       }
       if (upgraded.kind === 'email_taken') throw new ConflictError('EMAIL_ALREADY_REGISTERED');
       // `not_guest`: the caller is a full account already — most likely a retry of an
@@ -154,7 +156,7 @@ export class AuthService {
       identity: { provider: 'email', providerUid: req.email },
     });
     if (created.kind === 'created') {
-      return this.issueSession(created.userId, req.deviceInstallId, now);
+      return this.issueSession(created.userId, req, now);
     }
 
     // A retried upgrade whose first response was lost: the email now belongs to the
@@ -164,7 +166,7 @@ export class AuthService {
       const owner = await findUserByEmail(this.db, req.email);
       if (owner?.id === caller.userId && (await verifyPassword(owner.passwordHash, req.password))) {
         assertUsable(owner);
-        return this.issueSession(owner.id, req.deviceInstallId, now);
+        return this.issueSession(owner.id, req, now);
       }
     }
     throw new ConflictError('EMAIL_ALREADY_REGISTERED');
@@ -187,7 +189,7 @@ export class AuthService {
     }
     this.failuresPerAccount.reset(req.email);
     assertUsable(user);
-    return this.issueSession(user.id, req.deviceInstallId, now);
+    return this.issueSession(user.id, req, now);
   }
 
   /**
@@ -219,7 +221,7 @@ export class AuthService {
     const existing = await findUserByIdentity(this.db, 'google', g.sub);
     if (existing !== null) {
       assertUsable(existing);
-      return this.issueSession(existing.id, req.deviceInstallId, now);
+      return this.issueSession(existing.id, req, now);
     }
 
     // A new account is keyed on the email, so Google must vouch for it — otherwise
@@ -241,11 +243,26 @@ export class AuthService {
         now,
       });
       if (upgraded.kind === 'upgraded') {
-        return this.issueSession(caller.userId, req.deviceInstallId, now);
+        return this.issueSession(caller.userId, req, now);
       }
       if (upgraded.kind === 'email_taken') {
-        // TODO(spec): the same linking question as below (`05 §16` AQ8).
+        // A guest cannot take over an existing account's email (DBQ6); the learner
+        // signs in with that account's password and links Google from there (AQ8).
         throw new ConflictError('EMAIL_ALREADY_REGISTERED');
+      }
+      if (upgraded.kind === 'not_guest') {
+        // `05 §16` AQ8 (founder, 2026-11-17): a learner signed in with their password
+        // links Google — the password proves the account, the ID token proves Google.
+        // Only to the account that owns Google's verified email (delegated to Claude):
+        // linking a different address would let one account collect another's sign-in.
+        const owner = await findUserByEmail(this.db, g.email);
+        if (owner === null || owner.id !== caller.userId) throw new ConflictError('CONFLICT');
+        if (
+          await linkIdentity(this.db, caller.userId, { provider: 'google', providerUid: g.sub })
+        ) {
+          return this.issueSession(caller.userId, req, now);
+        }
+        // Lost a race to another link of this identity: the ordinary path finds its owner.
       }
       // `not_guest` or `identity_taken`: another request got there first. The ordinary
       // path below finds whichever account now owns this Google identity.
@@ -269,20 +286,20 @@ export class AuthService {
       const winner = await findUserByIdentity(this.db, 'google', g.sub);
       if (winner !== null) {
         assertUsable(winner);
-        return this.issueSession(winner.id, req.deviceInstallId, now);
+        return this.issueSession(winner.id, req, now);
       }
       if (created.kind === 'identity_taken') {
         throw new AppError('INTERNAL', { detail: 'google identity vanished' });
       }
     }
     if (created.kind === 'email_taken') {
-      // TODO(spec): the email already has a password account. Linking automatically
-      // would hand that account to whoever registered the address first — and v0.1
-      // cannot verify emails (`20 §5`), so that may not be its owner. Refused until
-      // the founder decides the linking policy (`05 §16` AQ8).
+      // The email already has a password account. Linking automatically would hand
+      // that account to whoever registered the address first — v0.1 cannot verify
+      // emails (`20 §5`). `05 §16` AQ8: the client says "sign in with your password to
+      // connect Google", and the signed-in call above links it.
       throw new ConflictError('EMAIL_ALREADY_REGISTERED');
     }
-    return this.issueSession(created.userId, req.deviceInstallId, now);
+    return this.issueSession(created.userId, req, now);
   }
 
   /**
@@ -413,7 +430,7 @@ export class AuthService {
 
   private async issueSession(
     userId: string,
-    deviceInstallId: string,
+    device: { readonly deviceInstallId: string; readonly platform: Platform },
     now: number,
   ): Promise<AuthResponse> {
     const at = new Date(now).toISOString();
@@ -422,9 +439,10 @@ export class AuthService {
     const profile = await this.sessionUserRow(userId);
 
     const deviceId = await upsertDevice(this.db, {
-      installId: deviceInstallId,
+      installId: device.deviceInstallId,
       userId,
       seenAt: at,
+      platform: device.platform,
     });
     const familyId = randomUUID();
     const refreshToken = newRefreshToken();

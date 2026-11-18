@@ -68,22 +68,21 @@ export function createLimiter(rule: LimitRule): Limiter {
  * The auth throttles. `05 §7.3` asks for per-IP and per-account throttling against
  * credential stuffing but sets no figures.
  *
- * TODO(spec): these numbers are this implementation's conservative defaults, not a
- * documented decision — raised as `05 §16` AQ10. They are deliberately
- * generous to a real learner (a typo-prone sign-in on a shared phone) and tight
- * enough that a single IP cannot sweep a password list.
+ * `05 §16` AQ10 (founder, 2026-11-17): per-IP limits loosened for shared NAT —
+ * Bangladeshi carriers put many learners behind one address. The per-ACCOUNT limit
+ * is what stops a password sweep, and it stays at 5 failures per 15 minutes.
  */
 export const AUTH_LIMITS = {
   /** Sign-in attempts, success or not, from one IP. */
-  loginPerIp: { limit: 30, windowMs: 15 * 60_000 },
+  loginPerIp: { limit: 100, windowMs: 15 * 60_000 },
   /** FAILED sign-ins against one email, from anywhere. Success clears it. */
   failuresPerAccount: { limit: 5, windowMs: 15 * 60_000 },
   /** New accounts from one IP. A household or a campus shares one IP, so not 1. */
-  registerPerIp: { limit: 10, windowMs: 60 * 60_000 },
+  registerPerIp: { limit: 30, windowMs: 60 * 60_000 },
   /**
    * Guest starts from one IP (T-020). Looser than `registerPerIp`: a guest start is
    * every learner's FIRST launch, and a classroom or a carrier NAT launches together.
    * A retry for the same install returns the same guest, so it creates nothing.
    */
-  guestPerIp: { limit: 30, windowMs: 60 * 60_000 },
+  guestPerIp: { limit: 100, windowMs: 60 * 60_000 },
 } as const satisfies Record<string, LimitRule>;
