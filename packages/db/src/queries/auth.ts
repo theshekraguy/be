@@ -235,20 +235,30 @@ function isUniqueViolation(err: unknown, constraint: string): boolean {
  * that signs out of one account and into another moves to the new owner rather than
  * becoming a second row.
  *
- * `platform` is `'android'` because v0.1 ships on Android only (`20 §1`) and the
- * auth DTOs do not carry a platform. TODO(spec) `05 §16` AQ12: add it to the request contract
- * before an iOS or web client exists.
+ * `platform` comes from the request (`05 §16` AQ12), defaulting to `'android'` because
+ * v0.1 ships on Android only (`20 §1`). A device that reinstalls on another platform
+ * keeps its row and takes the new platform.
  */
 export async function upsertDevice(
   db: Database,
-  d: { readonly installId: string; readonly userId: string; readonly seenAt: string },
+  d: {
+    readonly installId: string;
+    readonly userId: string;
+    readonly seenAt: string;
+    readonly platform: 'android' | 'ios' | 'web';
+  },
 ): Promise<string> {
   const rows = await db
     .insert(devices)
-    .values({ installId: d.installId, userId: d.userId, platform: 'android', lastSeenAt: d.seenAt })
+    .values({
+      installId: d.installId,
+      userId: d.userId,
+      platform: d.platform,
+      lastSeenAt: d.seenAt,
+    })
     .onConflictDoUpdate({
       target: devices.installId,
-      set: { userId: d.userId, lastSeenAt: d.seenAt },
+      set: { userId: d.userId, lastSeenAt: d.seenAt, platform: d.platform },
     })
     .returning({ id: devices.id });
   const id = rows[0]?.id;
@@ -415,4 +425,21 @@ export async function findSessionUser(
     .where(eq(users.id, userId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/**
+ * Links a provider identity to an existing account (`05 §16` AQ8). False when that
+ * identity already belongs to someone — a race the caller resolves by looking it up.
+ */
+export async function linkIdentity(
+  db: Database,
+  userId: string,
+  identity: { readonly provider: IdentityProvider; readonly providerUid: string },
+): Promise<boolean> {
+  const rows = await db
+    .insert(authIdentities)
+    .values({ userId, provider: identity.provider, providerUid: identity.providerUid })
+    .onConflictDoNothing()
+    .returning({ id: authIdentities.id });
+  return rows.length > 0;
 }

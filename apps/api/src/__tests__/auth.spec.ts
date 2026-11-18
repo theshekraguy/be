@@ -13,6 +13,7 @@ import { AuthGuard, OptionalAuthGuard } from '../modules/auth/auth.guard.js';
 import { AuthService } from '../modules/auth/auth.service.js';
 import { AUTH_SERVICE } from '../modules/auth/auth.tokens.js';
 import { createTokenIssuer } from '../modules/auth/tokens.js';
+import { AUTH_LIMITS } from '../modules/auth/rate-limit.js';
 import { TEST_PRIVATE_KEY_PEM, generateRsaPem } from './keys.js';
 
 /**
@@ -219,7 +220,7 @@ describeDb('T-019 · auth against a real Postgres', () => {
       expect(res.json()).toMatchObject({ code: 'EMAIL_ALREADY_REGISTERED' });
     });
 
-    it('rejects a password under 10 characters with field paths, not prose', async () => {
+    it('rejects a password under 8 characters with field paths, not prose', async () => {
       const res = await post('/v1/auth/register', {
         email: freshEmail(),
         password: 'short',
@@ -233,8 +234,8 @@ describeDb('T-019 · auth against a real Postgres', () => {
     it('throttles account creation per IP', async () => {
       const ip = freshIp();
       const statuses: number[] = [];
-      // AUTH_LIMITS.registerPerIp is 10 an hour.
-      for (let i = 0; i < 11; i++) {
+      const limit = AUTH_LIMITS.registerPerIp.limit;
+      for (let i = 0; i <= limit; i++) {
         const res = await post(
           '/v1/auth/register',
           {
@@ -246,13 +247,13 @@ describeDb('T-019 · auth against a real Postgres', () => {
           { ip },
         );
         statuses.push(res.statusCode);
-        if (i === 10) {
+        if (i === limit) {
           expect(res.json()).toMatchObject({ code: 'RATE_LIMITED' });
           expect(res.json()['retryAfterSeconds']).toBeGreaterThan(0);
         }
       }
-      expect(statuses).toEqual([...Array<number>(10).fill(201), 429]);
-    });
+      expect(statuses).toEqual([...Array<number>(limit).fill(201), 429]);
+    }, 120_000);
   });
 
   // ─── login ───────────────────────────────────────────────────────────────────
@@ -525,7 +526,39 @@ describeDb('T-019 · auth against a real Postgres', () => {
       expect(res.json()).toMatchObject({ code: 'GOOGLE_TOKEN_INVALID' });
     });
 
-    it('does NOT link onto an existing password account (TODO(spec), 05 open questions)', async () => {
+    it('links Google to the account the learner is signed into with its password (AQ8)', async () => {
+      const a = await register();
+      const g = googleToken({ email: a.email });
+      const linked = await post(
+        '/v1/auth/google',
+        { idToken: g.token, deviceInstallId: randomUUID() },
+        { bearer: a.tokens.accessToken },
+      );
+      expect(linked.statusCode, linked.body).toBe(200);
+      expect(AuthResponse.parse(linked.json()).user.id).toBe(a.user.id);
+
+      // From now on Google alone signs into that same account.
+      const again = await post('/v1/auth/google', {
+        idToken: g.token,
+        deviceInstallId: randomUUID(),
+      });
+      expect(again.statusCode).toBe(200);
+      expect(AuthResponse.parse(again.json()).user.id).toBe(a.user.id);
+    });
+
+    it("refuses to link a Google account whose email is not the signed-in account's (AQ8)", async () => {
+      const a = await register();
+      const g = googleToken({});
+      const res = await post(
+        '/v1/auth/google',
+        { idToken: g.token, deviceInstallId: randomUUID() },
+        { bearer: a.tokens.accessToken },
+      );
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ code: 'CONFLICT' });
+    });
+
+    it('does NOT link onto an existing password account without its password (AQ8)', async () => {
       const a = await register();
       const g = googleToken({ email: a.email });
       const res = await post('/v1/auth/google', {
@@ -609,15 +642,15 @@ describeDb('T-019 · auth against a real Postgres', () => {
     it('throttles guest starts per IP', async () => {
       const ip = freshIp();
       const statuses: number[] = [];
-      // AUTH_LIMITS.guestPerIp is 30 an hour.
-      for (let i = 0; i < 31; i++) {
+      const limit = AUTH_LIMITS.guestPerIp.limit;
+      for (let i = 0; i <= limit; i++) {
         statuses.push(
           (await post('/v1/auth/guest', { deviceInstallId: randomUUID() }, { ip })).statusCode,
         );
       }
-      expect(statuses.slice(0, 30).every((s) => s === 200)).toBe(true);
-      expect(statuses[30]).toBe(429);
-    });
+      expect(statuses.slice(0, limit).every((s) => s === 200)).toBe(true);
+      expect(statuses[limit]).toBe(429);
+    }, 60_000);
   });
 
   describe('T-020 · upgrading a guest in place', () => {

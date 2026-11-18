@@ -77,7 +77,12 @@ describeDb('auth queries', () => {
     familyId: string = randomUUID(),
   ): Promise<{ token: string; familyId: string; deviceId: string; installId: string }> {
     const installId = randomUUID();
-    const deviceId = await upsertDevice(db, { installId, userId, seenAt: ISO() });
+    const deviceId = await upsertDevice(db, {
+      installId,
+      userId,
+      seenAt: ISO(),
+      platform: 'android',
+    });
     const token = randomUUID();
     await insertRefreshToken(db, {
       userId,
@@ -154,8 +159,18 @@ describeDb('auth queries', () => {
       const first = await newUser();
       const second = await newUser();
       const installId = randomUUID();
-      const a = await upsertDevice(db, { installId, userId: first, seenAt: ISO() });
-      const b = await upsertDevice(db, { installId, userId: second, seenAt: ISO() });
+      const a = await upsertDevice(db, {
+        installId,
+        userId: first,
+        seenAt: ISO(),
+        platform: 'android',
+      });
+      const b = await upsertDevice(db, {
+        installId,
+        userId: second,
+        seenAt: ISO(),
+        platform: 'ios',
+      });
       expect(b).toBe(a);
 
       const token = randomUUID();
