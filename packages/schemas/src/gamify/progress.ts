@@ -109,15 +109,24 @@ export const ClaimChestResponse = z.object({
 });
 export type ClaimChestResponse = z.infer<typeof ClaimChestResponse>;
 
+/**
+ * `03 GM-10`, T-039. `key` is the slug; the client localises `achievement.<key>.title`
+ * and `.desc` (I1 — the server never returns prose; `07 §15` GQ22).
+ */
 export const Achievement = z.object({
   id: Uuid,
   key: z.string().min(1),
-  title: LocalisedText,
-  description: LocalisedText,
+  category: z.enum(['learning', 'streak', 'social', 'forest', 'exam', 'exploration']),
+  tier: z.enum(['bronze', 'silver', 'gold']),
+  rewardPearls: z.number().int().min(0),
   /** I4: once unlocked, never revoked. */
   unlockedAt: IsoDateTime.nullable(),
-  tier: z.enum(['bronze', 'silver', 'gold']),
 });
+export type Achievement = z.infer<typeof Achievement>;
+
+/** `GET /v1/achievements`: every live achievement, unlocked or not, in display order. */
+export const AchievementsResponse = z.object({ achievements: z.array(Achievement) });
+export type AchievementsResponse = z.infer<typeof AchievementsResponse>;
 
 /**
  * The hilsha rank insignia — `04 §1.2.2`, `07 §4.7`.

@@ -104,6 +104,12 @@ export type {
 } from './queries/completion.js';
 export { findLearnerCard, findLiveExercise } from './queries/grade.js';
 export {
+  achievementSnapshot,
+  listAchievements,
+  unlockAchievements,
+} from './queries/achievements.js';
+export type { AchievementRow, UnlockArgs } from './queries/achievements.js';
+export {
   assignDailyQuests,
   claimDailyChest,
   markQuestsComplete,

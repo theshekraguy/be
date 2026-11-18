@@ -27,6 +27,8 @@ import {
   toEngineCard,
   toEngineStreak,
 } from '../learn/learn.service.js';
+import type { AchievementsService } from '../achievements/achievements.service.js';
+import { unlockAfterReward } from '../achievements/unlock.js';
 
 /**
  * `POST /v1/review/cards/{id}/grade` — ring 2.
@@ -40,6 +42,8 @@ export class GradeService {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
+    /** T-039. Optional so a test can build the service without achievements. */
+    private readonly achievements?: AchievementsService,
   ) {}
 
   async grade(
@@ -156,6 +160,8 @@ export class GradeService {
 
     const r = reward as ReviewReward | null;
     if (r === null) throw new AppError('INTERNAL', { detail: 'review reward was not decided' });
+
+    await unlockAfterReward(this.achievements, userId, at, req.tzOffsetMinutes);
 
     return parseOwnResponse(GradeCardResponse, {
       correct,

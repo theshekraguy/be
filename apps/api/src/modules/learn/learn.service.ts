@@ -65,6 +65,8 @@ import {
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
 import { ZodError, type ZodType } from 'zod';
 import { loadServableDue } from '../review/servable-due.js';
+import type { AchievementsService } from '../achievements/achievements.service.js';
+import { unlockAfterReward } from '../achievements/unlock.js';
 
 /**
  * Exercise types `answers` can grade today. A due card whose chosen exercise is
@@ -84,6 +86,8 @@ export class LearnService {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
+    /** T-039. Optional so a test can build the service without achievements. */
+    private readonly achievements?: AchievementsService,
   ) {}
 
   async createSession(
@@ -370,6 +374,13 @@ export class LearnService {
     const { result, state } = done;
     const s = result.streak;
 
+    const unlockedNow = await unlockAfterReward(
+      this.achievements,
+      userId,
+      new Date(completedAtMs).toISOString(),
+      req.tzOffsetMinutes,
+    );
+
     return parseOwnResponse(CompleteSessionResponse, {
       xp: result.xp,
       pearls: result.pearls.reduce((sum, p) => sum + p.amount, 0),
@@ -399,9 +410,9 @@ export class LearnService {
         wordsAddedToJournal: state.newlyMatured.map((m) => m.wordId),
         sealed: false,
       },
-      // T-038b and T-039 add these; nothing is tracked yet, so nothing progressed.
+      // P45: quest progress is read from `GET /v1/quests/today`.
       questProgress: [],
-      achievementsUnlocked: [],
+      achievementsUnlocked: unlockedNow,
       dailyGoal: {
         targetXp: result.goal.targetXp,
         earnedXp: result.goal.earnedXp,
