@@ -15,15 +15,19 @@ import { randomUUID } from 'expo-crypto';
 import {
   AuthResponse,
   CreateSessionResponse,
+  GradeCardResponse,
   Problem,
+  ReviewQueueResponse,
   SubmitAnswerResponse,
   TokenPair,
   type CreateSessionRequest,
+  type GradeCardRequest,
   type GuestStartRequest,
   type RefreshRequest,
   type SubmitAnswerRequest,
 } from '@boro/schemas';
 import { ApiError, isAuthRejection } from './errors';
+import { buildLearnerRequest } from './request';
 import type { AuthTransport } from '../auth/session';
 
 export { ApiError };
@@ -42,7 +46,9 @@ export interface ApiConfig {
 
 interface Call<T> {
   readonly path: string;
-  readonly body: unknown;
+  /** Absent means POST. GET is a read: no JSON body and no content-type. */
+  readonly method?: 'GET' | 'POST';
+  readonly body?: unknown;
   readonly parse: (value: unknown) => T;
   readonly idempotencyKey?: string;
   readonly accessToken?: string;
@@ -51,17 +57,14 @@ interface Call<T> {
 async function send<T>(baseUrl: string, timeoutMs: number, call: Call<T>): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const built = buildLearnerRequest(call);
 
   let res: Response;
   try {
     res = await fetch(`${baseUrl}${call.path}`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(call.accessToken !== undefined ? { authorization: `Bearer ${call.accessToken}` } : {}),
-        ...(call.idempotencyKey !== undefined ? { 'idempotency-key': call.idempotencyKey } : {}),
-      },
-      body: JSON.stringify(call.body),
+      method: built.method,
+      headers: built.headers,
+      ...(built.body !== undefined ? { body: built.body } : {}),
       signal: controller.signal,
     });
   } catch (err: unknown) {
@@ -121,6 +124,37 @@ export function authTransport(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): 
         parse: (v) => TokenPair.parse(v),
       }),
   };
+}
+
+/** `GET /v1/review/queue`. `limit` is omitted to take the server's default cap. */
+export function getReviewQueue(cfg: ApiConfig, limit?: number): Promise<ReviewQueueResponse> {
+  const path =
+    limit === undefined
+      ? '/v1/review/queue'
+      : `/v1/review/queue?${new URLSearchParams({ limit: String(limit) }).toString()}`;
+  return asLearner(cfg, {
+    method: 'GET',
+    path,
+    parse: (value) => ReviewQueueResponse.parse(value),
+  });
+}
+
+/**
+ * `POST /v1/review/cards/{id}/grade`. The key is the caller's, held across retries:
+ * minting it here would make a retry grade the card twice (`05 §4.3`).
+ */
+export function gradeCard(
+  cfg: ApiConfig,
+  cardId: string,
+  body: GradeCardRequest,
+  idempotencyKey: string,
+): Promise<GradeCardResponse> {
+  return asLearner(cfg, {
+    path: `/v1/review/cards/${encodeURIComponent(cardId)}/grade`,
+    body,
+    parse: (value) => GradeCardResponse.parse(value),
+    idempotencyKey,
+  });
 }
 
 export function createSession(

@@ -39,6 +39,7 @@ export const bn = {
   'lesson.correct': 'ঠিক আছে!',
   'lesson.correctAnswer': 'সঠিক উত্তর: {{answer}}',
   'lesson.wrong': 'এবার হলো না',
+  /** Shown under a miss. `{{answer}}` is the option's text, not its id. */
   /** `07 §3.3`: a typo is CORRECT. The copy must not read as a failure. */
   'lesson.almost': 'প্রায় ঠিক — বানানটা দেখে নাও',
   /** `07 §3.4`: a Bangla spelling variant is correct; note it, never penalise it. */
@@ -85,6 +86,8 @@ export const bn = {
   'review.todaysSet': 'আজকের {{count}}টা',
   'review.noneDue': 'আজ রিভিউ শেষ',
   'review.nextDue': 'পরের রিভিউ',
+  /** The session total on the calm done state. XP stays the loanword (`01 §9`). */
+  'review.sessionXp': 'এই সেশনে {{xp}} XP',
   'review.mistakeLedger': 'ভুলের খাতা',
   'review.mistakeGroup': '{{label}} — {{count}}টা',
 

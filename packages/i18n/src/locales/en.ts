@@ -75,6 +75,7 @@ export const en: Record<BnKey, string> = {
   'review.todaysSet': "Today's {{count}}",
   'review.nextDue': 'Next review',
   'review.noneDue': 'Reviews done for today',
+  'review.sessionXp': '{{xp}} XP this session',
   'review.mistakeLedger': 'Mistake ledger',
   'review.mistakeGroup': '{{label}} — {{count}}',
 
