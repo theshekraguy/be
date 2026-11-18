@@ -213,7 +213,7 @@ All of these were mine unless marked. Each has a test now.
 | ~~DBQ6~~ | — | ✅ Decided 2026-11-17: server-side guest upgraded in place; an existing account wins over a guest. Built in T-020 |
 | ~~AQ8–AQ12 (`05`)~~ | — | ✅ Decided 2026-11-17 (`05 §16`): link Google after one password sign-in; revoke-only until T-055 push; looser per-IP limits; password min 8, HIBP v0.2; optional `platform` field now. **All pending (FU-4)** |
 | ~~GQ11, GQ12, DBQ7~~ | — | ✅ Decided 2026-11-17: group vocab by earliest unit; badge counts only servable cards, orphans to T-072 (**FU-2**); DBQ7 fixed |
-| Doc wording | founder | `06 §0` lists five append-only ledgers, `CLAUDE.md §5` lists six; `11 §8.2` needs "(clientTs, id) order"; `PLAN.md §10`'s object counts are stale (DBQ3) |
+| ~~Doc wording~~ | — | ✅ Fixed 2026-11-18 (delegated to Claude): `06 §0` names all six append-only ledgers; `11 §8.2`, `22` and `CLAUDE.md §9` say "(clientTs, id) order"; `PLAN.md §10`'s counts (DBQ3) were already current |
 
 ---
 

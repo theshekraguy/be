@@ -308,7 +308,7 @@ everything else 70%.
 
 **Property tests (fast-check) are required**, not optional, for the invariants listed in `11 §8.2` — GP never
 negative and `sum(gp_events) === tree.gp`; XP idempotent under replay; a timezone change can neither mint nor
-destroy a streak day; replaying a review log in `clientTs` order reproduces the same card state; a `GOOD`
+destroy a streak day; replaying a review log in `(clientTs, id)` order reproduces the same card state; a `GOOD`
 rating never shortens an interval; θ stays in range and never moves more than `maxSessionDelta` in a session;
 wilt never touches GP, stage or journal; a word appears in at most one tree journal; a tournament draw is
 reproducible from `(seed, thetaBasis)` and identical for every player; the tournament rank comparator is a
