@@ -65,6 +65,20 @@ describe('tallyAnswers — 07 §9.1 combo', () => {
     expect(tallyAnswers(answers(false, false)).comboMultiplierAvg).toBe(1);
     expect(tallyAnswers([]).comboMultiplierAvg).toBe(1);
   });
+
+  it('reports the multiplier of the run still open', () => {
+    // Four at 1.0; the fifth correct steps to 1.05. The wrong answer that follows
+    // closes the run, so the answer in progress shows 1.0 again.
+    expect(tallyAnswers(answers(true, true, true, true)).currentComboMultiplier).toBe(1);
+    expect(tallyAnswers(answers(true, true, true, true, true)).currentComboMultiplier).toBeCloseTo(
+      1.05,
+      10,
+    );
+    expect(tallyAnswers(answers(true, true, true, true, true, false)).currentComboMultiplier).toBe(
+      1,
+    );
+    expect(tallyAnswers([]).currentComboMultiplier).toBe(1);
+  });
 });
 
 describe('completeLesson — XP', () => {

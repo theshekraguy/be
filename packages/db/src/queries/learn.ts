@@ -7,9 +7,10 @@
  * returned, in the order `CLAUDE.md §5` requires — **append the review, then derive
  * the card**.
  */
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { exercises, lessons, units } from '../schema/curriculum.js';
+import { heartsState } from '../schema/gamification.js';
 import { lessonSessions, srsCards, srsReviews } from '../schema/learning.js';
 
 export interface LessonRow {
@@ -18,6 +19,8 @@ export interface LessonRow {
   readonly slug: string;
   readonly currentVersion: number;
   readonly heartsEnabled: boolean;
+  /** `lessons.new_item_ratio`. The queue formula reads it; the column default is 0.7. */
+  readonly newItemRatio: number;
   readonly cefr: string;
 }
 
@@ -30,6 +33,7 @@ export async function findLiveLesson(db: Database, lessonId: string): Promise<Le
       slug: lessons.slug,
       currentVersion: lessons.currentVersion,
       heartsEnabled: lessons.heartsEnabled,
+      newItemRatio: lessons.newItemRatio,
       cefr: units.cefr,
     })
     .from(lessons)
@@ -83,6 +87,37 @@ export async function listLessonExercises(db: Database, lessonId: string): Promi
     .orderBy(asc(exercises.ordinal));
 }
 
+/**
+ * Exercises by id, including ones that belong to another lesson.
+ *
+ * A session queue mixes the lesson's items with due-card exercises (`07 §5.2`).
+ * An empty id list is not a query — `IN ()` is a syntax error, and it would mean
+ * every exercise.
+ */
+export async function listExercisesByIds(
+  db: Database,
+  ids: readonly string[],
+): Promise<ExerciseRow[]> {
+  const list = [...ids];
+  if (list.length === 0) return [];
+  return db
+    .select({
+      id: exercises.id,
+      type: exercises.type,
+      ordinal: exercises.ordinal,
+      payload: exercises.payload,
+      answerKey: exercises.answerKey,
+      skillId: exercises.skillId,
+      wordId: exercises.wordId,
+      senseId: exercises.senseId,
+      irtDifficulty: exercises.irtDifficulty,
+      irtDiscrimination: exercises.irtDiscrimination,
+      medianElapsedMs: exercises.medianElapsedMs,
+    })
+    .from(exercises)
+    .where(inArray(exercises.id, list));
+}
+
 export interface NewSession {
   readonly userId: string;
   readonly lessonId: string;
@@ -90,6 +125,8 @@ export interface NewSession {
   readonly mode: 'normal' | 'practice' | 'legendary' | 'lab' | 'review' | 'journey';
   readonly itemCount: number;
   readonly srsInjected: number;
+  /** Exercise ids in queue order. Omitted leaves the column null (sessions from before 0009). */
+  readonly itemIds?: readonly string[];
   readonly startedAt: string;
   readonly clientTzOffsetMinutes: number;
 }
@@ -105,6 +142,8 @@ export interface SessionRow {
   readonly heartsLost: number;
   readonly correctCount: number;
   readonly itemCount: number;
+  /** Null on a session created before `0009`. Those are judged by the lesson's exercises. */
+  readonly itemIds: readonly string[] | null;
 }
 
 export async function createLessonSession(db: Database, s: NewSession): Promise<SessionRow> {
@@ -117,6 +156,7 @@ export async function createLessonSession(db: Database, s: NewSession): Promise<
       mode: s.mode,
       itemCount: s.itemCount,
       srsInjected: s.srsInjected,
+      ...(s.itemIds !== undefined ? { itemIds: [...s.itemIds] } : {}),
       startedAt: s.startedAt,
       clientTzOffsetMinutes: s.clientTzOffsetMinutes,
     })
@@ -308,6 +348,76 @@ export async function recordReview(
 
     return { reviewId };
   });
+}
+
+/**
+ * Ratings recorded for this session, oldest first.
+ *
+ * The combo (`07 §9.1`) is the run still open at the end of this list. The same
+ * order is what `complete` tallies, so an answer and the lesson that contains it
+ * agree on which attempt came first.
+ */
+export async function listSessionRatings(
+  db: Database,
+  userId: string,
+  sessionId: string,
+): Promise<readonly { readonly rating: number }[]> {
+  return db
+    .select({ rating: srsReviews.rating })
+    .from(srsReviews)
+    .where(and(eq(srsReviews.userId, userId), eq(srsReviews.sessionId, sessionId)))
+    .orderBy(asc(srsReviews.reviewedAt), asc(srsReviews.id));
+}
+
+export interface HeartsRow {
+  readonly hearts: number;
+  readonly lastRefillAt: string;
+  readonly unlimitedUntil: string | null;
+}
+
+/**
+ * The learner's hearts row, created the first time anything needs it.
+ *
+ * The table default is 5 (`02 §5.4`). `lastRefillAt` is the caller's clock, not
+ * the database's, so a refill computed by the engine starts from the same instant
+ * the row was born. A row that already exists is left alone — a second call must
+ * not hand the learner a fresh set of hearts.
+ */
+export async function ensureHeartsState(
+  db: Database,
+  userId: string,
+  now: string,
+): Promise<HeartsRow> {
+  await db.insert(heartsState).values({ userId, lastRefillAt: now }).onConflictDoNothing();
+  const rows = await db
+    .select({
+      hearts: heartsState.hearts,
+      lastRefillAt: heartsState.lastRefillAt,
+      unlimitedUntil: heartsState.unlimitedUntil,
+    })
+    .from(heartsState)
+    .where(eq(heartsState.userId, userId))
+    .limit(1);
+  const row = rows[0];
+  if (row === undefined) throw new Error('hearts_state insert returned no row');
+  return row;
+}
+
+/** Persists what `spendHeart` decided. Hearts are mutable; the review ledger is not. */
+export async function saveHeartsState(
+  db: Database,
+  userId: string,
+  state: HeartsRow,
+): Promise<void> {
+  await db
+    .update(heartsState)
+    .set({
+      hearts: state.hearts,
+      lastRefillAt: state.lastRefillAt,
+      unlimitedUntil: state.unlimitedUntil,
+      updatedAt: state.lastRefillAt,
+    })
+    .where(eq(heartsState.userId, userId));
 }
 
 /** Session counters. `heartsLost` and `correctCount` only ever go up. */

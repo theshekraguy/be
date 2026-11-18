@@ -2,16 +2,22 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Database } from '../client.js';
 import { SEED_IDS, seedLearner, seedMvp } from '../seed/mvp.js';
+import { seedLiveLesson, setAccountCreatedAt } from '../seed/session.js';
+import { findUserById } from '../queries/auth.js';
 import {
   bumpSessionCounters,
   createLessonSession,
+  ensureHeartsState,
   findLiveLesson,
   findOpenSession,
   findOrCreateCard,
   learnerCards,
   learnerReviews,
+  listExercisesByIds,
   listLessonExercises,
+  listSessionRatings,
   recordReview,
+  saveHeartsState,
 } from '../queries/learn.js';
 
 /**
@@ -56,6 +62,7 @@ describeDb('learn queries', () => {
       expect(lesson?.id).toBe(SEED_IDS.lesson);
       expect(lesson?.cefr).toBe('A1');
       expect(lesson?.currentVersion).toBeGreaterThan(0);
+      expect(lesson?.newItemRatio).toBeCloseTo(0.7, 5);
     });
 
     it('returns null for a lesson that does not exist', async () => {
@@ -94,6 +101,8 @@ describeDb('learn queries', () => {
       // Another learner gets null rather than a row they could then act on.
       const other = await seedLearner(db, randomUUID());
       expect(await findOpenSession(db, session.id, other)).toBeNull();
+      // Omitted `itemIds` stays null: a session from before 0009.
+      expect((await findOpenSession(db, session.id, userId))?.itemIds).toBeNull();
     });
 
     it('only ever increases its counters', async () => {
@@ -293,6 +302,121 @@ describeDb('learn queries', () => {
         -3,
       );
       expect(await learnerReviews(db, userId)).toHaveLength(2);
+    });
+
+    it('stores the queue and reads its ratings back in order', async () => {
+      const userId = await freshLearner();
+      const queue = [SEED_IDS.exercise, SEED_IDS.unsupportedExercise];
+      const session = await createLessonSession(db, {
+        userId,
+        lessonId: SEED_IDS.lesson,
+        lessonVersion: 1,
+        mode: 'normal',
+        itemCount: 2,
+        srsInjected: 0,
+        itemIds: queue,
+        startedAt: ISO(),
+        clientTzOffsetMinutes: 360,
+      });
+      expect(session.itemIds).toEqual(queue);
+      expect((await findOpenSession(db, session.id, userId))?.itemIds).toEqual(queue);
+
+      const card = await findOrCreateCard(
+        db,
+        {
+          userId,
+          targetType: 'word_sense',
+          wordSenseId: SEED_IDS.sense,
+          skillId: null,
+          direction: 'recognition',
+        },
+        ISO(),
+      );
+      const write = async (reviewedAt: string, rating: number): Promise<void> => {
+        await recordReview(
+          db,
+          {
+            cardId: card.id,
+            userId,
+            rating,
+            stateBefore: 'new',
+            stabilityBefore: null,
+            difficultyBefore: null,
+            stabilityAfter: 1,
+            difficultyAfter: 5,
+            elapsedDays: 0,
+            scheduledDays: 1,
+            dueAfter: ISO(Date.now() + 86_400_000),
+            elapsedMs: 1000,
+            exerciseId: SEED_IDS.exercise,
+            sessionId: session.id,
+            reviewedAt,
+            idempotencyKey: randomUUID(),
+          },
+          {
+            state: 'learning',
+            stability: 1,
+            difficulty: 5,
+            dueAt: ISO(Date.now() + 86_400_000),
+            lastReviewAt: reviewedAt,
+            reps: 1,
+            lapses: 0,
+            elapsedDays: 0,
+            scheduledDays: 1,
+            learningSteps: 0,
+            maturedNow: false,
+          },
+        );
+      };
+      await write(ISO(Date.now() - 5_000), 1);
+      await write(ISO(), 3);
+      const ratings = await listSessionRatings(db, userId, session.id);
+      expect(ratings.map((row) => row.rating)).toEqual([1, 3]);
+    });
+  });
+
+  describe('exercises by id and hearts', () => {
+    it('loads the asked-for exercises and nothing for an empty list', async () => {
+      expect(await listExercisesByIds(db, [])).toEqual([]);
+      const rows = await listExercisesByIds(db, [SEED_IDS.exercise]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.id).toBe(SEED_IDS.exercise);
+      expect(rows[0]?.answerKey).toMatchObject({ correct: 'a' });
+    });
+
+    it('creates hearts at 5 and does not refill them on a second read', async () => {
+      const userId = await freshLearner();
+      const first = await ensureHeartsState(db, userId, ISO(Date.now() - 60_000));
+      expect(first.hearts).toBe(5);
+      await saveHeartsState(db, userId, {
+        hearts: 2,
+        lastRefillAt: ISO(),
+        unlimitedUntil: null,
+      });
+      const again = await ensureHeartsState(db, userId, ISO());
+      expect(again.hearts).toBe(2);
+    });
+
+    it('ages an account only through the helper', async () => {
+      const userId = await freshLearner();
+      const createdAt = '2026-01-01T00:00:00.000Z';
+      await setAccountCreatedAt(db, userId, createdAt);
+      const stored = (await findUserById(db, userId))?.createdAt;
+      expect(stored).toBeDefined();
+      expect(Date.parse(stored ?? '')).toBe(Date.parse(createdAt));
+    });
+
+    it('seeds a lesson whose items are the live exercises, in order', async () => {
+      const { lessonId, exerciseIds } = await seedLiveLesson(db, {
+        unitId: SEED_IDS.unit,
+        exerciseCount: 3,
+        newItemRatio: 0.5,
+      });
+      const lesson = await findLiveLesson(db, lessonId);
+      expect(lesson?.newItemRatio).toBeCloseTo(0.5, 5);
+      const rows = await listLessonExercises(db, lessonId);
+      expect(rows.map((row) => row.id)).toEqual([...exerciseIds]);
+      expect(rows.map((row) => row.ordinal)).toEqual([1, 2, 3]);
     });
   });
 

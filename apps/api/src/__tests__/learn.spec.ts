@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Module, VersioningType } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { systemClock } from '@boro/learning-engine';
+import { systemClock, C } from '@boro/learning-engine';
 import {
   AuthResponse,
   CompleteSessionResponse,
@@ -14,10 +14,18 @@ import {
   SEED_IDS,
   cardTargets,
   createDb,
+  createLessonSession,
+  findOpenSession,
   learnerCards,
   learnerRewardTotals,
   learnerReviews,
+  saveHeartsState,
+  seedLiveLesson,
   seedMvp,
+  seedReviewCard,
+  seedReviewExercise,
+  seedReviewSense,
+  setAccountCreatedAt,
   type Database,
 } from '@boro/db';
 import { randomUUID } from 'node:crypto';
@@ -688,6 +696,328 @@ describeDb('T-008 · one exercise end to end', () => {
         payload: completeBody(),
       });
       expect(res.statusCode).toBe(401);
+    });
+  });
+
+  describe('T-026a · SRS injection, hearts and combo', () => {
+    const MCQ = {
+      skillKey: 'vocabulary',
+      prompt: { bn: 'কোনটি?', en: 'Which one?' },
+      options: [
+        { id: 'a', text: 'Hilsa' },
+        { id: 'b', text: 'Prawn' },
+        { id: 'c', text: 'Carp' },
+      ],
+    };
+
+    const daysAgo = (days: number): string =>
+      new Date(Date.now() - days * 86_400_000).toISOString();
+
+    async function seedDueMcq(dueAt: string): Promise<{ cardId: string; exerciseId: string }> {
+      const { senseId } = await seedReviewSense(db);
+      const exerciseId = randomUUID();
+      await seedReviewExercise(db, {
+        id: exerciseId,
+        type: 'mcq_text',
+        senseId,
+        payload: MCQ,
+        answerKey: { exerciseId, type: 'mcq_text', correct: 'a', alternates: [] },
+      });
+      const cardId = await seedReviewCard(db, {
+        userId: LEARNER,
+        wordSenseId: senseId,
+        state: 'review',
+        dueAt,
+        scheduledDays: 3,
+        reps: 1,
+        direction: 'recognition',
+      });
+      return { cardId, exerciseId };
+    }
+
+    async function openLesson(lessonId: string): Promise<CreateSessionResponse> {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/learn/lesson-sessions',
+        headers: headers(),
+        payload: {
+          lessonId,
+          mode: 'normal',
+          clientStartedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+        },
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      return CreateSessionResponse.parse(res.json());
+    }
+
+    async function submit(
+      sessionId: string,
+      itemId: string,
+      optionId: string,
+      attemptNo = 1,
+      key: string = randomUUID(),
+    ) {
+      const payload = { ...answerBody(optionId), itemId, attemptNo };
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/answers`,
+        headers: headers(key),
+        payload,
+      });
+      return { res, payload, key };
+    }
+
+    it('injects the most overdue gradeable card and stores the queue', async () => {
+      const now = Date.now();
+      const oldest = await seedDueMcq(new Date(now - 3 * 3_600_000).toISOString());
+      await seedDueMcq(new Date(now - 2 * 3_600_000).toISOString());
+      await seedDueMcq(new Date(now - 3_600_000).toISOString());
+
+      const session = await createSession();
+      expect(session.srsInjected).toBe(1);
+      expect(session.items.map((item) => item.source)).toEqual(['new', 'srs_due', 'new']);
+      expect(session.items[0]?.itemId).toBe(SEED_IDS.exercise);
+      expect(session.items[1]?.itemId).toBe(oldest.exerciseId);
+      expect(session.items[1]?.srsCardId).toBe(oldest.cardId);
+      expect(session.items[2]?.itemId).toBe(SEED_IDS.unsupportedExercise);
+
+      const stored = await findOpenSession(db, session.sessionId, LEARNER);
+      expect(stored?.itemIds).toEqual(session.items.map((item) => item.itemId));
+    });
+
+    it('keeps a lesson with no due cards as its own items', async () => {
+      const session = await createSession();
+      expect(session.srsInjected).toBe(0);
+      expect(session.items).toHaveLength(2);
+      expect(session.items.every((item) => item.source === 'new')).toBe(true);
+    });
+
+    it('does not inject a due card whose exercise is not mcq_text', async () => {
+      const { senseId } = await seedReviewSense(db);
+      await seedReviewExercise(db, { type: 'type_translate_en', senseId, payload: {} });
+      await seedReviewCard(db, {
+        userId: LEARNER,
+        wordSenseId: senseId,
+        state: 'review',
+        dueAt: new Date(Date.now() - 3_600_000).toISOString(),
+        scheduledDays: 3,
+        reps: 1,
+      });
+      const session = await createSession();
+      expect(session.srsInjected).toBe(0);
+      expect(session.items).toHaveLength(2);
+    });
+
+    it('clamps injected reviews so the queue never passes 18', async () => {
+      const { lessonId, exerciseIds } = await seedLiveLesson(db, {
+        unitId: SEED_IDS.unit,
+        exerciseCount: 17,
+      });
+      await seedDueMcq(new Date(Date.now() - 2 * 3_600_000).toISOString());
+      await seedDueMcq(new Date(Date.now() - 3_600_000).toISOString());
+
+      const session = await openLesson(lessonId);
+      expect(session.srsInjected).toBe(1);
+      expect(session.items).toHaveLength(18);
+      expect(session.items[0]?.itemId).toBe(exerciseIds[0]);
+      expect(session.items[17]?.itemId).toBe(exerciseIds[16]);
+      expect(
+        session.items.filter((item) => item.source === 'new').map((item) => item.itemId),
+      ).toEqual([...exerciseIds]);
+    });
+
+    it('rejects an item that is not in the stored queue', async () => {
+      const session = await createSession();
+      const { senseId } = await seedReviewSense(db);
+      const outsider = await seedReviewExercise(db, {
+        type: 'mcq_text',
+        senseId,
+        payload: MCQ,
+        answerKey: { exerciseId: randomUUID(), type: 'mcq_text', correct: 'a', alternates: [] },
+      });
+      const { res } = await submit(session.sessionId, outsider, 'a');
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toMatchObject({ code: 'SESSION_ITEM_NOT_IN_QUEUE' });
+    });
+
+    it('grades a review item that was injected into the queue', async () => {
+      const due = await seedDueMcq(new Date(Date.now() - 3_600_000).toISOString());
+      const session = await createSession();
+      const item = session.items.find((candidate) => candidate.source === 'srs_due');
+      expect(item?.itemId).toBe(due.exerciseId);
+
+      const { res } = await submit(session.sessionId, due.exerciseId, 'a');
+      expect(res.statusCode, res.body).toBe(201);
+      expect(SubmitAnswerResponse.parse(res.json()).correct).toBe(true);
+      const reviews = await learnerReviews(db, LEARNER);
+      expect(reviews.map((review) => review.exerciseId)).toContain(due.exerciseId);
+    });
+
+    it('falls back to the lesson exercises when item_ids was never stored', async () => {
+      const session = await createLessonSession(db, {
+        userId: LEARNER,
+        lessonId: SEED_IDS.lesson,
+        lessonVersion: 1,
+        mode: 'normal',
+        itemCount: 2,
+        srsInjected: 0,
+        startedAt: new Date().toISOString(),
+        clientTzOffsetMinutes: 360,
+      });
+      const { res } = await submit(session.id, SEED_IDS.exercise, 'a');
+      expect(res.statusCode, res.body).toBe(201);
+
+      const outsider = randomUUID();
+      const missing = await submit(session.id, outsider, 'a');
+      expect(missing.res.statusCode).toBe(422);
+      expect(missing.res.json()).toMatchObject({ code: 'SESSION_ITEM_NOT_IN_QUEUE' });
+    });
+
+    it('loses a heart on the second wrong answer once the account is past the grace', async () => {
+      await setAccountCreatedAt(db, LEARNER, daysAgo(4));
+      const session = await createSession();
+      expect(session.hearts).toMatchObject({ enabled: true, hearts: 5 });
+
+      const first = await submit(session.sessionId, SEED_IDS.exercise, 'b', 1);
+      expect(first.res.statusCode, first.res.body).toBe(201);
+      expect(SubmitAnswerResponse.parse(first.res.json()).hearts.hearts).toBe(5);
+      expect((await findOpenSession(db, session.sessionId, LEARNER))?.heartsLost).toBe(0);
+
+      const second = await submit(session.sessionId, SEED_IDS.exercise, 'b', 2);
+      expect(second.res.statusCode, second.res.body).toBe(201);
+      expect(SubmitAnswerResponse.parse(second.res.json()).hearts.hearts).toBe(4);
+      expect((await findOpenSession(db, session.sessionId, LEARNER))?.heartsLost).toBe(1);
+    });
+
+    it('does not spend a heart for an account younger than the grace period', async () => {
+      await setAccountCreatedAt(db, LEARNER, daysAgo(2));
+      const session = await createSession();
+      expect(session.hearts.enabled).toBe(false);
+
+      const answered = await submit(session.sessionId, SEED_IDS.exercise, 'b', 2);
+      expect(answered.res.statusCode, answered.res.body).toBe(201);
+      const body = SubmitAnswerResponse.parse(answered.res.json());
+      expect(body.hearts).toMatchObject({ enabled: false, hearts: null });
+      expect((await findOpenSession(db, session.sessionId, LEARNER))?.heartsLost).toBe(0);
+    });
+
+    it('refuses OUT_OF_HEARTS before recording anything', async () => {
+      await setAccountCreatedAt(db, LEARNER, daysAgo(4));
+      const session = await createSession();
+      await saveHeartsState(db, LEARNER, {
+        hearts: 0,
+        lastRefillAt: new Date().toISOString(),
+        unlimitedUntil: null,
+      });
+
+      const { res } = await submit(session.sessionId, SEED_IDS.exercise, 'a');
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchObject({ code: 'OUT_OF_HEARTS' });
+      expect(await learnerReviews(db, LEARNER)).toHaveLength(0);
+    });
+
+    it('does not refuse when a refill has restored a heart', async () => {
+      await setAccountCreatedAt(db, LEARNER, daysAgo(4));
+      const session = await createSession();
+      await saveHeartsState(db, LEARNER, {
+        hearts: 0,
+        lastRefillAt: new Date(Date.now() - C.hearts.refillMs).toISOString(),
+        unlimitedUntil: null,
+      });
+      const { res } = await submit(session.sessionId, SEED_IDS.exercise, 'a');
+      expect(res.statusCode, res.body).toBe(201);
+    });
+
+    it('does not spend a second heart when the same answer is replayed', async () => {
+      await setAccountCreatedAt(db, LEARNER, daysAgo(4));
+      const session = await createSession();
+      const key = randomUUID();
+      const first = await submit(session.sessionId, SEED_IDS.exercise, 'b', 2, key);
+      expect(SubmitAnswerResponse.parse(first.res.json()).hearts.hearts).toBe(4);
+
+      const replay = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${session.sessionId}/answers`,
+        headers: headers(key),
+        payload: first.payload,
+      });
+      expect(replay.statusCode).toBe(first.res.statusCode);
+      expect(SubmitAnswerResponse.parse(replay.json()).hearts.hearts).toBe(4);
+      expect(await learnerReviews(db, LEARNER)).toHaveLength(1);
+      expect((await findOpenSession(db, session.sessionId, LEARNER))?.heartsLost).toBe(1);
+    });
+
+    it('resets the combo when a wrong answer ends the run', async () => {
+      const session = await createSession();
+      let last = 1;
+      for (let i = 0; i < 5; i++) {
+        const { res } = await submit(session.sessionId, SEED_IDS.exercise, 'a');
+        expect(res.statusCode, res.body).toBe(201);
+        last = SubmitAnswerResponse.parse(res.json()).comboMultiplier;
+      }
+      expect(last).toBeCloseTo(1.05, 5);
+
+      const wrong = await submit(session.sessionId, SEED_IDS.exercise, 'b');
+      expect(SubmitAnswerResponse.parse(wrong.res.json()).comboMultiplier).toBe(1);
+    });
+
+    it('counts an injected review toward completion', async () => {
+      const { lessonId, exerciseIds } = await seedLiveLesson(db, {
+        unitId: SEED_IDS.unit,
+        exerciseCount: 2,
+      });
+      const due = await seedDueMcq(new Date(Date.now() - 3_600_000).toISOString());
+      const session = await openLesson(lessonId);
+      expect(session.srsInjected).toBe(1);
+      expect(session.items).toHaveLength(3);
+
+      for (const itemId of exerciseIds) {
+        const { res } = await submit(session.sessionId, itemId, 'a');
+        expect(res.statusCode, res.body).toBe(201);
+      }
+      const early = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${session.sessionId}/complete`,
+        headers: headers(randomUUID()),
+        payload: {
+          clientCompletedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+          answers: [
+            {
+              itemId: exerciseIds[0],
+              correct: true,
+              attempts: 1,
+              elapsedMs: 2400,
+              skillKey: 'vocabulary',
+            },
+          ],
+        },
+      });
+      expect(early.statusCode).toBe(422);
+      expect(early.json()).toMatchObject({ code: 'SESSION_INCOMPLETE' });
+
+      const review = await submit(session.sessionId, due.exerciseId, 'a');
+      expect(review.res.statusCode, review.res.body).toBe(201);
+      const done = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${session.sessionId}/complete`,
+        headers: headers(randomUUID()),
+        payload: {
+          clientCompletedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+          answers: [
+            {
+              itemId: due.exerciseId,
+              correct: true,
+              attempts: 1,
+              elapsedMs: 2400,
+              skillKey: 'vocabulary',
+            },
+          ],
+        },
+      });
+      expect(done.statusCode, done.body).toBe(200);
     });
   });
 });

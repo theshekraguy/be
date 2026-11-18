@@ -38,10 +38,8 @@ export class LearnController {
     @CurrentLearner() learner: AuthenticatedLearner,
     @Body(new ZodValidationPipe(CreateSessionRequest)) body: CreateSessionRequest,
   ): Promise<CreateSessionResponse> {
-    // Account age decides the hearts grace (`02 §5.4`). Hearts are not persisted
-    // until T-026, and `answers` always reports them off, so every learner is
-    // treated as new here too: the two responses agree, and it never costs a heart.
-    return this.learn.createSession(learner.userId, 0, body);
+    // Whole days from this timestamp decide the hearts grace (`02 §5.4`).
+    return this.learn.createSession(learner.userId, learner.createdAt, body);
   }
 
   /**
@@ -57,7 +55,7 @@ export class LearnController {
     @Param('sessionId') sessionId: string,
     @Body(new ZodValidationPipe(SubmitAnswerRequest)) body: SubmitAnswerRequest,
   ): Promise<SubmitAnswerResponse> {
-    return this.learn.submitAnswer(learner.userId, sessionId, body, key ?? null);
+    return this.learn.submitAnswer(learner.userId, sessionId, body, key ?? null, learner.createdAt);
   }
 
   /**

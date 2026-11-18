@@ -8,6 +8,7 @@ import {
   localDate,
   localDateOf,
   startOfLocalDayUtc,
+  wholeDaysElapsed,
 } from '../localDay.js';
 import { fixedClock, systemClock } from '../../clock.js';
 
@@ -132,5 +133,28 @@ describe('checkOffsetJump — 07 §9.3 anti-abuse', () => {
       { utcMs: t + 5000, tzOffsetMinutes: 0 },
     );
     expect(j.elapsedMs).toBe(5000);
+  });
+});
+
+describe('wholeDaysElapsed — hearts grace day boundaries', () => {
+  const T0 = Date.parse('2026-01-01T00:00:00.000Z');
+  const DAY = 86_400_000;
+
+  it('does not count a partial day, and counts the instant the next day completes', () => {
+    expect(wholeDaysElapsed(T0, T0)).toBe(0);
+    expect(wholeDaysElapsed(T0, T0 + DAY - 1)).toBe(0);
+    expect(wholeDaysElapsed(T0, T0 + DAY)).toBe(1);
+  });
+
+  it('crosses the 3-day hearts grace on the exact boundary', () => {
+    // `heartsEnabled` is `accountAgeDays >= 3`. One millisecond early is still day 2.
+    expect(wholeDaysElapsed(T0, T0 + 3 * DAY - 1)).toBe(2);
+    expect(wholeDaysElapsed(T0, T0 + 3 * DAY)).toBe(3);
+    expect(wholeDaysElapsed(T0, T0 + 4 * DAY - 1)).toBe(3);
+  });
+
+  it('is 0 when the clock sits at or before the start', () => {
+    expect(wholeDaysElapsed(T0, T0 - 1)).toBe(0);
+    expect(wholeDaysElapsed(T0, T0 - DAY)).toBe(0);
   });
 });

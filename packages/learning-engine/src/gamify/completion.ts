@@ -31,6 +31,12 @@ export interface AnswerTally {
    */
   readonly comboMultiplierAvg: number;
   readonly maxCombo: number;
+  /**
+   * The multiplier of the run still open at the end of the list. One wrong answer
+   * resets it to 1.0. This is what an in-progress answer shows; `comboMultiplierAvg`
+   * is what a completed lesson pays.
+   */
+  readonly currentComboMultiplier: number;
 }
 
 /** `07 §9.1`'s combo, walked over the answers: one wrong resets it to 1.0. */
@@ -56,6 +62,7 @@ export function tallyAnswers(answers: readonly RecordedAnswer[]): AnswerTally {
     mistakes,
     comboMultiplierAvg: itemsCorrect === 0 ? 1 : multiplierSum / itemsCorrect,
     maxCombo,
+    currentComboMultiplier: comboMultiplier(run),
   };
 }
 
