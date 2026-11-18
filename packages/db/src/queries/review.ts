@@ -9,13 +9,24 @@
  * - `srs_cards_due_idx (user_id, due_at) WHERE state IN ('learning','review','relearning')`
  * - `srs_cards_new_idx (user_id, created_at) WHERE state = 'new'`
  * - `exercises_skill_idx (skill_id) WHERE status = 'live'`
+ * - `word_senses` primary key, then `lessons` and `units` primary keys, for the
+ *   earliest-unit lookup (`listEarliestUnitsForSenses`)
  *
- * There is no index on `exercises.sense_id`, and none on `srs_cards.introduced_at`.
- * Both are listed under Questions in the T-030a report. No migration in this task.
+ * - `exercises_sense_id_fk_idx`, `lesson_words_sense_id_fk_idx` and
+ *   `lesson_words_word_id_fk_idx`, from `migrations/0006_fk_indexes.sql` (DBQ1)
+ *
+ * There is still no index on `srs_cards.introduced_at` (T-030a).
  */
-import { and, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../client.js';
-import { exercises, skills } from '../schema/curriculum.js';
+import {
+  exercises,
+  lessonWords,
+  lessons,
+  skills,
+  units,
+  wordSenses,
+} from '../schema/curriculum.js';
 import { userProfiles, users } from '../schema/identity.js';
 import { srsCards } from '../schema/learning.js';
 
@@ -222,4 +233,54 @@ function targetClause(senseIds: string[], skillIds: string[]): SQL {
   }
   if (senseIds.length > 0) return inArray(exercises.senseId, senseIds);
   return inArray(exercises.skillId, skillIds);
+}
+
+/**
+ * Earliest live unit that introduces each sense (`07 §15` GQ11).
+ *
+ * "Introduces" is a `lesson_words` row with `role = 'teaches'` whose lesson and
+ * unit are both `live`. The row matches when `sense_id` is this sense, or when
+ * `sense_id` is null and `word_id` is the sense's word — the lesson teaches the
+ * word without naming a sense. Earliest is the lowest `units.ordinal`, then the
+ * lowest `units.id`. A sense with no such row is absent, not mapped to null.
+ *
+ * One round trip. An empty id list is not a query — `IN ()` is a syntax error,
+ * and it would mean "every sense".
+ *
+ * The sense ids hit `word_senses`' primary key; the join into `lesson_words` uses
+ * its `sense_id` and `word_id` FK indexes (`0006`); `lessons` and `units` are
+ * primary-key lookups.
+ */
+export async function listEarliestUnitsForSenses(
+  db: Database,
+  senseIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const ids = [...senseIds];
+  if (ids.length === 0) return new Map();
+
+  const wordLevel = and(isNull(lessonWords.senseId), eq(lessonWords.wordId, wordSenses.wordId));
+  if (wordLevel === undefined) throw new Error('earliest-unit word match was empty');
+  const match = or(eq(lessonWords.senseId, wordSenses.id), wordLevel);
+  if (match === undefined) throw new Error('earliest-unit match clause was empty');
+
+  const rows = await db
+    .selectDistinctOn([wordSenses.id], {
+      senseId: wordSenses.id,
+      unitId: units.id,
+    })
+    .from(wordSenses)
+    .innerJoin(lessonWords, match)
+    .innerJoin(lessons, eq(lessons.id, lessonWords.lessonId))
+    .innerJoin(units, eq(units.id, lessons.unitId))
+    .where(
+      and(
+        inArray(wordSenses.id, ids),
+        eq(lessonWords.role, 'teaches'),
+        eq(lessons.status, 'live'),
+        eq(units.status, 'live'),
+      ),
+    )
+    .orderBy(asc(wordSenses.id), asc(units.ordinal), asc(units.id));
+
+  return new Map(rows.map((row) => [row.senseId, row.unitId]));
 }
