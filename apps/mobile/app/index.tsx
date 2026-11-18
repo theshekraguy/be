@@ -41,6 +41,10 @@ export default function Home(): React.ReactElement {
           <Link href={`/lesson/${SEED_LESSON_ID}`} asChild>
             <Button variant="slab" size="lg" label={t('lesson.start')} haptic="buttonPress" />
           </Link>
+          {/* T-030c: today's review. The due-count badge is T-036. */}
+          <Link href="/review" asChild>
+            <Button variant="secondary" size="lg" label={t('nav.review')} />
+          </Link>
         </Stack>
       </Card>
 
