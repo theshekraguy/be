@@ -201,13 +201,17 @@ describeDb('auth queries', () => {
         issuedAt: ISO(),
         expiresAt: ISO(Date.now() + DAY),
       });
-      expect(await rotateRefreshToken(db, old.id, next('second'))).toBe(true);
-      expect(await rotateRefreshToken(db, old.id, next('third'))).toBe(false);
+      // Fresh tokens per run: `token_hash` is UNIQUE and there is no teardown (P17),
+      // so a fixed literal makes the suite fail on its second run against one DB.
+      const second = randomUUID();
+      const third = randomUUID();
+      expect(await rotateRefreshToken(db, old.id, next(second))).toBe(true);
+      expect(await rotateRefreshToken(db, old.id, next(third))).toBe(false);
 
       expect((await findRefreshToken(db, hash(s.token)))?.rotatedAt).not.toBeNull();
-      expect(await findRefreshToken(db, hash('second'))).not.toBeNull();
+      expect(await findRefreshToken(db, hash(second))).not.toBeNull();
       // The refused rotation inserted nothing: its transaction rolled back.
-      expect(await findRefreshToken(db, hash('third'))).toBeNull();
+      expect(await findRefreshToken(db, hash(third))).toBeNull();
     });
 
     it('revoking a family leaves the user’s other families alone', async () => {
