@@ -123,6 +123,8 @@ export const streaks = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    /** Added by `migrations/0008_streak_repair_length.sql` (DBQ8). */
+    previousLengthForRepair: integer('previous_length_for_repair'),
   },
   (table) => [
     foreignKey({

@@ -1,8 +1,19 @@
-import { Body, Controller, Headers, Inject, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  CompleteSessionRequest,
   CreateSessionRequest,
   SubmitAnswerRequest,
+  type CompleteSessionResponse,
   type CreateSessionResponse,
   type SubmitAnswerResponse,
 } from '@boro/schemas';
@@ -13,10 +24,7 @@ import type { AuthenticatedLearner } from '../auth/auth.service.js';
 import type { LearnService } from './learn.service.js';
 import { LEARN_SERVICE } from './learn.tokens.js';
 
-/**
- * `05 §4.4`. T-008 implements create and answer; `complete` lands with T-026, since
- * it awards XP, GP and a streak day and those need the full engine path.
- */
+/** `05 §4.4`: create, answer and complete a lesson session. */
 @ApiTags('learn')
 @ApiBearerAuth()
 @UseGuards(AuthGuard)
@@ -50,5 +58,23 @@ export class LearnController {
     @Body(new ZodValidationPipe(SubmitAnswerRequest)) body: SubmitAnswerRequest,
   ): Promise<SubmitAnswerResponse> {
     return this.learn.submitAnswer(learner.userId, sessionId, body, key ?? null);
+  }
+
+  /**
+   * `Idempotency-Key` is required: this awards XP, GP, pearls and a streak day, and an
+   * offline outbox replays it (`05 §4.3`). The database claim is the real guard; the
+   * key lets a retry get the original response back instead of a 409.
+   */
+  @Post(':sessionId/complete')
+  @HttpCode(200)
+  @Idempotent()
+  @ApiOperation({ summary: 'Complete a lesson session and receive what it earned' })
+  async complete(
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Headers('idempotency-key') key: string,
+    @Param('sessionId') sessionId: string,
+    @Body(new ZodValidationPipe(CompleteSessionRequest)) body: CompleteSessionRequest,
+  ): Promise<CompleteSessionResponse> {
+    return this.learn.completeSession(learner.userId, sessionId, body, key);
   }
 }

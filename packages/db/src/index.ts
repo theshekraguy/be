@@ -70,6 +70,16 @@ export {
   listReviewExercises,
 } from './queries/review.js';
 export type { ReviewCardRow, ReviewExerciseRow, ReviewLearner } from './queries/review.js';
+export { completeLessonSession, learnerRewardTotals } from './queries/completion.js';
+export type {
+  CompleteLessonArgs,
+  CompleteLessonOutcome,
+  CompletionState,
+  CompletionWrites,
+  MaturedWord,
+  RewardTotals,
+  StreakRow,
+} from './queries/completion.js';
 export type {
   AuthUserRow,
   CreateAccountResult,
