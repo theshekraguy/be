@@ -46,6 +46,14 @@ export const userReports = pgTable(
     reviewedAt: timestamp('reviewed_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('user_reports_reported_id_fk_idx').using(
+      'btree',
+      table.reportedId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('user_reports_reporter_id_fk_idx').using(
+      'btree',
+      table.reporterId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('user_reports_open_idx')
       .using('btree', table.createdAt.desc().nullsFirst().op('timestamptz_ops'))
       .where(sql`(status = 'open'::text)`),
@@ -148,6 +156,14 @@ export const studyBuddies = pgTable(
       .notNull(),
   },
   (table) => [
+    index('study_buddies_user_a_id_fk_idx').using(
+      'btree',
+      table.userAId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('study_buddies_user_b_id_fk_idx').using(
+      'btree',
+      table.userBId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.userAId],
       foreignColumns: [users.id],
@@ -178,6 +194,14 @@ export const buddyStickers = pgTable(
       .notNull(),
   },
   (table) => [
+    index('buddy_stickers_buddy_id_fk_idx').using(
+      'btree',
+      table.buddyId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('buddy_stickers_sender_id_fk_idx').using(
+      'btree',
+      table.senderId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.buddyId],
       foreignColumns: [studyBuddies.id],
@@ -225,6 +249,10 @@ export const blocks = pgTable(
       .notNull(),
   },
   (table) => [
+    index('blocks_blocked_id_fk_idx').using(
+      'btree',
+      table.blockedId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.blockedId],
       foreignColumns: [users.id],

@@ -201,6 +201,10 @@ export const entitlements = pgTable(
       .notNull(),
   },
   (table) => [
+    index('entitlements_subscription_id_fk_idx').using(
+      'btree',
+      table.subscriptionId.asc().nullsLast().op('uuid_ops'),
+    ),
     index('entitlements_expiry_idx')
       .using('btree', table.expiresAt.asc().nullsLast().op('timestamptz_ops'))
       .where(sql`(tier <> 'free'::tier)`),
@@ -255,6 +259,10 @@ export const payments = pgTable(
     reconciledAt: timestamp('reconciled_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('payments_subscription_id_fk_idx').using(
+      'btree',
+      table.subscriptionId.asc().nullsLast().op('uuid_ops'),
+    ),
     uniqueIndex('payments_idem')
       .using(
         'btree',
@@ -315,6 +323,10 @@ export const refunds = pgTable(
     completedAt: timestamp('completed_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('refunds_payment_id_fk_idx').using(
+      'btree',
+      table.paymentId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.paymentId],
       foreignColumns: [payments.id],
@@ -381,6 +393,14 @@ export const promoRedemptions = pgTable(
       .notNull(),
   },
   (table) => [
+    index('promo_redemptions_payment_id_fk_idx').using(
+      'btree',
+      table.paymentId.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('promo_redemptions_user_id_fk_idx').using(
+      'btree',
+      table.userId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.paymentId],
       foreignColumns: [payments.id],
@@ -416,6 +436,10 @@ export const referrals = pgTable(
       .notNull(),
   },
   (table) => [
+    index('referrals_referrer_id_fk_idx').using(
+      'btree',
+      table.referrerId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.refereeId],
       foreignColumns: [users.id],
@@ -475,6 +499,10 @@ export const subscriptionMembers = pgTable(
     removedAt: timestamp('removed_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
+    index('subscription_members_user_id_fk_idx').using(
+      'btree',
+      table.userId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.subscriptionId],
       foreignColumns: [subscriptions.id],

@@ -221,6 +221,10 @@ export const experimentAssignments = pgTable(
       .notNull(),
   },
   (table) => [
+    index('experiment_assignments_user_id_fk_idx').using(
+      'btree',
+      table.userId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.experimentId],
       foreignColumns: [experiments.id],
@@ -276,6 +280,10 @@ export const mnemonicVotes = pgTable(
       .notNull(),
   },
   (table) => [
+    index('mnemonic_votes_user_id_fk_idx').using(
+      'btree',
+      table.userId.asc().nullsLast().op('uuid_ops'),
+    ),
     foreignKey({
       columns: [table.mnemonicId],
       foreignColumns: [mnemonics.id],
