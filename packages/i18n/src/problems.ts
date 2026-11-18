@@ -29,6 +29,7 @@ const LEARNER_FACING: Partial<Record<ProblemCode, BnKey>> = {
 
   // the lesson loop
   LESSON_LOCKED: 'error.lessonLocked',
+  SESSION_INCOMPLETE: 'error.sessionIncomplete',
   OUT_OF_HEARTS: 'error.outOfHearts',
 
   // `20 §4`: a failed speech or writing score never costs a heart and never blocks.

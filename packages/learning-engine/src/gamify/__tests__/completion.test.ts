@@ -253,3 +253,21 @@ describe('11 §8.2 properties', () => {
     );
   });
 });
+
+describe('completeLesson — streak milestone pearls (GQ17)', () => {
+  it('pays the 7-day milestone the first time the streak ever reaches 7', () => {
+    const r = completeLesson(
+      input({ streak: { ...input().streak, currentLength: 6, longestLength: 6 } }),
+    );
+    expect(r.streak.currentLength).toBe(7);
+    expect(r.pearls).toContainEqual({ reason: 'streak_milestone', amount: 25 });
+  });
+
+  it('does not pay it again after a break and a regrow', () => {
+    const r = completeLesson(
+      input({ streak: { ...input().streak, currentLength: 6, longestLength: 40 } }),
+    );
+    expect(r.streak.currentLength).toBe(7);
+    expect(r.pearls.some((p) => p.reason === 'streak_milestone')).toBe(false);
+  });
+});

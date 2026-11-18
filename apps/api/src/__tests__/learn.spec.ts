@@ -635,6 +635,7 @@ describeDb('T-008 · one exercise end to end', () => {
 
       const early = await complete(sessionId, randomUUID());
       expect(early.statusCode).toBe(422);
+      expect(early.json()).toMatchObject({ code: 'SESSION_INCOMPLETE' });
       expect((await learnerRewardTotals(db, LEARNER)).xpEvents).toBe(0);
 
       await app.inject({

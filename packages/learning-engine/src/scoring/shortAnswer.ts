@@ -25,6 +25,8 @@ export function isTypoEdit(
   targetCodePoints: number,
   threshold: number,
 ): boolean {
+  // GQ14: a 1- or 2-letter target is exact-only; one edit there is another word.
+  if (targetCodePoints < C.scoring.shortAnswerMinChars) return false;
   if (targetCodePoints <= C.scoring.shortAnswerMaxChars) return distance === 1;
   return similarity >= threshold;
 }

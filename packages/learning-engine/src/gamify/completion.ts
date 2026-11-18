@@ -88,7 +88,8 @@ export interface LessonCompletionInput {
 
 export type XpSource = 'lesson' | 'perfect' | 'combo';
 export type GpSource = keyof typeof GP_WEIGHTS;
-export type PearlReason = 'lesson' | 'daily_goal' | 'tree_stage' | 'tree_completed';
+export type PearlReason =
+  'lesson' | 'daily_goal' | 'streak_milestone' | 'tree_stage' | 'tree_completed';
 
 export interface GpRow {
   readonly source: GpSource;
@@ -190,6 +191,10 @@ export function completeLesson(input: LessonCompletionInput): LessonCompletion {
       amount: PEARLS.lessonComplete + (perfect ? PEARLS.perfectLessonBonus : 0),
     },
     { reason: 'daily_goal' as const, amount: metNow ? PEARLS.dailyGoalMet : 0 },
+    {
+      reason: 'streak_milestone' as const,
+      amount: firstMilestonePearls(input.streak.longestLength, streak.longestLength),
+    },
     { reason: 'tree_stage' as const, amount: stagesReached.length * PEARLS.treeStageUp },
     { reason: 'tree_completed' as const, amount: completedNow ? PEARLS.treeCompleted : 0 },
   ]);
@@ -236,6 +241,21 @@ export function allocateGp(award: GpAward): readonly GpRow[] {
     if (amount > 0) rows.push({ source, amount, cappedFrom: amount < want ? want : null });
   }
   return rows;
+}
+
+/**
+ * `07 §9.2` streak-milestone pearls, paid the FIRST time a learner's streak ever
+ * reaches 7, 30, 100 or 365 days — i.e. when `longestLength` crosses it.
+ * `07 §15` GQ17: a break-and-regrow does not pay again, or a weekly break would
+ * farm 25 pearls a week.
+ */
+function firstMilestonePearls(longestBefore: number, longestAfter: number): number {
+  let total = 0;
+  for (const [days, pearls] of Object.entries(PEARLS.streakMilestone)) {
+    const d = Number(days);
+    if (longestBefore < d && longestAfter >= d) total += pearls;
+  }
+  return total;
 }
 
 function nonZero<T extends { readonly amount: number }>(rows: readonly T[]): T[] {

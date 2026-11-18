@@ -129,6 +129,11 @@ export const C = {
      * the English 0.85 and Bangla 0.82 similarity thresholds.
      */
     shortAnswerMaxChars: 4,
+    /**
+     * `07 §15` GQ14. Below this length one edit is a different word (`a`/`I`,
+     * `in`/`on`), so 1- and 2-code-point targets must match exactly.
+     */
+    shortAnswerMinChars: 3,
   },
 } as const;
 
