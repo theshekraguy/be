@@ -273,9 +273,9 @@ export class LearnService {
         if (state.itemsAnsweredCorrectly < state.session.itemCount) {
           // Thrown inside the transaction, so the session claim rolls back and the
           // learner can finish the lesson and complete it properly.
-          // TODO(spec): a dedicated problem code (and its bn/en copy) for "complete
-          // called before every item was answered".
-          throw new AppError('VALIDATION_FAILED', {
+          // P37: its own code, so the client can say "finish the rest" rather than
+          // a generic validation error.
+          throw new AppError('SESSION_INCOMPLETE', {
             detail: 'Every item in the session must be answered correctly before it completes',
             meta: {
               sessionId,

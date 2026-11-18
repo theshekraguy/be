@@ -181,3 +181,16 @@ describe('exactMatch', () => {
     expect(exactMatch('fis', ['fish']).kind).toBe('wrong');
   });
 });
+
+describe('GQ14 — 1- and 2-letter answers are exact-only', () => {
+  it('rejects one edit on a 1- or 2-letter target', () => {
+    expect(fuzzyMatch('I', ['a']).ok).toBe(false);
+    expect(fuzzyMatch('in', ['on']).ok).toBe(false);
+    expect(fuzzyMatch('at', ['it']).ok).toBe(false);
+  });
+
+  it('still accepts them exactly, and one edit from 3 letters up', () => {
+    expect(fuzzyMatch('on', ['on'])).toMatchObject({ ok: true, kind: 'exact' });
+    expect(fuzzyMatch('cot', ['cat'])).toMatchObject({ ok: true, kind: 'typo' });
+  });
+});

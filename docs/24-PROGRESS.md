@@ -99,7 +99,7 @@ pnpm --filter @boro/mobile build                # real Metro export + font budge
 | Package | Ring | Holds | Watch out for |
 |---|---|---|---|
 | `packages/tokens` | 0 | colour, type, space, motion, **font faces**, perf thresholds | imports nothing; `textStyle` emits a FACE (`Inter_600SemiBold`), never a bare family |
-| `packages/schemas` | 0 | every DTO, the 57 problem codes, all 30 exercise types | a change here bumps the API version |
+| `packages/schemas` | 0 | every DTO, the 58 problem codes, all 30 exercise types | a change here bumps the API version |
 | `packages/learning-engine` | 1 | FSRS, θ/IRT, XP, streak, hearts, GP, forest, selection | **pure** — no clock, no RNG, no I/O; lint-enforced |
 | `packages/db` | 3 | Drizzle schema for 125 tables, migrations, partitions | schema files are generated from `docs/06` by `tools/extract-schema.mjs` — edit the doc, re-run, don't hand-patch |
 | `packages/i18n` | 3 | bn + en catalogue, problem-code copy, Bangla numerals | `en` is typed `Record<BnKey, string>`, so a missing translation will not compile |
@@ -152,7 +152,7 @@ Each of these was forced by something real. If one is wrong, change it — but r
 | P34 | A full account whose refresh is rejected is **signed out and stays signed out**; it is never replaced by a new guest | A silent new guest would show an empty account and make the real one look lost. A guest, whose credential is its install id, resumes instead. `TODO(spec)`: T-021's sign-in screen is where the signed-out state goes | same |
 | P35 | Token operations are single-flight per process | Two screens refreshing at once present one rotated refresh token twice; `05 §7.2` reuse detection then revokes the whole family and signs the learner out | same |
 | P36 | `complete` scores from the answers the **server recorded** (`srs_reviews.session_id`), never the request's `answers` summary | I8: the summary is the client's claim. It stays in the contract for offline reconciliation (T-032) | `learn.service.ts` `completeSession` |
-| P37 | `complete` is refused (`422 VALIDATION_FAILED`) until every queued item was answered correctly once; the refusal rolls the claim back | Otherwise start-then-complete farms completion XP, 8 GP and 2 pearls with no learning. `TODO(spec)`: a dedicated problem code and its bn/en copy | same |
+| P37 | `complete` is refused (`422 SESSION_INCOMPLETE`) until every queued item was answered correctly once; the refusal rolls the claim back | Otherwise start-then-complete farms completion XP, 8 GP and 2 pearls with no learning. The code and its bn/en copy (`error.sessionIncomplete`) were added 2026-11-18 — delegated to Claude | same |
 | P38 | The first tree (Hijol) is planted on the learner's first completion, at 0 GP | `03 §7.2` ties it to account creation; planting lazily is indistinguishable to the learner and needs no write at sign-up. Later trees are only ever planted by the learner (GQ16) | `packages/db/src/queries/completion.ts` `activeTree` |
 | P39 | A completion's local day comes from `clientCompletedAt`, capped at server now | An offline lesson finished at 23:50 must land on that day (I2), and a future timestamp can mint nothing | `completeSession` |
 | P40 | Each ledger row's idempotency key is `<request key>:<ledger>:<source>` | The ledgers' unique `(user_id, idempotency_key)` indexes then reject a replay row by row, as a second guard behind the session claim | `completion.ts` `persist` |
