@@ -125,6 +125,7 @@ export const bn = {
   'error.rateLimited': 'একটু দ্রুত হয়ে গেছে। {{seconds}} সেকেন্ড পরে আবার করো',
   'error.sessionExpired': 'আবার লগইন করতে হবে',
   'error.lessonLocked': 'এই পাঠটা এখনো খোলেনি। আগের পাঠ শেষ করো',
+  'error.questNotComplete': 'সিন্দুক খুলতে আজকের তিনটা কোয়েস্টই শেষ করো',
   'error.sessionIncomplete': 'পাঠের সব প্রশ্ন এখনো শেষ হয়নি। বাকিগুলো করে নাও',
   'error.outOfHearts': 'হার্ট শেষ। অপেক্ষা করো, বা রিভিউ করে ফিরিয়ে নাও',
   'error.credentialsInvalid': 'ইমেইল বা পাসওয়ার্ড মিলছে না',

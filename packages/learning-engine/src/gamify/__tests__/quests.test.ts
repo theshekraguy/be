@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { Band } from '../../ability/types.js';
 import { C, QUEST_METRICS } from '../../constants.js';
 import {
+  chestClaimable,
   dailyQuestSeed,
   drawDailyQuests,
+  isTrackedQuestMetric,
+  questProgress,
   type DrawDailyQuestsInput,
   type QuestCandidate,
   type QuestSkill,
@@ -709,5 +712,43 @@ describe('drawDailyQuests — properties', () => {
         },
       ),
     );
+  });
+});
+
+describe('GQ20 — tracked metrics and derived progress', () => {
+  const day = { lessons: 2, xp: 75, reviews: 12, perfectLessons: 1 };
+
+  it('tracks only what the server can count', () => {
+    expect(isTrackedQuestMetric('lessons')).toBe(true);
+    expect(isTrackedQuestMetric('minutes')).toBe(false);
+    expect(isTrackedQuestMetric('friend_beat')).toBe(false);
+  });
+
+  it('reads each metric from the day and caps at the target', () => {
+    expect(questProgress('lessons', 3, day)).toBe(2);
+    expect(questProgress('xp', 50, day)).toBe(50);
+    expect(questProgress('reviews', 20, day)).toBe(12);
+    expect(questProgress('perfect_lesson', 1, day)).toBe(1);
+  });
+
+  it('is never negative', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: -50, max: 500 }), fc.integer({ min: 1, max: 200 }), (n, t) => {
+        const p = questProgress('xp', t, { ...day, xp: n });
+        expect(p).toBeGreaterThanOrEqual(0);
+        expect(p).toBeLessThanOrEqual(t);
+      }),
+    );
+  });
+
+  it('opens the chest once, when every quest is complete', () => {
+    const done = [
+      { progress: 3, target: 3 },
+      { progress: 1, target: 1 },
+    ];
+    expect(chestClaimable(done, false)).toBe(true);
+    expect(chestClaimable(done, true)).toBe(false);
+    expect(chestClaimable([...done, { progress: 0, target: 2 }], false)).toBe(false);
+    expect(chestClaimable([], false)).toBe(false);
   });
 });
