@@ -10,6 +10,9 @@ import { ReviewService } from './modules/review/review.service.js';
 import { GRADE_SERVICE, REVIEW_SERVICE } from './modules/review/review.tokens.js';
 import { GradeService } from './modules/review/grade.service.js';
 import { QuestsController } from './modules/quests/quests.controller.js';
+import { AchievementsController } from './modules/achievements/achievements.controller.js';
+import { AchievementsService } from './modules/achievements/achievements.service.js';
+import { ACHIEVEMENTS_SERVICE } from './modules/achievements/achievements.tokens.js';
 import { QuestsService } from './modules/quests/quests.service.js';
 import { QUESTS_SERVICE } from './modules/quests/quests.tokens.js';
 import { HealthService, type DatabaseProbe } from './modules/health/health.service.js';
@@ -48,6 +51,7 @@ export class AppModule {
         LearnController,
         ReviewController,
         QuestsController,
+        AchievementsController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -74,8 +78,18 @@ export class AppModule {
         },
         {
           provide: LEARN_SERVICE,
-          useFactory: (db: Database): LearnService =>
+          useFactory: (db: Database, achievements: AchievementsService): LearnService =>
             new LearnService(
+              db,
+              systemClock(() => Date.now()),
+              achievements,
+            ),
+          inject: [DATABASE, ACHIEVEMENTS_SERVICE],
+        },
+        {
+          provide: ACHIEVEMENTS_SERVICE,
+          useFactory: (db: Database): AchievementsService =>
+            new AchievementsService(
               db,
               systemClock(() => Date.now()),
             ),
@@ -83,21 +97,23 @@ export class AppModule {
         },
         {
           provide: QUESTS_SERVICE,
-          useFactory: (db: Database): QuestsService =>
+          useFactory: (db: Database, achievements: AchievementsService): QuestsService =>
             new QuestsService(
               db,
               systemClock(() => Date.now()),
+              achievements,
             ),
-          inject: [DATABASE],
+          inject: [DATABASE, ACHIEVEMENTS_SERVICE],
         },
         {
           provide: GRADE_SERVICE,
-          useFactory: (db: Database): GradeService =>
+          useFactory: (db: Database, achievements: AchievementsService): GradeService =>
             new GradeService(
               db,
               systemClock(() => Date.now()),
+              achievements,
             ),
-          inject: [DATABASE],
+          inject: [DATABASE, ACHIEVEMENTS_SERVICE],
         },
         {
           provide: REVIEW_SERVICE,

@@ -181,6 +181,12 @@ export type { QuestDay, TrackedQuestMetric } from './gamify/quests.js';
 export { allocateGp, completeLesson, tallyAnswers } from './gamify/completion.js';
 export { reviewReward } from './gamify/reviewReward.js';
 export { chestReward } from './gamify/chest.js';
+export { ACHIEVEMENT_METRICS, isAchievementMetric, newlyUnlocked } from './gamify/achievements.js';
+export type {
+  AchievementDef,
+  AchievementMetric,
+  AchievementSnapshot,
+} from './gamify/achievements.js';
 export type { ChestReward, ChestRewardInput } from './gamify/chest.js';
 export type { ReviewReward, ReviewRewardInput } from './gamify/reviewReward.js';
 export type {

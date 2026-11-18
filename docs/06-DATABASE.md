@@ -1579,6 +1579,9 @@ CREATE TABLE tree_stage_events (
 > `migrations/0008_streak_repair_length.sql`, not by the SQL above (DBQ8, `§17`): the length a repair
 > restores (`07 §9.3`), null when no repair window is open.
 
+> **The 20 v0.1 achievements** (`03 GM-10`) are inserted by `migrations/0010_achievements_v01.sql` as
+> reference data; `criteria.metric` uses `ACHIEVEMENT_METRICS` (`07 §15` GQ22) and titles are i18n keys.
+
 ### 8.3 ⭐ Tournaments (Nouka Baich)
 
 Feature spec: [`03 §8`](03-FEATURES.md). Algorithms: [`07 §12`](07-ALGORITHMS.md).

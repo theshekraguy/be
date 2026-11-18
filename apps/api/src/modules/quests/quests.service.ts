@@ -27,6 +27,8 @@ import {
 } from '@boro/db';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
 import { parseOwnResponse, streakWrites, toEngineStreak } from '../learn/learn.service.js';
+import type { AchievementsService } from '../achievements/achievements.service.js';
+import { unlockAfterReward } from '../achievements/unlock.js';
 
 /**
  * Daily quests — ring 2. `07 §9.6`, `03 GM-8`, T-038b.
@@ -39,6 +41,8 @@ export class QuestsService {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
+    /** T-039. Optional so a test can build the service without achievements. */
+    private readonly achievements?: AchievementsService,
   ) {}
 
   async today(userId: string, tzOffsetMinutes: number): Promise<DailyQuestsResponse> {
@@ -142,6 +146,13 @@ export class QuestsService {
     if (outcome.kind === 'incomplete') throw new AppError('QUEST_NOT_COMPLETE');
     const r = reward as ChestReward | null;
     if (r === null) throw new AppError('INTERNAL', { detail: 'chest reward was not decided' });
+
+    await unlockAfterReward(
+      this.achievements,
+      userId,
+      new Date(atMs).toISOString(),
+      req.tzOffsetMinutes,
+    );
 
     return parseOwnResponse(ClaimChestResponse, {
       pearls: r.pearls.reduce((s, p) => s + p.amount, 0),
