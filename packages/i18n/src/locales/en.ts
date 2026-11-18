@@ -34,6 +34,7 @@ export const en: Record<BnKey, string> = {
   'lesson.next': 'Next',
   'lesson.skip': 'Not now',
   'lesson.correct': 'Correct!',
+  'lesson.correctAnswer': 'Correct answer: {{answer}}',
   'lesson.wrong': 'Not this time',
   'lesson.almost': 'Almost — check the spelling',
   'lesson.spellingNote': 'Correct. There is another accepted spelling',

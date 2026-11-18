@@ -4,7 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { HapticsProvider, ThemeProvider } from '@boro/ui';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { HapticsProvider, ThemeProvider, useTheme } from '@boro/ui';
 import { FONT_ASSETS } from '../src/fonts/fonts';
 import { playHaptic } from '../src/platform/haptics';
 import { analytics, startAnalyticsSession } from '../src/analytics/analytics';
@@ -23,6 +24,23 @@ const queryClient = new QueryClient({
     queries: { staleTime: 60_000, retry: 2, refetchOnWindowFocus: false },
   },
 });
+
+/**
+ * Every screen sits inside the safe area. SDK 54+ draws edge to edge with no opt-out,
+ * so without this the first line of every screen slides under the status bar and the
+ * last under the gesture bar — found on a physical Android 14 phone (T-007).
+ */
+function Screens(): React.ReactElement {
+  const theme = useTheme();
+  return (
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}
+    >
+      <Stack screenOptions={{ headerShown: false }} />
+    </SafeAreaView>
+  );
+}
 
 export default function RootLayout(): React.ReactElement | null {
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
@@ -52,7 +70,7 @@ export default function RootLayout(): React.ReactElement | null {
       <ThemeProvider appearance="system">
         <HapticsProvider play={playHaptic}>
           <StatusBar style="auto" />
-          <Stack screenOptions={{ headerShown: false }} />
+          <Screens />
         </HapticsProvider>
       </ThemeProvider>
     </QueryClientProvider>

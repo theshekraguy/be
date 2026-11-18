@@ -132,6 +132,15 @@ export default function LessonScreen(): React.ReactElement {
                 <Text token="title-s">
                   {answer.data.correct ? t('lesson.correct') : t('lesson.wrong')}
                 </Text>
+                {/* `05 §4.4`: once the learner can no longer earn the item, show what
+                    was right. `expected` holds option ids; the learner reads the text. */}
+                {!answer.data.correct && expectedText(answer.data.expected, options) !== '' ? (
+                  <Text token="body-l">
+                    {t('lesson.correctAnswer', {
+                      answer: expectedText(answer.data.expected, options),
+                    })}
+                  </Text>
+                ) : null}
                 <Text token="body-m" color="text/secondary">
                   {`${t('review.nextDue')} · ${new Date(
                     answer.data.srsUpdate?.due ?? Date.now(),
@@ -154,4 +163,17 @@ export default function LessonScreen(): React.ReactElement {
       )}
     </ScrollView>
   );
+}
+
+/** The text of the expected option(s), or '' when there is nothing to show. */
+function expectedText(
+  expected: string | readonly string[] | undefined,
+  options: readonly { readonly id: string; readonly text?: string | undefined }[],
+): string {
+  if (expected === undefined) return '';
+  const ids = typeof expected === 'string' ? [expected] : expected;
+  return options
+    .filter((o) => ids.includes(o.id) && o.text !== undefined)
+    .map((o) => o.text)
+    .join(' / ');
 }
