@@ -7,7 +7,8 @@ import { LearnService } from './modules/learn/learn.service.js';
 import { LEARN_SERVICE } from './modules/learn/learn.tokens.js';
 import { ReviewController } from './modules/review/review.controller.js';
 import { ReviewService } from './modules/review/review.service.js';
-import { REVIEW_SERVICE } from './modules/review/review.tokens.js';
+import { GRADE_SERVICE, REVIEW_SERVICE } from './modules/review/review.tokens.js';
+import { GradeService } from './modules/review/grade.service.js';
 import { HealthService, type DatabaseProbe } from './modules/health/health.service.js';
 import { HEALTH_SERVICE } from './modules/health/health.tokens.js';
 import { createGoogleVerifier } from '@boro/identity';
@@ -71,6 +72,15 @@ export class AppModule {
           provide: LEARN_SERVICE,
           useFactory: (db: Database): LearnService =>
             new LearnService(
+              db,
+              systemClock(() => Date.now()),
+            ),
+          inject: [DATABASE],
+        },
+        {
+          provide: GRADE_SERVICE,
+          useFactory: (db: Database): GradeService =>
+            new GradeService(
               db,
               systemClock(() => Date.now()),
             ),

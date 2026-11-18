@@ -34,6 +34,7 @@ import {
 } from '../schema/gamification.js';
 import { userProfiles, userSettings } from '../schema/identity.js';
 import { lessonProgress, lessonSessions, srsCards, srsReviews } from '../schema/learning.js';
+import { recordReview, type CardAfter, type ReviewToRecord } from './learn.js';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -187,9 +188,64 @@ async function loadState(
   args: CompleteLessonArgs,
   session: CompletionState['session'],
 ): Promise<CompletionState> {
+  const { userId } = args;
+  const dayState = await loadDay(tx, args);
+
+  const reviews = await tx
+    .select({ rating: srsReviews.rating, exerciseId: srsReviews.exerciseId })
+    .from(srsReviews)
+    .where(and(eq(srsReviews.userId, userId), eq(srsReviews.sessionId, session.id)))
+    .orderBy(asc(srsReviews.reviewedAt), asc(srsReviews.id));
+  const newlyMatured = await maturedInSession(tx, userId, session.id);
+  const [due] = await tx
+    .select({ n: count() })
+    .from(srsCards)
+    .where(
+      and(
+        eq(srsCards.userId, userId),
+        lte(srsCards.dueAt, args.completedAt),
+        ne(srsCards.state, 'new'),
+        ne(srsCards.state, 'suspended'),
+      ),
+    );
+
+  return {
+    ...dayState,
+    session,
+    ratings: reviews.map((r) => r.rating),
+    itemsAnsweredCorrectly: new Set(
+      reviews.filter((r) => r.rating > 1 && r.exerciseId !== null).map((r) => r.exerciseId),
+    ).size,
+    newlyMatured,
+    dueReviews: due?.n ?? 0,
+  };
+}
+
+/** The learner's day so far, and everything a reward reads. */
+export interface DayState {
+  readonly day: CompletionState['day'];
+  readonly streak: StreakRow;
+  readonly onVacation: boolean;
+  readonly tree: { readonly id: string; readonly gp: number };
+  readonly pearls: number;
+}
+
+interface DayArgs {
+  readonly userId: string;
+  readonly localDate: string;
+  readonly newTreeSpecies: CompleteLessonArgs['newTreeSpecies'];
+  readonly defaultGoalXp: number;
+}
+
+/**
+ * Takes the learner lock (their `streaks` row, `FOR UPDATE`) and reads the day. Every
+ * reward path calls this first in its transaction, so two rewards for one learner
+ * serialise and the daily cap holds.
+ */
+async function loadDay(tx: Tx, args: DayArgs): Promise<DayState> {
   const { userId, localDate } = args;
 
-  // The learner lock. The row may not exist yet for a first lesson.
+  // The learner lock. The row may not exist yet for a first reward.
   await tx.insert(streaks).values({ userId }).onConflictDoNothing();
   const streakRows = await tx
     .select()
@@ -198,12 +254,6 @@ async function loadState(
     .for('update');
   const s = streakRows[0];
   if (s === undefined) throw new Error('streaks row missing after upsert');
-
-  const reviews = await tx
-    .select({ rating: srsReviews.rating, exerciseId: srsReviews.exerciseId })
-    .from(srsReviews)
-    .where(and(eq(srsReviews.userId, userId), eq(srsReviews.sessionId, session.id)))
-    .orderBy(asc(srsReviews.reviewedAt), asc(srsReviews.id));
 
   const [daily] = await tx
     .select()
@@ -236,32 +286,13 @@ async function loadState(
     .limit(1);
 
   const tree = await activeTree(tx, userId, args.newTreeSpecies);
-  const newlyMatured = await maturedInSession(tx, userId, session.id);
 
   const [wallet] = await tx
     .select({ pearls: wallets.pearls })
     .from(wallets)
     .where(eq(wallets.userId, userId))
     .limit(1);
-  const [due] = await tx
-    .select({ n: count() })
-    .from(srsCards)
-    .where(
-      and(
-        eq(srsCards.userId, userId),
-        lte(srsCards.dueAt, args.completedAt),
-        ne(srsCards.state, 'new'),
-        ne(srsCards.state, 'suspended'),
-      ),
-    );
-
   return {
-    session,
-    ratings: reviews.map((r) => r.rating),
-    itemsAnsweredCorrectly: new Set(
-      reviews.filter((r) => r.rating > 1 && r.exerciseId !== null).map((r) => r.exerciseId),
-    ).size,
-    newlyMatured,
     day: {
       xp: daily?.xp ?? 0,
       lessons: daily?.lessons ?? 0,
@@ -283,7 +314,6 @@ async function loadState(
     onVacation: settings?.vacationUntil != null && settings.vacationUntil >= localDate,
     tree,
     pearls: wallet?.pearls ?? 0,
-    dueReviews: due?.n ?? 0,
   };
 }
 
@@ -352,6 +382,35 @@ async function maturedInSession(tx: Tx, userId: string, sessionId: string): Prom
       ),
     )
     .orderBy(asc(srsCards.maturedAt), asc(srsCards.id));
+  return newWordsOnly(tx, userId, rows);
+}
+
+/** Matured word-sense cards by id, minus words already in a journal (the review path). */
+async function maturedWordsOf(
+  tx: Tx,
+  userId: string,
+  cardIds: readonly string[],
+): Promise<MaturedWord[]> {
+  const rows = await tx
+    .select({
+      wordId: wordSenses.wordId,
+      senseId: wordSenses.id,
+      cardId: srsCards.id,
+      maturedAt: srsCards.maturedAt,
+    })
+    .from(srsCards)
+    .innerJoin(wordSenses, eq(wordSenses.id, srsCards.wordSenseId))
+    .where(and(eq(srsCards.userId, userId), inArray(srsCards.id, [...cardIds])))
+    .orderBy(asc(srsCards.id));
+  return newWordsOnly(tx, userId, rows);
+}
+
+/** One word, one tree, forever (`03 §7`): drop words any of this learner's trees hold. */
+async function newWordsOnly(
+  tx: Tx,
+  userId: string,
+  rows: readonly { wordId: string; senseId: string; cardId: string; maturedAt: string | null }[],
+): Promise<MaturedWord[]> {
   if (rows.length === 0) return [];
 
   const known = await tx
@@ -378,14 +437,38 @@ async function maturedInSession(tx: Tx, userId: string, sessionId: string): Prom
   return out;
 }
 
-async function persist(
+/** Where a reward came from, and the day it lands on. */
+export interface RewardContext {
+  readonly userId: string;
+  readonly localDate: string;
+  readonly tzOffsetMinutes: number;
+  /** The request's key. Each ledger row gets `<key>:<ledger>:<source>`. */
+  readonly idempotencyKey: string;
+  readonly at: string;
+  readonly refType: 'lesson_session' | 'srs_review';
+  readonly refId: string;
+  /** What this event adds to `user_xp_daily`'s counters. */
+  readonly lessons: number;
+  readonly reviews: number;
+}
+
+/** The parts of `CompletionWrites` every reward path shares. */
+export type RewardWrites = Omit<CompletionWrites, 'maxCombo' | 'accuracy'>;
+
+/**
+ * Appends every reward ledger row and derives its rollup — shared by a lesson's
+ * `complete` and a review's `grade`, so the two can never disagree on how a GP row
+ * reaches a tree or a pearl reaches a wallet.
+ */
+async function persistRewards(
   tx: Tx,
-  args: CompleteLessonArgs,
-  state: CompletionState,
-  w: CompletionWrites,
+  ctx: RewardContext,
+  state: Pick<DayState, 'tree' | 'pearls'> & { readonly newlyMatured: readonly MaturedWord[] },
+  w: RewardWrites,
 ): Promise<void> {
-  const { userId, localDate, tzOffsetMinutes, idempotencyKey: key, sessionId } = args;
-  const ref = { refType: 'lesson_session', refId: sessionId } as const;
+  const { userId, localDate, tzOffsetMinutes, idempotencyKey: key } = ctx;
+  const ref = { refType: ctx.refType, refId: ctx.refId };
+  const args = { completedAt: ctx.at };
 
   // XP — ledger, then rollups.
   if (w.xpRows.length > 0) {
@@ -403,12 +486,21 @@ async function persist(
   }
   await tx
     .insert(userXpDaily)
-    .values({ userId, localDate, xp: w.xpTotal, goalXp: w.goalXp, goalMet: w.goalMet, lessons: 1 })
+    .values({
+      userId,
+      localDate,
+      xp: w.xpTotal,
+      goalXp: w.goalXp,
+      goalMet: w.goalMet,
+      lessons: ctx.lessons,
+      reviews: ctx.reviews,
+    })
     .onConflictDoUpdate({
       target: [userXpDaily.userId, userXpDaily.localDate],
       set: {
         xp: sql`${userXpDaily.xp} + ${w.xpTotal}`,
-        lessons: sql`${userXpDaily.lessons} + 1`,
+        lessons: sql`${userXpDaily.lessons} + ${ctx.lessons}`,
+        reviews: sql`${userXpDaily.reviews} + ${ctx.reviews}`,
         // Once met, a day stays met (I4) — never flipped back by a later row.
         goalMet: sql`${userXpDaily.goalMet} OR ${w.goalMet}`,
       },
@@ -528,6 +620,31 @@ async function persist(
         set: { pearls: balance, updatedAt: sql`now()` },
       });
   }
+}
+
+async function persist(
+  tx: Tx,
+  args: CompleteLessonArgs,
+  state: CompletionState,
+  w: CompletionWrites,
+): Promise<void> {
+  const { sessionId, userId } = args;
+  await persistRewards(
+    tx,
+    {
+      userId: args.userId,
+      localDate: args.localDate,
+      tzOffsetMinutes: args.tzOffsetMinutes,
+      idempotencyKey: args.idempotencyKey,
+      at: args.completedAt,
+      refType: 'lesson_session',
+      refId: sessionId,
+      lessons: 1,
+      reviews: 0,
+    },
+    state,
+    w,
+  );
 
   // The session's own record, and the learner's progress on the lesson.
   const gpAwarded = w.gpRows.reduce((s, r) => s + r.amount, 0);
@@ -653,4 +770,71 @@ export async function learnerRewardTotals(db: Database, userId: string): Promise
     streakLength: streak?.n ?? 0,
     journalWords: journal?.n ?? 0,
   };
+}
+
+export interface GradeReviewArgs extends DayArgs {
+  readonly cardId: string;
+  readonly tzOffsetMinutes: number;
+  readonly idempotencyKey: string;
+  readonly review: Omit<ReviewToRecord, 'cardId' | 'userId'>;
+  readonly after: CardAfter;
+  /** Called inside the transaction with the day and whether a word joined a journal. */
+  readonly decide: (day: DayState, newlyMatured: MaturedWord | null) => RewardWrites;
+}
+
+export interface GradeReviewOutcome {
+  readonly reviewId: string;
+  readonly day: DayState;
+  readonly newlyMatured: MaturedWord | null;
+  readonly writes: RewardWrites;
+}
+
+/**
+ * Grades one review — `POST /v1/review/cards/{id}/grade`. One transaction: take the
+ * learner lock, append the review and derive the card (CLAUDE.md §5), then append
+ * its rewards. `srs_reviews_idem` makes a replayed key fail at the review insert,
+ * before anything is awarded a second time.
+ */
+export async function gradeReviewCard(
+  db: Database,
+  args: GradeReviewArgs,
+): Promise<GradeReviewOutcome> {
+  return db.transaction(async (tx) => {
+    const day = await loadDay(tx, args);
+    // A savepoint inside this transaction: `recordReview` opens its own.
+    const { reviewId } = await recordReview(
+      tx as unknown as Database,
+      { ...args.review, cardId: args.cardId, userId: args.userId },
+      args.after,
+    );
+
+    let newlyMatured: MaturedWord | null = null;
+    if (args.after.maturedNow) {
+      const [word] = await maturedWordsOf(tx, args.userId, [args.cardId]);
+      newlyMatured = word ?? null;
+    }
+
+    const writes = args.decide(day, newlyMatured);
+    await persistRewards(
+      tx,
+      {
+        userId: args.userId,
+        localDate: args.localDate,
+        tzOffsetMinutes: args.tzOffsetMinutes,
+        idempotencyKey: args.idempotencyKey,
+        at: args.review.reviewedAt,
+        refType: 'srs_review',
+        refId: reviewId,
+        lessons: 0,
+        reviews: 1,
+      },
+      {
+        tree: day.tree,
+        pearls: day.pearls,
+        newlyMatured: newlyMatured === null ? [] : [newlyMatured],
+      },
+      writes,
+    );
+    return { reviewId, day, newlyMatured, writes };
+  });
 }

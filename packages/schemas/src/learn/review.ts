@@ -5,11 +5,10 @@ import {
   IsoDateTime,
   LocalisedText,
   SkillKey,
-  TzOffsetMinutes,
   Uuid,
 } from '../common/primitives.js';
 import { Exercise } from '../content/exercise.js';
-import { SrsUpdate } from './session.js';
+import { MatchKind, SrsUpdate, SubmitAnswerRequest } from './session.js';
 
 /** SRS review queue and the Mistake Ledger — `05 §4.4`, `07 §2.6`, `03 RV-2`. */
 
@@ -63,20 +62,27 @@ export const ReviewQueueResponse = z.object({
 });
 export type ReviewQueueResponse = z.infer<typeof ReviewQueueResponse>;
 
-export const GradeCardRequest = z.object({
-  rating: FsrsRating,
-  elapsedMs: z.number().int().min(0).max(600_000),
-  clientTs: IsoDateTime,
-  tzOffsetMinutes: TzOffsetMinutes,
-});
+/**
+ * `05 §4.4` AQ13 (founder, 2026-11-18): grading takes the learner's ANSWER, not an
+ * FSRS rating. The server grades it and derives the rating (`07 §2.2`), exactly as a
+ * lesson answer — a client-chosen rating would let a modified app mature cards, and
+ * earn their GP, at will (I8). The same shape as `SubmitAnswerRequest`.
+ */
+export const GradeCardRequest = SubmitAnswerRequest;
 export type GradeCardRequest = z.infer<typeof GradeCardRequest>;
 
 export const GradeCardResponse = z.object({
+  correct: z.boolean(),
+  matchKind: MatchKind,
+  /** `05 §4.4`: revealed only once the learner can no longer earn the item. */
+  expected: z.union([z.string(), z.array(z.string())]).optional(),
   card: SrsCard,
   srsUpdate: SrsUpdate,
+  /** `07 §15` GQ13: 2 for a correct review, 0 for a wrong one. */
   xpAwarded: z.number().int().min(0),
   gpAwarded: z.number().int().min(0),
 });
+export type GradeCardResponse = z.infer<typeof GradeCardResponse>;
 
 /** `03 RV-2`: grouped by pattern, with an exit after 2 consecutive corrects. */
 export const Mistake = z.object({

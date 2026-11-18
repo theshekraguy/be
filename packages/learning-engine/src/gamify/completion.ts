@@ -249,7 +249,7 @@ export function allocateGp(award: GpAward): readonly GpRow[] {
  * `07 §15` GQ17: a break-and-regrow does not pay again, or a weekly break would
  * farm 25 pearls a week.
  */
-function firstMilestonePearls(longestBefore: number, longestAfter: number): number {
+export function firstMilestonePearls(longestBefore: number, longestAfter: number): number {
   let total = 0;
   for (const [days, pearls] of Object.entries(PEARLS.streakMilestone)) {
     const d = Number(days);

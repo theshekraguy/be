@@ -225,7 +225,8 @@ export interface ReviewToRecord {
   readonly dueAfter: string;
   readonly elapsedMs: number;
   readonly exerciseId: string;
-  readonly sessionId: string;
+  /** Null for a review outside a lesson session (`POST /v1/review/cards/{id}/grade`). */
+  readonly sessionId: string | null;
   readonly reviewedAt: string;
   readonly idempotencyKey: string | null;
 }
