@@ -8,8 +8,8 @@
 > docs do not cover, adds a row to §5. A stale progress file is worse than none — the next agent will
 > trust it.
 
-**Last updated:** 2026-11-17 · **Branches:** `feat/api-auth` (T-019) and `feat/api-guest` (T-020,
-stacked on it) — **neither merged nor pushed; CI has never run them** · `main` is at `docs: record T-008…`, 16 commits, CI green.
+**Last updated:** 2026-11-18 · T-019, T-020, T-030a, T-038a and DBQ4 are merged (#87–#93), CI green
+on `main`. **Open:** #94 (founder decisions, docs) and #95 (T-011, stacked on #94) — both CI green.
 
 **Where things live**
 
@@ -57,10 +57,11 @@ Task ids are `22-MVP-TASKS.md`'s. "Verified by" is literal — if it is not list
 | T-007 `packages/ui` | ✅ done | 60 tests, 94.8%; `storybook build` compiles every story | **native rendering** — tested through `react-native-web` in jsdom |
 | T-006 `apps/mobile` | ✅ done | 38 tests; a real Metro export + font-budget check | **everything visual.** No screen, font, frame budget or cold start has run on a device |
 | **T-008 one exercise end to end** | ✅ done | 93 API + 47 db tests against a real Postgres; the full path graded, appended and replayed | **everything visual** — the screen compiles and bundles, no device has rendered it |
-| **T-019 auth** | 🟡 done, unmerged | `packages/identity` 10 tests (97.6%); 39 API unit tests (RS256 incl. `alg:none` and HS256-with-public-key confusion, Argon2id, limiter, env key checks); **`auth.spec.ts` 26 integration tests green on PostgreSQL 18.4** (embedded, `migrate:shimmed`), all 139 API tests green, `apps/api` coverage 94.9% / 84.9% branches; the Google race test fails with the fix reverted (`[409, 200]`); full `pnpm lint`, typecheck, `format:check` clean | **not yet run in CI**; nothing on a device; HIBP check not built (AQ11); learn routes not yet behind `AuthGuard` (P19) |
-| **T-020 guest + merge** | 🟡 API done, unmerged | `0005_guest_users.sql` applied to PG 18.4; both new CHECKs probed directly; 7 db guest tests + 14 API guest tests (153 API, 63 db green); API coverage 94.5%, db 92.8%; three mutation checks each caught (guest identity kept on upgrade, no retry replay, optional guard swallowing a bad token) | **the app side** — no screen calls `/v1/auth/guest` yet, and the "your guest progress won't carry over" warning (DBQ6) belongs to the sign-in screen; CI; device. The learn routes are still on the P15 shim (P19) |
-| **T-030a review queue (read half of T-030)** | 🟡 API done, unmerged | `GET /v1/review/queue` behind `AuthGuard`; 17 integration tests on PG 18.4 (`0005` applied) cover every case in the brief — 401, overdue-ratio order, cap vs `dueTotal`, suspended/new/not-due excluded, mature-set exercise, `reps % n` rotation, no-exercise card counted but omitted, and `newCardsAllowedToday` on the learner's local day in `Pacific/Auckland` against a pinned clock; engine 361 tests, 98.9%; db 70 tests, 93.7%; API 170 tests, 94.6%; two mutation checks caught (rotation pinned to index 0; maturity boundary `<` → `<=`). Implemented by Cursor Agent (grok-4.7-high); reviewed and re-verified by Claude Code | grading (`POST /v1/review/cards/{id}/grade`) and the screen — the rest of T-030; CI; device. Two `TODO(spec)` gaps raised as GQ11, GQ12; CQ6 covers the unplaced types |
-| T-011→T-018 content pipeline | ⬜ not started | — | fetch steps need network the container's allowlist blocks |
+| **T-019 auth** | ✅ done (#88) | `packages/identity` 10 tests (97.6%); 39 API unit tests (RS256 incl. `alg:none` and HS256-with-public-key confusion, Argon2id, limiter, env key checks); **`auth.spec.ts` 26 integration tests green on PostgreSQL 18.4** (embedded, `migrate:shimmed`), all 139 API tests green, `apps/api` coverage 94.9% / 84.9% branches; the Google race test fails with the fix reverted (`[409, 200]`); full `pnpm lint`, typecheck, `format:check` clean | nothing on a device; HIBP check not built (AQ11); learn routes not yet behind `AuthGuard` (P19) |
+| **T-020 guest + merge** | 🟡 API done (#89) | `0005_guest_users.sql` applied to PG 18.4; both new CHECKs probed directly; 7 db guest tests + 14 API guest tests (153 API, 63 db green); API coverage 94.5%, db 92.8%; three mutation checks each caught (guest identity kept on upgrade, no retry replay, optional guard swallowing a bad token) | **the app side** — no screen calls `/v1/auth/guest` yet, and the "your guest progress won't carry over" warning (DBQ6) belongs to the sign-in screen; device. The learn routes are still on the P15 shim (P19) |
+| **T-030a review queue (read half of T-030)** | 🟡 API done (#93) | `GET /v1/review/queue` behind `AuthGuard`; 17 integration tests on PG 18.4 (`0005` applied) cover every case in the brief — 401, overdue-ratio order, cap vs `dueTotal`, suspended/new/not-due excluded, mature-set exercise, `reps % n` rotation, no-exercise card counted but omitted, and `newCardsAllowedToday` on the learner's local day in `Pacific/Auckland` against a pinned clock; engine 361 tests, 98.9%; db 70 tests, 93.7%; API 170 tests, 94.6%; two mutation checks caught (rotation pinned to index 0; maturity boundary `<` → `<=`). Implemented by Cursor Agent (grok-4.7-high); reviewed and re-verified by Claude Code | grading (`POST /v1/review/cards/{id}/grade`) and the screen — the rest of T-030; device. Two `TODO(spec)` gaps raised as GQ11, GQ12; CQ6 covers the unplaced types |
+| **T-011 content fetch/normalise/join** | 🟡 done, in review (#95, CI green) | `tools/content`: 40 tests, 98.7% / 94.8% branches; from an empty cache all 7 sources fetched, re-run fully cached, `join` twice byte-identical (sha256); **7,088 lexicon rows, NGSL→CEFR-J unmatched 2.3%, 0 NGSL lemmas without IPA, 1 without a definition** (answers CSQ1, CSQ3); one mutation check caught. Implemented by Cursor Agent (grok-4.7-high); IPA rules (CSQ5) and the `fetch-sources` rename by Claude | `data/final/` location (T-016) |
+| T-012→T-018 content pipeline | ⬜ not started | — | — |
 | T-070→T-074 admin CMS | ⬜ not started | — | — |
 
 ---
@@ -143,6 +144,8 @@ Each of these was forced by something real. If one is wrong, change it — but r
 | P28 | A guest's `display_name` is `''` | `user_profiles.display_name` is NOT NULL; the client shows its own placeholder until onboarding asks (T-021), as for a Google account with no name | `auth.service.ts` `startGuest()` |
 | P29 | The review queue groups a word-sense card by its own sense id for `07 §2.6`'s per-skill cap | A word sense has no skill; grouping all vocabulary into one bucket would cap a vocab-heavy day at a handful of words. Per-sense grouping means the cap never binds on vocabulary until GQ11 is answered | `review.service.ts` `skillKeyFor` |
 | P30 | One live exercise that fails the contract makes the whole review queue `INTERNAL` | Same rule as P16 — bad content is our bug and should be loud. The alternative (skip the card silently) would hide broken content from the quality dashboard | `review.service.ts` `parseOwnResponse` |
+| P31 | Content pipeline output lives in `tools/content/.cache/raw/` and `tools/content/out/stage/` | Those paths were already gitignored; `21 §3`'s `data/raw` / `data/stage` map onto them. The fetch script is `fetch-sources`, because `pnpm … fetch` is pnpm's own command | `tools/content/package.json` |
+| P32 | IPA writes `R` as `r`, not `ɹ` | Part of CSQ5's "standard conversion": `21 §4` already wrote `ER` as `ɜr`, so `ɹ` put two symbols for one sound in one word. Learner dictionaries use `r` | `tools/content/src/arpabet.ts` |
 
 ---
 
@@ -213,7 +216,7 @@ Then, in order:
 3. **T-026** lesson session API (unblocked by DBQ4), then **T-030b** review grading.
 4. **T-058** account deletion by anonymisation (DBQ5).
 5. **T-039** achievements — the 20 are approved in `03 GM-10`; ready to build.
-6. **T-011→T-018** — the content pipeline. Licensing is I5 territory; read `21 §2` before fetching
+6. **T-012→T-018** — the rest of the content pipeline (`03-select` next). Licensing is I5 territory; read `21 §2` before fetching
    anything.
 
 Before starting any of them: `PLAN.md`, then `20-MVP-SCOPE.md`, then your task's **Read** column in

@@ -87,6 +87,12 @@ tools/content/
 5. Each stage writes a `data/stage/<name>.report.json` with counts in/out and rejects, so you can see
    where rows disappeared.
 
+> **As built (T-011, 2026-11-17):** raw downloads live in `tools/content/.cache/raw/` and stage output in
+> `tools/content/out/stage/`, both already gitignored — `data/raw` and `data/stage` above mean those. Where
+> the committed `data/final/` lives is settled when `T-016` first writes to it. Run the stages with
+> `pnpm --filter @boro/content-pipeline run fetch-sources | normalise | join` (`fetch` alone is pnpm's own
+> command).
+
 ---
 
 ## 4. Stage 0–2: fetch, normalise, join
@@ -100,13 +106,13 @@ const RAW = 'data/raw';
 const SOURCES = [
   // ⚠️ Verify these URLs in a browser before first run — the NGSL site serves files
   // from a CDN path that changes between versions. Record the resolved URL here.
-  { id: 'ngsl-stats',      file: 'ngsl-1.2-stats.csv',        url: 'TODO_FROM_NGSL_PAGE' },
-  { id: 'ngsl-defs',       file: 'ngsl-1.2-definitions.xlsx', url: 'TODO_FROM_NGSL_PAGE' },
-  { id: 'ngsl-supp',       file: 'ngsl-supplementary.csv',    url: 'TODO_FROM_NGSL_PAGE' },
+  { id: 'ngsl-stats',      file: 'ngsl-1.2-stats.csv',        url: 'https://newgeneralservicelist.com/s/NGSL_12_stats.csv' },
+  { id: 'ngsl-defs',       file: 'ngsl-1.2-definitions.xlsx', url: 'https://newgeneralservicelist.com/s/NGSL_12_with_English_definitions.xlsx' },
+  { id: 'ngsl-supp',       file: 'ngsl-supplementary.csv',    url: 'https://newgeneralservicelist.com/s/SUP_lemmatized.csv' },
   { id: 'cefrj-vocab',     file: 'cefrj-vocab-1.5.csv',
     url: 'https://raw.githubusercontent.com/openlanguageprofiles/olp-en-cefrj/master/cefrj-vocabulary-profile-1.5.csv' },
   { id: 'cefrj-grammar',   file: 'cefrj-grammar.csv',
-    url: 'https://raw.githubusercontent.com/openlanguageprofiles/olp-en-cefrj/master/cefrj-grammar-profile.csv' },
+    url: 'https://raw.githubusercontent.com/openlanguageprofiles/olp-en-cefrj/master/cefrj-grammar-profile-20180315.csv' },
   { id: 'cmudict',         file: 'cmudict.dict',
     url: 'https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict' },
 ] as const;
@@ -129,9 +135,10 @@ export async function fetchAll() {
 }
 ```
 
-> **The two NGSL files are a manual download.** The site links them from a page rather than a stable API
-> path. Download once by hand, drop them in `data/raw/`, and record the resolved URLs in the file above so
-> the next person (or agent) knows where they came from.
+> **Resolved 2026-11-17:** the NGSL `/s/…` links above are stable and redirect to a Squarespace CDN path,
+> so all seven sources download automatically. The final URL, byte count and sha256 of each are recorded in
+> `fetch.report.json`. The grammar profile's file name is dated (`…-20180315.csv`); the undated name 404s.
+> The sources' code lives in `tools/content/src/sources.ts`.
 
 ```ts
 // tools/content/02-join.ts  — the canonical lexicon row
@@ -170,6 +177,12 @@ export function arpabetToIpa(arpa: string[]): { ipa: string; stress: string } {
 **Join key is the lowercased lemma.** Expect imperfect overlap — NGSL and CEFR-J disagree on
 lemmatisation for some entries. `02-join.ts` must emit a report of unmatched lemmas; anything over ~15%
 unmatched means your normalisation is wrong, not the sources.
+
+> **IPA, as built (CSQ5, decided 2026-11-17):** the sketch above maps every `AH` to `ʌ` and `ER` to `ɜr`,
+> which printed "beautiful" as `bjutʌfʌl`. `tools/content/src/arpabet.ts` uses the standard conversion
+> instead: unstressed `AH0` → `ə` and `ER0` → `ər`, `R` → `r` (one symbol per sound), and a primary-stress
+> mark `ˈ` at the start of the stressed syllable (longest legal English onset), none on one-vowel words —
+> `ðə`, `ˈwɔtər`, `ˈbjutəfəl`, `strɔŋ`.
 
 ---
 
@@ -489,7 +502,8 @@ for you.
 
 | # | Question |
 |---|---|
-| CSQ1 | Confirm the two NGSL file URLs resolve and that the XLSX "definitions in easy English" covers enough of the A1/A2 range. If coverage is thin, the AI must write definitions too — add ~8 h of review. |
+| CSQ1 | Confirm the two NGSL file URLs resolve and that the XLSX "definitions in easy English" covers enough of the A1/A2 range. If coverage is thin, the AI must write definitions too — add ~8 h of review. **✅ Answered 2026-11-17 (T-011):** all URLs resolve; the XLSX defines **2,808 of the 2,809** NGSL lemmas (the miss is `email`, whose definition sits under `e-mail`). The 52 supplementary items (days, months, numbers) have no easy-English definition; 2 do. Coverage is not thin. |
 | CSQ2 | Piper voice choice: audition 3 en_GB models on a cheap Android speaker before committing 4,500 clips. |
-| CSQ3 | Does CEFR-J's lemmatisation line up with NGSL's well enough? If the unmatched rate exceeds ~15%, normalisation needs work before selecting. |
+| CSQ3 | Does CEFR-J's lemmatisation line up with NGSL's well enough? If the unmatched rate exceeds ~15%, normalisation needs work before selecting. **✅ Answered 2026-11-17 (T-011):** NGSL → CEFR-J unmatched is **65 / 2,809 = 2.3%**, far under 15%. No normalisation rework needed. |
 | CSQ4 | Publish the derived wordlist under CC BY-SA now (satisfies ShareAlike cleanly, good ELT-community PR) or wait for legal review? Recommendation: publish — the list is not the moat, the Bangla content is. ✅ **Decided 2026-11-17 (founder):** **publish at launch** (`T-018`, `10-attribute`). |
+| CSQ5 | `§4`'s ARPAbet sketch maps unstressed `AH0` to `ʌ`, so learner-visible IPA read `bjutʌfʌl`. **✅ Decided 2026-11-17 (founder): standard conversion** — schwa for unstressed `AH0`/`ER0`, `R` as `r`, and a primary-stress mark at the stressed syllable's onset (none on one-vowel words). Built in T-011. |
