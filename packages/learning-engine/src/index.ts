@@ -168,6 +168,18 @@ export {
 } from './gamify/hearts.js';
 export type { HeartLoss, HeartsContext, HeartsState } from './gamify/hearts.js';
 export { dailyQuestSeed, drawDailyQuests } from './gamify/quests.js';
+export { allocateGp, completeLesson, tallyAnswers } from './gamify/completion.js';
+export type {
+  AnswerTally,
+  DayBefore,
+  GpRow,
+  GpSource,
+  LessonCompletion,
+  LessonCompletionInput,
+  PearlReason,
+  RecordedAnswer,
+  XpSource,
+} from './gamify/completion.js';
 export type {
   DailyQuestDraw,
   DrawDailyQuestsInput,
