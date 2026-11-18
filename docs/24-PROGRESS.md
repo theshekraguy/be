@@ -203,7 +203,7 @@ implementation follow-ups (**FU**), each small and each one PR:
 | FU | What | Docs | Who |
 |---|---|---|---|
 | FU-1 | Engine: review types for the four unplaced MVP types (CQ6), quest backfill from volume (GQ9), one edit on ≤ 4-char words (`07` AQ4) | `02 §6.4`, `07 §9.6`, `07 §3` | delegable |
-| FU-2 | Review queue: group vocab by earliest unit (GQ11); `dueTotal` counts only servable cards (GQ12) | `07 §15` | delegable |
+| FU-2 | Review queue: group vocab by earliest unit (GQ11); `dueTotal` counts only servable cards (GQ12) | `07 §15` | ✅ Grok — db 72, api 173 tests on PG 18.4; two mutation checks caught |
 | FU-3 | Tokens: DSQ1–DSQ5 | `04 §3.4`, `§11.1` | delegable |
 | FU-4 | Auth: link Google after a password sign-in (AQ8), per-IP limits (AQ10), password min 8 (AQ11, contract), optional `platform` (AQ12, contract) | `05 §16` | supervisor (auth) |
 | FU-5 | Migrations: FK indexes groups 1+2 (DBQ1), `quests.metric` CHECK + Zod enum (GQ10) | `06 §17`, `07 §15` | supervisor (migrations) |

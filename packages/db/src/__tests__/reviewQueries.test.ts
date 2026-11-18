@@ -8,6 +8,7 @@ import {
   seedReviewLearner,
   seedReviewSense,
   seedReviewSkill,
+  seedReviewTeaching,
   setLearnerReviewContext,
 } from '../seed/review.js';
 import {
@@ -15,6 +16,7 @@ import {
   countNewCards,
   findReviewLearner,
   listDueCards,
+  listEarliestUnitsForSenses,
   listReviewExercises,
 } from '../queries/review.js';
 
@@ -259,6 +261,135 @@ describeDb('review queries', () => {
 
       const both = await listReviewExercises(db, [sense.senseId], [skillId]);
       expect(both.map((r) => r.id).sort()).toEqual([live, skillExercise].sort());
+    });
+  });
+
+  describe('listEarliestUnitsForSenses', () => {
+    it('returns an empty map and does not touch the database when given no senses', async () => {
+      const guard = new Proxy(db, {
+        get() {
+          throw new Error('empty sense list must not query');
+        },
+      }) as Database;
+      expect(await listEarliestUnitsForSenses(guard, [])).toEqual(new Map());
+    });
+
+    it('maps a sense to the earliest live unit that teaches it', async () => {
+      const bySense = await seedReviewSense(db);
+      const byWord = await seedReviewSense(db);
+      const otherSenseOfWord = await seedReviewSense(db, { wordId: byWord.wordId, ordinal: 2 });
+      const lowerOrdinal = await seedReviewSense(db);
+      const tie = await seedReviewSense(db);
+      const reviewsOnly = await seedReviewSense(db);
+      const draftLesson = await seedReviewSense(db);
+      const draftUnit = await seedReviewSense(db);
+      const untaught = await seedReviewSense(db);
+      const notAsked = await seedReviewSense(db);
+
+      // Sense-level match. A later unit with a lower id must not win: ordinal
+      // is the first key. Canonical UUID text sorts the way Postgres orders uuid.
+      const [lowId, highId] = [randomUUID(), randomUUID()].sort();
+      const senseLevel = await seedReviewTeaching(db, {
+        unitId: highId,
+        unitOrdinal: 1,
+        wordId: bySense.wordId,
+        senseId: bySense.senseId,
+      });
+      await seedReviewTeaching(db, {
+        courseId: senseLevel.courseId,
+        unitId: lowId,
+        unitOrdinal: 5,
+        wordId: bySense.wordId,
+        senseId: bySense.senseId,
+      });
+
+      // Word-level match: the lesson names the word and no sense. A lesson that
+      // names the other sense of the same word is not this sense's introduction.
+      const wordLevel = await seedReviewTeaching(db, {
+        unitOrdinal: 3,
+        wordId: byWord.wordId,
+        senseId: null,
+      });
+      await seedReviewTeaching(db, {
+        unitOrdinal: 1,
+        wordId: byWord.wordId,
+        senseId: otherSenseOfWord.senseId,
+      });
+
+      // Two units teach one sense. The lower ordinal wins.
+      const earlier = await seedReviewTeaching(db, {
+        unitOrdinal: 2,
+        wordId: lowerOrdinal.wordId,
+        senseId: lowerOrdinal.senseId,
+      });
+      await seedReviewTeaching(db, {
+        courseId: earlier.courseId,
+        unitOrdinal: 9,
+        wordId: lowerOrdinal.wordId,
+        senseId: lowerOrdinal.senseId,
+      });
+
+      // Same ordinal: the lower unit id wins. Two courses, because ordinal is
+      // unique per course.
+      const [tieLow, tieHigh] = [randomUUID(), randomUUID()].sort();
+      await seedReviewTeaching(db, {
+        unitId: tieHigh,
+        unitOrdinal: 4,
+        wordId: tie.wordId,
+        senseId: tie.senseId,
+      });
+      await seedReviewTeaching(db, {
+        unitId: tieLow,
+        unitOrdinal: 4,
+        wordId: tie.wordId,
+        senseId: tie.senseId,
+      });
+
+      await seedReviewTeaching(db, {
+        unitOrdinal: 1,
+        wordId: reviewsOnly.wordId,
+        senseId: reviewsOnly.senseId,
+        role: 'reviews',
+      });
+      await seedReviewTeaching(db, {
+        unitOrdinal: 1,
+        wordId: draftLesson.wordId,
+        senseId: draftLesson.senseId,
+        lessonStatus: 'draft',
+      });
+      await seedReviewTeaching(db, {
+        unitOrdinal: 1,
+        wordId: draftUnit.wordId,
+        senseId: draftUnit.senseId,
+        unitStatus: 'draft',
+      });
+      await seedReviewTeaching(db, {
+        unitOrdinal: 1,
+        wordId: notAsked.wordId,
+        senseId: notAsked.senseId,
+      });
+
+      const found = await listEarliestUnitsForSenses(db, [
+        bySense.senseId,
+        byWord.senseId,
+        lowerOrdinal.senseId,
+        tie.senseId,
+        reviewsOnly.senseId,
+        draftLesson.senseId,
+        draftUnit.senseId,
+        untaught.senseId,
+      ]);
+
+      expect(found.get(bySense.senseId)).toBe(senseLevel.unitId);
+      expect(found.get(byWord.senseId)).toBe(wordLevel.unitId);
+      expect(found.get(lowerOrdinal.senseId)).toBe(earlier.unitId);
+      expect(found.get(tie.senseId)).toBe(tieLow);
+      expect(found.has(reviewsOnly.senseId)).toBe(false);
+      expect(found.has(draftLesson.senseId)).toBe(false);
+      expect(found.has(draftUnit.senseId)).toBe(false);
+      expect(found.has(untaught.senseId)).toBe(false);
+      expect(found.has(notAsked.senseId)).toBe(false);
+      expect(found.size).toBe(4);
     });
   });
 

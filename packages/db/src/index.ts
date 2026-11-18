@@ -9,6 +9,7 @@ export {
   seedReviewLearner,
   seedReviewSense,
   seedReviewSkill,
+  seedReviewTeaching,
   setLearnerReviewContext,
 } from './seed/review.js';
 export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
@@ -65,6 +66,7 @@ export {
   countNewCards,
   findReviewLearner,
   listDueCards,
+  listEarliestUnitsForSenses,
   listReviewExercises,
 } from './queries/review.js';
 export type { ReviewCardRow, ReviewExerciseRow, ReviewLearner } from './queries/review.js';
