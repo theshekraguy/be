@@ -119,9 +119,16 @@ export const C = {
     similarityThreshold: 0.95,
   },
   quests: {
-    // TODO(spec): 07 §9.6 says "biased toward" without a magnitude.
-    /** Multiplies the weight of the skill-slot quest that matches the learner's weakest skill. */
+    /** `07 §15` GQ9: ×2 on the skill-slot quest that matches the learner's weakest skill. */
     weakestSkillWeightMultiplier: 2,
+  },
+  scoring: {
+    /**
+     * `07 §15.1` AQ4. A target of at most this many code points, after the
+     * matcher's normalisation, accepts exactly one edit. Longer targets keep
+     * the English 0.85 and Bangla 0.82 similarity thresholds.
+     */
+    shortAnswerMaxChars: 4,
   },
 } as const;
 
@@ -205,7 +212,7 @@ export const QUEST_METRICS = {
 export type QuestMetric = keyof typeof QUEST_METRICS;
 
 /**
- * Exercise types a review may show, in rotation order — `02 §6.4`.
+ * Exercise types a review may show, in rotation order — `02 §6.4` (CQ6).
  *
  * The order is the product rule, not a sort key someone picked later: successive
  * reviews walk it with `reps % n`. R5: the lists live here, not inline at the call.
@@ -220,10 +227,18 @@ export const REVIEW_TYPES_LEARNING = [
   'mcq_audio',
   'type_translate_en',
   'fill_blank',
+  'mcq_text',
+  'tap_build',
+  'mnemonic_recall',
 ] as const;
 
 /** Added on top of the learning set once the card is in `review` but not yet mature. */
-export const REVIEW_TYPES_YOUNG_EXTRA = ['dictation', 'collocation_pick', 'speak_repeat'] as const;
+export const REVIEW_TYPES_YOUNG_EXTRA = [
+  'dictation',
+  'collocation_pick',
+  'speak_repeat',
+  'word_form',
+] as const;
 
 /** English-only. `fill_blank` is repeated from the learning set on purpose (`02 §6.4`). */
 export const REVIEW_TYPES_MATURE = [

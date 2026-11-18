@@ -1,9 +1,10 @@
+import { levenshtein, similarity } from './levenshtein.js';
 import { normalizeEn } from './normalise.js';
-import { similarity } from './levenshtein.js';
+import { codePointLength, isTypoEdit } from './shortAnswer.js';
 import type { MatchResult } from './types.js';
 
 /**
- * English fuzzy matching — `07 §3.3`.
+ * English fuzzy matching — `07 §3.3`, and the short-answer rule in `07 §15.1` AQ4.
  *
  * A `typo` match is **correct**, but it maps to FSRS `HARD`, never `EASY`, and it
  * does **not** cost a heart. That combination is the whole design: the learner is not
@@ -26,16 +27,25 @@ export function fuzzyMatch(
     if (normalizeEn(t) === g) return { ok: true, kind: 'exact' };
   }
 
-  let best: { target: string; score: number } | null = null;
+  // Each target is judged on its own length. The closest string can be a long
+  // target that misses the threshold while a shorter one is a single edit.
+  let bestTypo: { target: string; similarity: number } | null = null;
+  let bestSimilarity = -1;
   for (const t of targets) {
-    const score = similarity(g, normalizeEn(t));
-    if (best === null || score > best.score) best = { target: t, score };
+    const norm = normalizeEn(t);
+    const distance = levenshtein(g, norm);
+    const score = similarity(g, norm);
+    if (score > bestSimilarity) bestSimilarity = score;
+    if (!isTypoEdit(distance, score, codePointLength(norm), threshold)) continue;
+    if (bestTypo === null || score > bestTypo.similarity) {
+      bestTypo = { target: t, similarity: score };
+    }
   }
 
-  if (best !== null && best.score >= threshold) {
-    return { ok: true, kind: 'typo', similarity: best.score, corrected: best.target };
+  if (bestTypo !== null) {
+    return { ok: true, kind: 'typo', similarity: bestTypo.similarity, corrected: bestTypo.target };
   }
-  return { ok: false, kind: 'wrong', ...(best !== null ? { similarity: best.score } : {}) };
+  return { ok: false, kind: 'wrong', similarity: bestSimilarity };
 }
 
 /** Normalised exact, for `fill_blank` and `word_form` (`07 §3.2`). */
