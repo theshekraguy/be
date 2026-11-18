@@ -14,6 +14,7 @@ import {
   seedReviewExercise,
   seedReviewSense,
   seedReviewSkill,
+  seedReviewTeaching,
   setLearnerReviewContext,
   type Database,
   type ReviewCardSeed,
@@ -433,7 +434,7 @@ describeDb('T-030a · GET /v1/review/queue', () => {
     expect(body.cards[0]?.itemId).toBe(text);
   });
 
-  it('counts a due card with no live exercise and leaves it out of cards', async () => {
+  it('leaves a due card with no live exercise out of the queue and out of dueTotal', async () => {
     const { accessToken, userId } = await register();
     const servedSense = await sense();
     await exercise('type_translate_en', { senseId: servedSense });
@@ -443,11 +444,45 @@ describeDb('T-030a · GET /v1/review/queue', () => {
     const res = await getQueue(accessToken);
     expect(res.statusCode, res.body).toBe(200);
     const body = ReviewQueueResponse.parse(res.json());
-    expect(body.dueTotal).toBe(2);
+    // Nothing is capped, so the badge matches the session (07 §15 GQ12).
+    expect(body.dueTotal).toBe(body.cards.length);
     expect(body.cards.map((c) => c.card.id)).toEqual([served]);
   });
 
-  it('counts phoneme and collocation cards and does not invent an exercise for them', async () => {
+  it('does not spend a slot on a due card that has no live exercise', async () => {
+    const { accessToken, userId } = await register();
+    // Most overdue, and unservable. It must not consume the only slot.
+    await card(userId, {
+      wordSenseId: await sense(),
+      state: 'review',
+      scheduledDays: 1,
+      dueAt: at(-10 * DAY),
+    });
+    const firstSense = await sense();
+    await exercise('type_translate_en', { senseId: firstSense });
+    const first = await card(userId, {
+      wordSenseId: firstSense,
+      state: 'review',
+      scheduledDays: 1,
+      dueAt: at(-2 * DAY),
+    });
+    const secondSense = await sense();
+    await exercise('type_translate_en', { senseId: secondSense });
+    await card(userId, {
+      wordSenseId: secondSense,
+      state: 'review',
+      scheduledDays: 1,
+      dueAt: at(-DAY),
+    });
+
+    const res = await getQueue(accessToken, 1);
+    expect(res.statusCode, res.body).toBe(200);
+    const body = ReviewQueueResponse.parse(res.json());
+    expect(body.dueTotal).toBe(2);
+    expect(body.cards.map((c) => c.card.id)).toEqual([first]);
+  });
+
+  it('leaves phoneme and collocation cards out of the queue and out of dueTotal', async () => {
     const { accessToken, userId } = await register();
     await card(userId, { phoneme: '/p/', state: 'review', scheduledDays: 2 });
     await card(userId, {
@@ -460,8 +495,68 @@ describeDb('T-030a · GET /v1/review/queue', () => {
     const res = await getQueue(accessToken);
     expect(res.statusCode, res.body).toBe(200);
     const body = ReviewQueueResponse.parse(res.json());
-    expect(body.dueTotal).toBe(2);
+    // No exercise target, so pickReviewExercise returns null (07 §15 GQ12).
+    expect(body.dueTotal).toBe(0);
     expect(body.cards).toEqual([]);
+  });
+
+  it('caps one unit under maxPerSkill and still serves a card from another unit', async () => {
+    const { accessToken, userId } = await register();
+    const a1 = await seedReviewSense(db);
+    const a2 = await seedReviewSense(db);
+    const b1 = await seedReviewSense(db);
+
+    const unitA = await seedReviewTeaching(db, {
+      wordId: a1.wordId,
+      senseId: a1.senseId,
+      unitOrdinal: 1,
+    });
+    await seedReviewTeaching(db, {
+      courseId: unitA.courseId,
+      unitId: unitA.unitId,
+      lessonId: unitA.lessonId,
+      wordId: a2.wordId,
+      senseId: a2.senseId,
+    });
+    await seedReviewTeaching(db, {
+      courseId: unitA.courseId,
+      wordId: b1.wordId,
+      senseId: b1.senseId,
+      unitOrdinal: 2,
+    });
+
+    await exercise('type_translate_en', { senseId: a1.senseId });
+    await exercise('type_translate_en', { senseId: a2.senseId });
+    await exercise('type_translate_en', { senseId: b1.senseId });
+
+    // Ratios 3, 2 and 1. limit 2 → maxPerSkill = ceil(2 / 3) = 1.
+    // One shared key would fill both slots from the first unit. Different units
+    // are not capped together, so the second unit takes the slot the extra card
+    // from the first unit would have kept.
+    const fromFirst = await card(userId, {
+      wordSenseId: a1.senseId,
+      state: 'review',
+      scheduledDays: 1,
+      dueAt: at(-3 * DAY),
+    });
+    await card(userId, {
+      wordSenseId: a2.senseId,
+      state: 'review',
+      scheduledDays: 1,
+      dueAt: at(-2 * DAY),
+    });
+    const fromSecond = await card(userId, {
+      wordSenseId: b1.senseId,
+      state: 'review',
+      scheduledDays: 1,
+      dueAt: at(-DAY),
+    });
+
+    const res = await getQueue(accessToken, 2);
+    expect(res.statusCode, res.body).toBe(200);
+    const body = ReviewQueueResponse.parse(res.json());
+    expect(body.dueTotal).toBe(3);
+    expect(body.cards.map((c) => c.card.id)).toEqual([fromFirst, fromSecond]);
   });
 
   it('serves a skill card from that skill’s live exercises', async () => {

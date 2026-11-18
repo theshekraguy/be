@@ -16,6 +16,7 @@ import {
   countNewCards,
   findReviewLearner,
   listDueCards,
+  listEarliestUnitsForSenses,
   listReviewExercises,
   type Database,
   type ReviewCardRow,
@@ -64,45 +65,49 @@ export class ReviewService {
       countIntroducedBetween(this.db, userId, startIso, endIso),
     ]);
 
-    const linked = dueRows.map((row) => ({
-      row,
-      due: { card: toEngineCard(row), skillKey: skillKeyFor(row) } satisfies DueCard,
-    }));
+    const senseIds = uniqueIds(dueRows.map((row) => row.wordSenseId));
+    const [exercises, unitBySense] = await Promise.all([
+      listReviewExercises(this.db, senseIds, uniqueIds(dueRows.map((row) => row.skillId))),
+      listEarliestUnitsForSenses(this.db, senseIds),
+    ]);
+
+    // 07 §15 GQ12: a due card the session cannot serve is dropped before the cap.
+    // It is not queued, it does not take a slot under `limit`, and it is not
+    // counted in `dueTotal`. Nothing is written. Listing those cards on the
+    // content-quality dashboard is T-072.
+    const servable: { row: ReviewCardRow; due: DueCard; exercise: ReviewExerciseRow }[] = [];
+    for (const row of dueRows) {
+      const allowed = allowedReviewExerciseTypes(row.state, row.scheduledDays ?? 0);
+      const picked = pickReviewExercise(candidatesFor(row, exercises), allowed, row.reps);
+      if (picked === null) continue;
+      servable.push({
+        row,
+        due: { card: toEngineCard(row), skillKey: skillKeyFor(row, unitBySense) } satisfies DueCard,
+        exercise: picked,
+      });
+    }
+
     // `buildReviewQueue` returns the same objects it was given. It does not clone.
+    // `dueTotal` is the servable count, including cards the cap held back.
     const queued = buildReviewQueue(
-      linked.map((item) => item.due),
+      servable.map((item) => item.due),
       now,
       { limit },
     );
-    const rowByDue = new Map(linked.map((item) => [item.due, item.row]));
-
-    const chosen: { row: ReviewCardRow; due: DueCard }[] = [];
-    for (const due of queued.cards) {
-      const row = rowByDue.get(due);
-      if (row === undefined) {
-        throw new AppError('INTERNAL', { detail: 'review queue lost a card' });
-      }
-      chosen.push({ row, due });
-    }
-
-    const exercises = await listReviewExercises(
-      this.db,
-      uniqueIds(chosen.map((item) => item.row.wordSenseId)),
-      uniqueIds(chosen.map((item) => item.row.skillId)),
-    );
+    const byDue = new Map(servable.map((item) => [item.due, item]));
 
     const cards = [];
-    for (const item of chosen) {
-      const allowed = allowedReviewExerciseTypes(item.row.state, item.row.scheduledDays ?? 0);
-      const picked = pickReviewExercise(candidatesFor(item.row, exercises), allowed, item.row.reps);
-      if (picked === null) {
-        // TODO(spec): a due card with no live exercise is omitted from `cards` and still counted in `dueTotal`.
-        continue;
+    for (const due of queued.cards) {
+      const item = byDue.get(due);
+      if (item === undefined) {
+        // Servable cards are the only ones handed to the queue. A miss here is
+        // this function losing a row, which a null exercise pick no longer is.
+        throw new AppError('INTERNAL', { detail: 'review queue lost a card' });
       }
       cards.push({
         card: toSrsCard(item.row),
-        exercise: toExercise(picked),
-        itemId: picked.id,
+        exercise: toExercise(item.exercise),
+        itemId: item.exercise.id,
       });
     }
 
@@ -167,15 +172,23 @@ function tzOffsetMinutes(timeZone: string, utcMs: number): number {
 }
 
 /**
- * What `buildReviewQueue` groups by. A skill card uses the skill's slug.
+ * What `buildReviewQueue` groups by (`07 §15` GQ11).
  *
- * TODO(spec): a word-sense card has no skill, and `07 §2.6`'s per-skill cap needs
- * one. The target id keeps two senses from sharing a bucket. Phoneme and
- * collocation are the same gap — the brief does not name a skill for them.
+ * A skill card uses the skill's slug. A word-sense card uses `unit:<id>` of the
+ * earliest live unit that introduces it: a `lesson_words` row with `role =
+ * 'teaches'`, matched on `sense_id`, or on `word_id` when `sense_id` is null, and
+ * only when the lesson and the unit are both `live`. Earliest is the lowest
+ * `units.ordinal`, then `units.id`. No such unit keeps `word_sense:<sense_id>`,
+ * so two untaught senses do not share a bucket. A phoneme card and a collocation
+ * card keep their own key.
  */
-function skillKeyFor(row: ReviewCardRow): string {
+function skillKeyFor(row: ReviewCardRow, unitBySense: ReadonlyMap<string, string>): string {
   if (row.skillSlug !== null) return row.skillSlug;
-  if (row.wordSenseId !== null) return `word_sense:${row.wordSenseId}`;
+  if (row.wordSenseId !== null) {
+    const unitId = unitBySense.get(row.wordSenseId);
+    if (unitId !== undefined) return `unit:${unitId}`;
+    return `word_sense:${row.wordSenseId}`;
+  }
   if (row.phoneme !== null) return `phoneme:${row.phoneme}`;
   if (row.collocation !== null) return `collocation:${row.collocation}`;
   return row.id;

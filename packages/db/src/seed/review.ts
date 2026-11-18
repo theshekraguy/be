@@ -9,7 +9,16 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Database } from '../client.js';
-import { exercises, skills, wordSenses, words } from '../schema/curriculum.js';
+import {
+  courses,
+  exercises,
+  lessonWords,
+  lessons,
+  skills,
+  units,
+  wordSenses,
+  words,
+} from '../schema/curriculum.js';
 import { userProfiles, users } from '../schema/identity.js';
 import { srsCards } from '../schema/learning.js';
 
@@ -222,4 +231,89 @@ function cardTarget(card: ReviewCardSeed): {
     };
   }
   throw new Error('review fixture card needs exactly one target');
+}
+
+type ContentStatus = 'draft' | 'in_review' | 'live' | 'archived';
+
+/**
+ * One `lesson_words` row, and the course, unit and lesson it hangs on.
+ *
+ * Pass `courseId` to add another unit to a course this already created.
+ * Pass `unitId` to insert that id (the tie-break tests need a known order).
+ * Pass `lessonId` to add another word to a lesson this already created and
+ * insert nothing else — two senses introduced by one unit.
+ */
+export interface ReviewTeachingSeed {
+  readonly courseId?: string;
+  readonly unitId?: string;
+  readonly unitOrdinal?: number;
+  readonly unitStatus?: ContentStatus;
+  readonly lessonId?: string;
+  readonly lessonOrdinal?: number;
+  readonly lessonStatus?: ContentStatus;
+  readonly wordId: string;
+  readonly senseId?: string | null;
+  readonly role?: 'teaches' | 'reviews';
+}
+
+export async function seedReviewTeaching(
+  db: Database,
+  row: ReviewTeachingSeed,
+): Promise<{ courseId: string; unitId: string; lessonId: string }> {
+  if (row.lessonId !== undefined) {
+    if (row.courseId === undefined || row.unitId === undefined) {
+      throw new Error('review fixture lesson word needs the course and unit of its lesson');
+    }
+    await db.insert(lessonWords).values({
+      lessonId: row.lessonId,
+      wordId: row.wordId,
+      senseId: row.senseId ?? null,
+      role: row.role ?? 'teaches',
+    });
+    return { courseId: row.courseId, unitId: row.unitId, lessonId: row.lessonId };
+  }
+
+  if (row.unitOrdinal === undefined) {
+    throw new Error('review fixture teaching needs a unit ordinal');
+  }
+
+  let courseId = row.courseId;
+  if (courseId === undefined) {
+    courseId = randomUUID();
+    await db.insert(courses).values({
+      id: courseId,
+      slug: `rq-${courseId}`,
+      titleKey: 'course.review_fixture',
+      status: 'live',
+    });
+  }
+
+  const unitId = row.unitId ?? randomUUID();
+  await db.insert(units).values({
+    id: unitId,
+    courseId,
+    slug: `rq-${unitId}`,
+    ordinal: row.unitOrdinal,
+    band: 'beginner',
+    cefr: 'A1',
+    status: row.unitStatus ?? 'live',
+  });
+
+  const lessonId = randomUUID();
+  await db.insert(lessons).values({
+    id: lessonId,
+    unitId,
+    slug: `rq-${lessonId}`,
+    ordinal: row.lessonOrdinal ?? 1,
+    status: row.lessonStatus ?? 'live',
+  });
+
+  await db.insert(lessonWords).values({
+    lessonId,
+    wordId: row.wordId,
+    senseId: row.senseId ?? null,
+    role: row.role ?? 'teaches',
+  });
+
+  return { courseId, unitId, lessonId };
 }
