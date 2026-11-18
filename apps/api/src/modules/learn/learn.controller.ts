@@ -1,5 +1,5 @@
-import { Body, Controller, Headers, Inject, Param, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Headers, Inject, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateSessionRequest,
   SubmitAnswerRequest,
@@ -8,7 +8,8 @@ import {
 } from '@boro/schemas';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { Idempotent } from '../../common/decorators/idempotent.decorator.js';
-import { devLearnerId } from '../../common/auth/dev-learner.js';
+import { AuthGuard, CurrentLearner } from '../auth/auth.guard.js';
+import type { AuthenticatedLearner } from '../auth/auth.service.js';
 import type { LearnService } from './learn.service.js';
 import { LEARN_SERVICE } from './learn.tokens.js';
 
@@ -17,6 +18,8 @@ import { LEARN_SERVICE } from './learn.tokens.js';
  * it awards XP, GP and a streak day and those need the full engine path.
  */
 @ApiTags('learn')
+@ApiBearerAuth()
+@UseGuards(AuthGuard)
 @Controller({ path: 'learn/lesson-sessions', version: '1' })
 export class LearnController {
   constructor(@Inject(LEARN_SERVICE) private readonly learn: LearnService) {}
@@ -24,14 +27,13 @@ export class LearnController {
   @Post()
   @ApiOperation({ summary: 'Start a lesson session and get its item queue' })
   async create(
-    @Headers() headers: Record<string, unknown>,
+    @CurrentLearner() learner: AuthenticatedLearner,
     @Body(new ZodValidationPipe(CreateSessionRequest)) body: CreateSessionRequest,
   ): Promise<CreateSessionResponse> {
-    const userId = devLearnerId(headers);
-    // Account age decides the hearts grace (`02 §5.4`). The real value comes from
-    // the identity row with T-019; until then a dev learner is treated as new,
-    // which is the conservative reading — it never costs a heart.
-    return this.learn.createSession(userId, 0, body);
+    // Account age decides the hearts grace (`02 §5.4`). Hearts are not persisted
+    // until T-026, and `answers` always reports them off, so every learner is
+    // treated as new here too: the two responses agree, and it never costs a heart.
+    return this.learn.createSession(learner.userId, 0, body);
   }
 
   /**
@@ -42,12 +44,11 @@ export class LearnController {
   @Idempotent()
   @ApiOperation({ summary: 'Submit one answer' })
   async answer(
-    @Headers() headers: Record<string, unknown>,
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Headers('idempotency-key') key: string | undefined,
     @Param('sessionId') sessionId: string,
     @Body(new ZodValidationPipe(SubmitAnswerRequest)) body: SubmitAnswerRequest,
   ): Promise<SubmitAnswerResponse> {
-    const userId = devLearnerId(headers);
-    const key = headers['idempotency-key'];
-    return this.learn.submitAnswer(userId, sessionId, body, typeof key === 'string' ? key : null);
+    return this.learn.submitAnswer(learner.userId, sessionId, body, key ?? null);
   }
 }

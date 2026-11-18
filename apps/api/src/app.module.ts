@@ -34,22 +34,15 @@ export class AppModule {
   static forRoot(env: Env, version: string): DynamicModule {
     return {
       module: AppModule,
-      // The learn routes are only mounted when the development identity shim is on
-      // (T-008). With it off there is no unauthenticated way to reach a learner's
-      // cards at all, which is the property that matters until T-019 lands auth.
-      //
-      // The learn routes still sit behind the T-008 shim, not `AuthGuard`: the app has
-      // no way to obtain a token until a sign-in or guest path exists (T-020/T-021),
-      // and moving them now would break the T-008 device check before it is run.
-      // `24-PROGRESS.md` P15 tracks this.
-      // Review is always mounted. It sits behind AuthGuard, unlike the T-008 learn
-      // routes, which still use the dev-learner shim (P15).
+      // Every learner route sits behind `AuthGuard`. A first launch gets its token
+      // from `POST /v1/auth/guest` (T-020), so there is no unauthenticated path to
+      // a learner's cards at all.
       controllers: [
         HealthController,
         AuthController,
         MeController,
+        LearnController,
         ReviewController,
-        ...(env.DEV_LEARNER_AUTH ? [LearnController] : []),
       ],
       providers: [
         { provide: ENV, useValue: env },

@@ -1,6 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
-import { Body, Controller, Module, Post, VersioningType } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Injectable,
+  Module,
+  Param,
+  Post,
+  UseGuards,
+  VersioningType,
+  type CanActivate,
+  type ExecutionContext,
+} from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
@@ -21,6 +32,24 @@ import { IDEMPOTENCY_TTL_MS } from '../common/interceptors/idempotency.types.js'
 
 let awardCount = 0;
 
+/**
+ * Stands in for `AuthGuard`: it sets `request.learner` the same way, from a header
+ * a test controls, so the interceptor's per-learner scoping can be exercised
+ * without minting JWTs.
+ */
+@Injectable()
+class TestLearnerGuard implements CanActivate {
+  canActivate(ctx: ExecutionContext): boolean {
+    const req = ctx.switchToHttp().getRequest<{
+      headers: Record<string, unknown>;
+      learner?: { userId: string };
+    }>();
+    const id = req.headers['x-test-learner'];
+    if (typeof id === 'string') req.learner = { userId: id };
+    return true;
+  }
+}
+
 @Controller({ path: 'award', version: '1' })
 class AwardController {
   /** Stands in for `POST /v1/sessions/:id/complete`. */
@@ -29,6 +58,18 @@ class AwardController {
   award(@Body() body: { amount: number }): { xp: number; calls: number } {
     awardCount += 1;
     return { xp: body.amount, calls: awardCount };
+  }
+
+  /** A per-resource award, like `POST /v1/learn/lesson-sessions/:id/answers`. */
+  @Post('sessions/:id')
+  @Idempotent()
+  @UseGuards(TestLearnerGuard)
+  awardFor(
+    @Param('id') id: string,
+    @Body() body: { amount: number },
+  ): { id: string; xp: number; calls: number } {
+    awardCount += 1;
+    return { id, xp: body.amount, calls: awardCount };
   }
 
   /** A read-shaped mutation that awards nothing needs no key. */
@@ -116,6 +157,37 @@ describe('the idempotency interceptor', () => {
   it('treats different keys as different requests', async () => {
     await post(`${KEY}-c`, 10);
     await post(`${KEY}-d`, 10);
+    expect(awardCount).toBe(2);
+  });
+
+  it("never replays one learner's response to another learner using the same key", async () => {
+    // Keys are client-generated. Unscoped, a collision — or a key copied from another
+    // device — would hand learner B learner A's stored response and skip B's award.
+    const send = (learner: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/award/sessions/s1',
+        payload: { amount: 10 },
+        headers: { 'idempotency-key': `${KEY}-e`, 'x-test-learner': learner },
+      });
+    const a = await send('learner-a');
+    const b = await send('learner-b');
+    expect(a.json()).toEqual({ id: 's1', xp: 10, calls: 1 });
+    expect(b.json()).toEqual({ id: 's1', xp: 10, calls: 2 });
+    expect(awardCount).toBe(2);
+  });
+
+  it('scopes a key to the concrete path, not the route pattern', async () => {
+    // The same key and body against two different sessions are two requests.
+    const send = (session: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/award/sessions/${session}`,
+        payload: { amount: 10 },
+        headers: { 'idempotency-key': `${KEY}-f`, 'x-test-learner': 'learner-a' },
+      });
+    expect((await send('s1')).json()).toMatchObject({ id: 's1' });
+    expect((await send('s2')).json()).toMatchObject({ id: 's2' });
     expect(awardCount).toBe(2);
   });
 
