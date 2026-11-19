@@ -11,6 +11,9 @@ import { GRADE_SERVICE, REVIEW_SERVICE } from './modules/review/review.tokens.js
 import { GradeService } from './modules/review/grade.service.js';
 import { QuestsController } from './modules/quests/quests.controller.js';
 import { AchievementsController } from './modules/achievements/achievements.controller.js';
+import { BillingController } from './modules/billing/billing.controller.js';
+import { BillingService } from './modules/billing/billing.service.js';
+import { BILLING_SERVICE } from './modules/billing/billing.tokens.js';
 import { AchievementsService } from './modules/achievements/achievements.service.js';
 import { ACHIEVEMENTS_SERVICE } from './modules/achievements/achievements.tokens.js';
 import { QuestsService } from './modules/quests/quests.service.js';
@@ -52,6 +55,7 @@ export class AppModule {
         ReviewController,
         QuestsController,
         AchievementsController,
+        BillingController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -85,6 +89,10 @@ export class AppModule {
               achievements,
             ),
           inject: [DATABASE, ACHIEVEMENTS_SERVICE],
+        },
+        {
+          provide: BILLING_SERVICE,
+          useFactory: (): BillingService => new BillingService(systemClock(() => Date.now())),
         },
         {
           provide: ACHIEVEMENTS_SERVICE,
