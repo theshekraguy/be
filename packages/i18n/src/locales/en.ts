@@ -73,6 +73,7 @@ export const en: Record<BnKey, string> = {
   'streak.repairFree': 'Free this time',
   'streak.frozen': 'A freeze was used',
   'streak.longest': 'Longest: {{count}} days',
+  'streak.notYetToday': 'Not yet today',
 
   // ── the forest ──────────────────────────────────────────────────────────────
   'forest.title': 'Underwater Forest',
@@ -85,6 +86,13 @@ export const en: Record<BnKey, string> = {
   'forest.journal': 'Word journal',
   'forest.journalEmpty': 'No words have matured yet. Keep reviewing',
   'forest.wordMatured': '{{word}} has matured — it is in your journal',
+  'forest.species.hijol': 'Hijol',
+  'forest.species.koroch': 'Koroch',
+  'forest.species.sundari': 'Sundari',
+  'forest.species.bot': 'Bot',
+  'forest.stageLabel': 'Stage {{stage}}',
+  'forest.maturedWords': '{{count}} words have matured',
+  'forest.noTree': 'Your first tree grows after your first lesson',
 
   // ── review ──────────────────────────────────────────────────────────────────
   'review.todaysSet': "Today's {{count}}",
@@ -93,6 +101,15 @@ export const en: Record<BnKey, string> = {
   'review.sessionXp': '{{xp}} XP this session',
   'review.mistakeLedger': 'Mistake ledger',
   'review.mistakeGroup': '{{label}} — {{count}}',
+
+  'home.allLessonsDone': 'All lessons are done for now',
+  'home.nothingDue': 'Nothing is due right now',
+  'home.dueCount': '{{count}} reviews due',
+  'home.quests': "Today's quests",
+  'home.questProgress': 'Progress {{progress}} / {{target}}',
+  'home.questDone': 'Done',
+  'home.claimChest': 'Open the chest',
+  'home.chestOpened': 'The chest is open',
 
   // ── ranks ───────────────────────────────────────────────────────────────────
   'rank.jatka': 'Jatka',

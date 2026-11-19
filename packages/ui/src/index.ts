@@ -45,6 +45,8 @@ export { ExerciseShell } from './learning/ExerciseShell.js';
 export type { ExerciseShellProps } from './learning/ExerciseShell.js';
 export { HeartRow } from './learning/HeartRow.js';
 export type { HeartRowProps } from './learning/HeartRow.js';
+export { GoalRing, GOAL_RING_SIZES } from './learning/GoalRing.js';
+export type { GoalRingProps, GoalRingSize } from './learning/GoalRing.js';
 export { OptionChip } from './learning/OptionChip.js';
 export type { OptionChipProps, OptionChipState } from './learning/OptionChip.js';
 export { WordTile, TileTray } from './learning/WordTile.js';
