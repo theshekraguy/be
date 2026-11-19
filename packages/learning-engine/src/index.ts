@@ -180,6 +180,19 @@ export {
 export type { QuestDay, TrackedQuestMetric } from './gamify/quests.js';
 export { allocateGp, completeLesson, tallyAnswers } from './gamify/completion.js';
 export { reviewReward } from './gamify/reviewReward.js';
+export {
+  SERVER_GRADED_TYPES,
+  expectedOf,
+  gradeAnswer,
+  isProductionAnswer,
+  isServerGraded,
+} from './scoring/grade.js';
+export type {
+  GradableAnswer,
+  GradableItem,
+  GradableKey,
+  ServerGradedType,
+} from './scoring/grade.js';
 export { chestReward } from './gamify/chest.js';
 export { ACHIEVEMENT_METRICS, isAchievementMetric, newlyUnlocked } from './gamify/achievements.js';
 export type {

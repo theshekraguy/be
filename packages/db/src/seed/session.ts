@@ -81,3 +81,102 @@ export async function setAccountCreatedAt(
 ): Promise<void> {
   await db.update(users).set({ createdAt }).where(eq(users.id, userId));
 }
+
+/**
+ * A live lesson with one item of each type the server grades (T-027): `mcq_text`,
+ * `mcq_audio`, `match_pairs`, `tap_build`, `fill_blank` (with chips). Returns the
+ * exercise id per type so a test can answer each one.
+ */
+export async function seedTypedLesson(
+  db: Database,
+  opts: { readonly unitId: string },
+): Promise<{ lessonId: string; ids: Readonly<Record<string, string>> }> {
+  const [top] = await db
+    .select({ ordinal: lessons.ordinal })
+    .from(lessons)
+    .where(eq(lessons.unitId, opts.unitId))
+    .orderBy(desc(lessons.ordinal))
+    .limit(1);
+  const lessonId = randomUUID();
+  await db.insert(lessons).values({
+    id: lessonId,
+    unitId: opts.unitId,
+    slug: `typed-${lessonId}`,
+    ordinal: (top?.ordinal ?? 0) + 1,
+    status: 'live',
+    newItemRatio: 1,
+  });
+  const { wordId, senseId } = await seedReviewSense(db);
+  const prompt = { skillKey: 'vocabulary', prompt: { bn: 'উত্তর দাও', en: 'Answer' } };
+  const items: { type: string; payload: Record<string, unknown>; key: Record<string, unknown> }[] =
+    [
+      { type: 'mcq_text', payload: MCQ_PAYLOAD, key: { correct: 'a' } },
+      {
+        type: 'mcq_audio',
+        payload: {
+          ...MCQ_PAYLOAD,
+          audio: { assetId: randomUUID(), url: 'https://cdn.example.test/a.m4a' },
+        },
+        key: { correct: 'b' },
+      },
+      {
+        type: 'match_pairs',
+        payload: {
+          ...prompt,
+          left: [
+            { id: 'l1', text: 'fish' },
+            { id: 'l2', text: 'rice' },
+            { id: 'l3', text: 'water' },
+          ],
+          right: [
+            { id: 'r1', textBn: 'মাছ' },
+            { id: 'r2', textBn: 'ভাত' },
+            { id: 'r3', textBn: 'পানি' },
+          ],
+        },
+        key: { correct: [], pairs: { l1: 'r1', l2: 'r2', l3: 'r3' } },
+      },
+      {
+        type: 'tap_build',
+        payload: {
+          ...prompt,
+          tiles: [
+            { id: 't1', text: 'I' },
+            { id: 't2', text: 'eat' },
+            { id: 't3', text: 'rice' },
+            { id: 't4', text: 'fish' },
+          ],
+        },
+        key: { correct: ['t1', 't2', 't3'] },
+      },
+      {
+        type: 'fill_blank',
+        payload: {
+          ...prompt,
+          template: 'I ___ to school yesterday.',
+          chips: [
+            { id: 'c1', text: 'went' },
+            { id: 'c2', text: 'go' },
+          ],
+        },
+        key: { correct: 'went' },
+      },
+    ];
+  const ids: Record<string, string> = {};
+  for (const [i, it] of items.entries()) {
+    const id = randomUUID();
+    ids[it.type] = id;
+    await db.insert(exercises).values({
+      id,
+      lessonId,
+      type: it.type,
+      ordinal: i + 1,
+      payload: it.payload,
+      answerKey: { exerciseId: id, type: it.type, alternates: [], ...it.key },
+      wordId,
+      senseId,
+      status: 'live',
+    });
+  }
+  return { lessonId, ids };
+}

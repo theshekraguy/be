@@ -20,7 +20,7 @@ export {
   setLearnerReviewContext,
 } from './seed/review.js';
 export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
-export { seedLiveLesson, setAccountCreatedAt } from './seed/session.js';
+export { seedLiveLesson, seedTypedLesson, setAccountCreatedAt } from './seed/session.js';
 export {
   bumpSessionCounters,
   cardTargets,

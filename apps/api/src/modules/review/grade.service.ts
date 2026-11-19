@@ -10,7 +10,7 @@ import {
   type Clock,
   type ReviewReward,
 } from '@boro/learning-engine';
-import { ExerciseAnswerKey, GradeCardResponse, type GradeCardRequest } from '@boro/schemas';
+import { GradeCardResponse, type GradeCardRequest } from '@boro/schemas';
 import {
   findLearnerCard,
   findLiveExercise,
@@ -21,7 +21,8 @@ import {
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
 import {
   MAX_TRUSTED_ELAPSED_MS,
-  gradeMcq,
+  assertServerGraded,
+  gradeItem,
   parseOwnResponse,
   streakWrites,
   toEngineCard,
@@ -78,15 +79,10 @@ export class GradeService {
         meta: { cardId, itemId: req.itemId },
       });
     }
-    if (exercise.type !== 'mcq_text') {
-      // Honest refusal rather than a half-grade. T-027/T-028 add the other graders.
-      throw new AppError('EXERCISE_TYPE_UNSUPPORTED', {
-        meta: { itemId: req.itemId, type: exercise.type },
-      });
-    }
+    assertServerGraded(exercise.type, req.itemId);
 
-    const key = ExerciseAnswerKey.parse(exercise.answerKey);
-    const correct = gradeMcq(req, key.correct);
+    const graded = gradeItem(exercise, req);
+    const correct = graded.result.ok;
     const rating = deriveRating(
       {
         correct,
@@ -94,8 +90,8 @@ export class GradeService {
         usedHint: req.usedHint,
         usedExplain: req.usedExplain,
         elapsedMs: Math.min(req.elapsedMs, MAX_TRUSTED_ELAPSED_MS),
-        // A tap is recognition, not production: EASY is never awarded (`07 §2.2`).
-        productionType: false,
+        // `07 §2.2`: only a produced (typed) answer may earn EASY.
+        productionType: graded.production,
       },
       thresholds({ type: exercise.type, medianElapsedMs: exercise.medianElapsedMs }),
     );
@@ -165,8 +161,8 @@ export class GradeService {
 
     return parseOwnResponse(GradeCardResponse, {
       correct,
-      matchKind: correct ? 'exact' : 'wrong',
-      ...(correct ? {} : { expected: key.correct }),
+      matchKind: graded.result.kind,
+      ...(correct ? {} : { expected: graded.expected }),
       card: {
         id: card.id,
         wordSenseId: card.wordSenseId,
