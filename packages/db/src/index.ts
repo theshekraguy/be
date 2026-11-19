@@ -30,6 +30,8 @@ export {
   seedTypedLesson,
   setAccountCreatedAt,
 } from './seed/session.js';
+export { seedCheckpointUnit } from './seed/checkpoint.js';
+export type { CheckpointFixture } from './seed/checkpoint.js';
 export {
   bumpSessionCounters,
   cardTargets,
@@ -100,6 +102,7 @@ export type { ReviewCardRow, ReviewExerciseRow, ReviewLearner } from './queries/
 export {
   completeLessonSession,
   gradeReviewCard,
+  learnerGpBySource,
   learnerRewardTotals,
 } from './queries/completion.js';
 export type {

@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    // Seeds once before the parallel test files race to (see the file).
+    globalSetup: ['./src/__tests__/globalSetup.ts'],
     coverage: {
       provider: 'v8',
       // CLAUDE.md §9: everything else 70%.

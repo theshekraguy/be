@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Database } from '../client.js';
 import { SEED_IDS, seedLearner, seedMvp } from '../seed/mvp.js';
+import { seedCheckpointUnit } from '../seed/checkpoint.js';
 import { createLessonSession, findOrCreateCard, recordReview } from '../queries/learn.js';
 import {
   completeLessonSession,
+  learnerGpBySource,
   learnerRewardTotals,
   type CompleteLessonArgs,
   type CompletionState,
@@ -180,6 +182,74 @@ describeDb('completion queries', () => {
       streakLength: 1,
       journalWords: 0,
     });
+  });
+
+  it('loads a checkpoint: its items, the unit teaching lessons, and whether its GP was paid (GQ25)', async () => {
+    const fx = await seedCheckpointUnit(db, { unitId: SEED_IDS.unit });
+    const userId = await seedLearner(db, randomUUID());
+    const open = async (): Promise<string> =>
+      (
+        await createLessonSession(db, {
+          userId,
+          lessonId: fx.checkpointId,
+          lessonVersion: 1,
+          mode: 'normal',
+          itemCount: fx.itemIds.length,
+          srsInjected: 0,
+          startedAt: AT,
+          clientTzOffsetMinutes: 360,
+        })
+      ).id;
+
+    let seen: CompletionState | null = null;
+    const first = await completeLessonSession(
+      db,
+      args(userId, await open(), {
+        decide: (state) => {
+          seen = state;
+          // Pay the checkpoint GP, as a first pass would.
+          return writes(state, {
+            gpRows: [{ source: 'checkpoint', amount: 15, cappedFrom: null }],
+            tree: {
+              gpAfter: state.tree.gp + 15,
+              stageAfter: 0,
+              stagesReached: [],
+              completedNow: false,
+            },
+          });
+        },
+      }),
+    );
+    expect(first.kind).toBe('completed');
+    const cp = (seen as CompletionState | null)?.checkpoint;
+    expect(cp?.itemIds).toEqual(fx.itemIds);
+    expect(cp?.paidBefore).toBe(false);
+    const covers = new Map(cp?.candidates.map((c) => [c.lessonId, c.coversItemIds]));
+    expect(covers.get(fx.teachA)).toEqual(fx.itemIds.slice(0, 2));
+    expect(covers.get(fx.teachB)).toEqual(fx.itemIds.slice(2, 3));
+    expect(covers.get(fx.teachC)).toEqual(fx.itemIds.slice(3, 4));
+    expect((await learnerGpBySource(db, userId))['checkpoint']).toBe(15);
+
+    // A later session of the same checkpoint sees the payment in the ledger.
+    let again: CompletionState | null = null;
+    await completeLessonSession(
+      db,
+      args(userId, await open(), {
+        decide: (state) => {
+          again = state;
+          return writes(state);
+        },
+      }),
+    );
+    expect((again as CompletionState | null)?.checkpoint?.paidBefore).toBe(true);
+  });
+
+  it('loads no checkpoint for an ordinary lesson', async () => {
+    const userId = await seedLearner(db, randomUUID());
+    const sessionId = await sessionFor(userId);
+    await answer(userId, sessionId, false);
+    const out = await completeLessonSession(db, args(userId, sessionId));
+    expect(out.kind === 'completed' ? out.state.checkpoint : 'not completed').toBeNull();
   });
 
   it('admits exactly one completion of a session', async () => {

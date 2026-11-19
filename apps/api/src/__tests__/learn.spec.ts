@@ -666,6 +666,8 @@ describeDb('T-008 · one exercise end to end', () => {
       const res = await complete(await answeredSession(), randomUUID());
       expect(res.statusCode, res.body).toBe(200);
       const body = CompleteSessionResponse.parse(res.json());
+      // An ordinary lesson is not a checkpoint (GQ25).
+      expect(body.checkpoint).toBeNull();
 
       // 1 correct × 2 + completion 10 + perfect 10 + first of the day 5.
       expect(body.xp).toMatchObject({ base: 2, completion: 10, perfect: 10, firstToday: 5 });

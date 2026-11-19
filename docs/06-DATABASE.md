@@ -2374,6 +2374,7 @@ CREATE INDEX share_cards_code_idx ON share_cards (short_code);
 | Weak phonemes | `phoneme_weak_idx (user_id, score) WHERE is_priority` |
 | Open mistakes grouped by skill | `mistakes_skill_idx` |
 | Note search | `notes_search_idx` (GIN tsvector) + `notes_plain_trgm` |
+| Checkpoint completion (GQ25, only when the lesson is a `checkpoint`): "checkpoint GP paid before" and the unit's teaching lessons | `gp_events_user_day_idx (user_id, local_date)` narrows to the learner, then `lesson_sessions` PK on `ref_id`; `exercises_lesson_id_fk_idx` for the checkpoint's items; `lessons` by `unit_id` + `lesson_words` PK. No new index: a learner's GP rows are a few per day and the query runs once per checkpoint, not per answer |
 | Entitlement check (every request) | `entitlements` PK — **cache in Redis for 60 s**, invalidate on billing events |
 | Content quality dashboard | `exercises_quality_idx` |
 | Unreconciled payments | `payments_unrecon_idx` |

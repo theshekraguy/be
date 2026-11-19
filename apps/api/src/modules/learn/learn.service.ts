@@ -32,6 +32,11 @@ import {
   type LessonCompletion,
   type SessionSummary,
   type StreakState as EngineStreak,
+  checkpointGpDue,
+  checkpointOutcome,
+  repairLessons,
+  type CheckpointAnswer,
+  type CheckpointOutcome,
 } from '@boro/learning-engine';
 import {
   AUDIO_EXERCISE_TYPES,
@@ -367,7 +372,11 @@ export class LearnService {
             },
           });
         }
+        const checkpoint = scoreCheckpoint(state);
         const result = completeLesson({
+          checkpointPassedFirstTime:
+            checkpoint !== null &&
+            checkpointGpDue(checkpoint, state.checkpoint?.paidBefore ?? false),
           answers: state.ratings.map((rating) => ({ correct: rating > FSRS_AGAIN })),
           mode: toXpMode(state.session.mode),
           wordsNewlyMatured: state.newlyMatured.length,
@@ -379,7 +388,7 @@ export class LearnService {
           treeGpBefore: state.tree.gp,
           dueReviews: state.dueReviews,
         });
-        decided = { result, state };
+        decided = { result, state, checkpoint };
         return toWrites(result, state.streak);
       },
     });
@@ -392,7 +401,7 @@ export class LearnService {
     }
     const done = decided as Decided | null;
     if (done === null) throw new AppError('INTERNAL', { detail: 'completion was not decided' });
-    const { result, state } = done;
+    const { result, state, checkpoint } = done;
     const s = result.streak;
 
     const unlockedNow = await unlockAfterReward(
@@ -443,6 +452,14 @@ export class LearnService {
         kind: result.nextSuggestion,
         lessonId: result.nextSuggestion === 'lesson' ? outcome.nextLessonId : null,
       },
+      checkpoint:
+        checkpoint === null
+          ? null
+          : {
+              scorePercent: checkpoint.scorePercent,
+              passed: checkpoint.passed,
+              repairLessonIds: repairLessons(checkpoint, state.checkpoint?.candidates ?? []),
+            },
     });
   }
 
@@ -725,6 +742,23 @@ export function parseOwnResponse<T>(schema: ZodType<T>, value: unknown): T {
 interface Decided {
   readonly result: LessonCompletion;
   readonly state: CompletionState;
+  readonly checkpoint: CheckpointOutcome | null;
+}
+
+/**
+ * GQ25: a checkpoint is scored on FIRST attempts — the first recorded answer for each
+ * of its own items in this session. Injected reviews are not checkpoint items.
+ */
+function scoreCheckpoint(state: CompletionState): CheckpointOutcome | null {
+  if (state.checkpoint === null) return null;
+  const seen = new Set<string>();
+  const firsts: CheckpointAnswer[] = [];
+  for (const a of state.answers) {
+    if (a.exerciseId === null || seen.has(a.exerciseId)) continue;
+    seen.add(a.exerciseId);
+    firsts.push({ itemId: a.exerciseId, attemptNo: 1, correct: a.rating > FSRS_AGAIN });
+  }
+  return checkpointOutcome(state.checkpoint.itemIds, firsts);
 }
 
 /** `07 §2.2`: rating 1 is `AGAIN`, the only rating a wrong answer gets. */

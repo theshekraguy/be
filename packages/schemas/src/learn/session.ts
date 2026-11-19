@@ -207,6 +207,17 @@ export const TreeDelta = z.object({
 });
 export type TreeDelta = z.infer<typeof TreeDelta>;
 
+/**
+ * A unit checkpoint's result (`02 §8.2`, GQ25). The path moves on either way; a fail
+ * offers `repairLessonIds`, at most three lessons of the same unit.
+ */
+export const CheckpointResult = z.object({
+  scorePercent: z.number().int().min(0).max(100),
+  passed: z.boolean(),
+  repairLessonIds: z.array(Uuid).max(3),
+});
+export type CheckpointResult = z.infer<typeof CheckpointResult>;
+
 export const CompleteSessionResponse = z.object({
   xp: XpBreakdown,
   pearls: z.number().int().min(0),
@@ -230,5 +241,7 @@ export const CompleteSessionResponse = z.object({
     kind: z.enum(['lesson', 'review', 'mistake_ledger', 'rest']),
     lessonId: Uuid.nullable(),
   }),
+  /** Present only when the completed lesson is a unit checkpoint. */
+  checkpoint: CheckpointResult.nullable(),
 });
 export type CompleteSessionResponse = z.infer<typeof CompleteSessionResponse>;

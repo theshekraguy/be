@@ -17,7 +17,7 @@
  */
 import { and, asc, count, eq, inArray, isNull, lte, ne, sql, sum } from 'drizzle-orm';
 import type { Database } from '../client.js';
-import { lessons, units, wordSenses } from '../schema/curriculum.js';
+import { exercises, lessonWords, lessons, units, wordSenses } from '../schema/curriculum.js';
 import {
   gpEvents,
   streakEvents,
@@ -69,6 +69,10 @@ export interface CompletionState {
   };
   /** Server-recorded answers, in the order given. `rating > 1` is a correct answer. */
   readonly ratings: readonly number[];
+  /** The same answers with the item each one was for, for first-attempt scoring. */
+  readonly answers: readonly { readonly exerciseId: string | null; readonly rating: number }[];
+  /** Set only when the session's lesson is a unit checkpoint (`02 §8.2`, GQ25). */
+  readonly checkpoint: CheckpointState | null;
   /** Distinct exercises this session answered correctly at least once. */
   readonly itemsAnsweredCorrectly: number;
   /** Words whose card matured in this session and that are in NO tree's journal yet. */
@@ -85,6 +89,21 @@ export interface CompletionState {
   readonly tree: { readonly id: string; readonly gp: number };
   readonly pearls: number;
   readonly dueReviews: number;
+}
+
+/** What GQ25 needs about a checkpoint lesson, read inside the completion transaction. */
+export interface CheckpointState {
+  readonly lessonId: string;
+  /** The checkpoint's own live items, in authoring order. Injected reviews are not in it. */
+  readonly itemIds: readonly string[];
+  /** A `checkpoint` GP row already exists for an earlier session of this lesson. */
+  readonly paidBefore: boolean;
+  /** The unit's live teaching lessons and the checkpoint items whose word each teaches. */
+  readonly candidates: readonly {
+    readonly lessonId: string;
+    readonly ordinal: number;
+    readonly coversItemIds: readonly string[];
+  }[];
 }
 
 export interface CompletionWrites {
@@ -214,11 +233,83 @@ async function loadState(
     ...dayState,
     session,
     ratings: reviews.map((r) => r.rating),
+    answers: reviews,
+    checkpoint:
+      session.lessonId === null ? null : await loadCheckpoint(tx, userId, session.lessonId),
     itemsAnsweredCorrectly: new Set(
       reviews.filter((r) => r.rating > 1 && r.exerciseId !== null).map((r) => r.exerciseId),
     ).size,
     newlyMatured,
     dueReviews: due?.n ?? 0,
+  };
+}
+
+/**
+ * The checkpoint facts GQ25 needs, or null when the lesson is not a checkpoint.
+ * Words only in v0.1: a repair lesson "covers" an item when it teaches the item's word.
+ */
+async function loadCheckpoint(
+  tx: Tx,
+  userId: string,
+  lessonId: string,
+): Promise<CheckpointState | null> {
+  const [lesson] = await tx
+    .select({ kind: lessons.kind, unitId: lessons.unitId })
+    .from(lessons)
+    .where(eq(lessons.id, lessonId));
+  if (lesson?.kind !== 'checkpoint') return null;
+
+  const items = await tx
+    .select({ id: exercises.id, wordId: exercises.wordId })
+    .from(exercises)
+    .where(and(eq(exercises.lessonId, lessonId), eq(exercises.status, 'live')))
+    .orderBy(asc(exercises.ordinal), asc(exercises.id));
+
+  // GP rows reference the SESSION they were earned in, so "paid before" is a checkpoint
+  // row on any session of this lesson. The current session has written nothing yet.
+  const [paid] = await tx
+    .select({ id: gpEvents.id })
+    .from(gpEvents)
+    .innerJoin(lessonSessions, eq(lessonSessions.id, gpEvents.refId))
+    .where(
+      and(
+        eq(gpEvents.userId, userId),
+        eq(gpEvents.source, 'checkpoint'),
+        eq(gpEvents.refType, 'lesson_session'),
+        eq(lessonSessions.lessonId, lessonId),
+      ),
+    )
+    .limit(1);
+
+  const taught = await tx
+    .select({ lessonId: lessons.id, ordinal: lessons.ordinal, wordId: lessonWords.wordId })
+    .from(lessons)
+    .innerJoin(lessonWords, eq(lessonWords.lessonId, lessons.id))
+    .where(
+      and(
+        eq(lessons.unitId, lesson.unitId),
+        eq(lessons.kind, 'lesson'),
+        eq(lessons.status, 'live'),
+        eq(lessonWords.role, 'teaches'),
+      ),
+    );
+  const byLesson = new Map<string, { ordinal: number; words: Set<string> }>();
+  for (const t of taught) {
+    const entry = byLesson.get(t.lessonId) ?? { ordinal: t.ordinal, words: new Set<string>() };
+    entry.words.add(t.wordId);
+    byLesson.set(t.lessonId, entry);
+  }
+  return {
+    lessonId,
+    itemIds: items.map((i) => i.id),
+    paidBefore: paid !== undefined,
+    candidates: [...byLesson].map(([id, e]) => ({
+      lessonId: id,
+      ordinal: e.ordinal,
+      coversItemIds: items
+        .filter((i) => i.wordId !== null && e.words.has(i.wordId))
+        .map((i) => i.id),
+    })),
   };
 }
 
@@ -706,6 +797,19 @@ export async function findNextLesson(tx: Database | Tx, userId: string): Promise
     .orderBy(asc(units.ordinal), asc(units.id), asc(lessons.ordinal), asc(lessons.id))
     .limit(1);
   return row?.id ?? null;
+}
+
+/** GP the learner holds per ledger source — for tests and support views. */
+export async function learnerGpBySource(
+  db: Database,
+  userId: string,
+): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ source: gpEvents.source, total: sum(gpEvents.amount) })
+    .from(gpEvents)
+    .where(eq(gpEvents.userId, userId))
+    .groupBy(gpEvents.source);
+  return Object.fromEntries(rows.map((r) => [r.source, Number(r.total ?? 0)]));
 }
 
 export interface RewardTotals {
