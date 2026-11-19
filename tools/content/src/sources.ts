@@ -69,3 +69,7 @@ export const STAGE_BASE = {
 export const FETCH_REPORT = 'fetch.report.json';
 export const JOIN_REPORT = 'join.report.json';
 export const SELECT_REPORT = 'select.report.json';
+
+/** `21 §6.1`: AI drafts — never learner-facing until reviewed (I6). Gitignored. */
+export const DRAFT_BASE = { enriched: 'enriched', failed: 'failed' } as const;
+export const ENRICH_REPORT = 'enrich.report.json';

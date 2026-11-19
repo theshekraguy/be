@@ -31,6 +31,8 @@ packages/db/drizzle/meta/_journal.json.bak
 # content pipeline working data (large, regenerable)
 tools/content/.cache/
 tools/content/out/
+# AI drafts (21 §6) — regenerable, and unreviewed (I6).
+tools/content/data/draft/
 *.jsonl
 
 # os / editor
