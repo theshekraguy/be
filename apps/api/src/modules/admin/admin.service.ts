@@ -4,10 +4,13 @@ import {
   findAdminByEmail,
   findAdminById,
   insertAudit,
+  pageAudit,
   type AdminRole,
   type Database,
 } from '@boro/db';
+import { AuditListResponse, Uuid, type AuditQuery } from '@boro/schemas';
 import {
+  AppError,
   NotFoundError,
   RateLimitedError,
   UnauthenticatedError,
@@ -59,6 +62,45 @@ export class AdminService {
   private secret(): string {
     if (this.config.sessionSecret === null) throw new NotFoundError('NOT_FOUND');
     return this.config.sessionSecret;
+  }
+
+  /**
+   * The audit log, newest first (AQ21, `20 §5.3` screen 5). Reading it is not itself
+   * audited: it changes nothing, and auditing reads would bury the mutations.
+   */
+  async audit(q: AuditQuery): Promise<AuditListResponse> {
+    this.secret();
+    const after = q.cursor === undefined ? null : decodeAuditCursor(q.cursor);
+    // One extra row says whether a next page exists, without a COUNT.
+    const rows = await pageAudit(this.db, {
+      limit: q.limit + 1,
+      after,
+      actorId: q.actorId,
+      action: q.action,
+      entityType: q.entityType,
+      entityId: q.entityId,
+    });
+    const page = rows.slice(0, q.limit);
+    const last = page[page.length - 1];
+    return AuditListResponse.parse({
+      data: page.map((r) => ({
+        id: r.id,
+        at: new Date(r.createdAt).toISOString(),
+        actorId: r.actorId,
+        action: r.action,
+        entityType: r.entityType,
+        entityId: r.entityId,
+        before: r.before,
+        after: r.after,
+        ip: r.ip,
+      })),
+      nextCursor:
+        rows.length > q.limit && last !== undefined
+          ? Buffer.from(JSON.stringify({ at: last.createdAt, id: last.id }), 'utf8').toString(
+              'base64url',
+            )
+          : null,
+    });
   }
 
   /** Returns the cookie value. Every outcome is audited; the email never is. */
@@ -129,4 +171,20 @@ export class AdminService {
   get ttlSeconds(): number {
     return this.config.sessionTtlSeconds;
   }
+}
+
+/** An unreadable cursor is the caller's mistake: 422, never a 500. */
+function decodeAuditCursor(raw: string): { at: string; id: string } {
+  try {
+    const c = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
+      at?: unknown;
+      id?: unknown;
+    };
+    if (typeof c.at === 'string' && typeof c.id === 'string' && Uuid.safeParse(c.id).success) {
+      return { at: c.at, id: c.id };
+    }
+  } catch {
+    // fall through
+  }
+  throw new AppError('VALIDATION_FAILED', { detail: 'cursor is not an audit cursor' });
 }

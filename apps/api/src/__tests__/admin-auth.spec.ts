@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Controller, Get, Module, UseGuards, VersioningType } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { systemClock } from '@boro/learning-engine';
-import { AdminMeResponse, AuthResponse } from '@boro/schemas';
+import { AdminMeResponse, AuditListResponse, AuthResponse } from '@boro/schemas';
 import { createDb, listAudit, seedAdmin, seedMvp, type Database } from '@boro/db';
 import { randomUUID } from 'node:crypto';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
@@ -13,6 +13,7 @@ import { AuthService } from '../modules/auth/auth.service.js';
 import { AUTH_SERVICE } from '../modules/auth/auth.tokens.js';
 import { createTokenIssuer } from '../modules/auth/tokens.js';
 import { hashPassword } from '../modules/auth/password.js';
+import { AdminAuditController } from '../modules/admin/admin-audit.controller.js';
 import { AdminAuthController } from '../modules/admin/admin-auth.controller.js';
 import { AdminGuard, AdminRoles } from '../modules/admin/admin.guard.js';
 import { AdminService } from '../modules/admin/admin.service.js';
@@ -49,7 +50,7 @@ class ProbeController {
 
 async function build(db: Database, secret: string | null): Promise<NestFastifyApplication> {
   @Module({
-    controllers: [AuthController, AdminAuthController, ProbeController],
+    controllers: [AuthController, AdminAuthController, AdminAuditController, ProbeController],
     providers: [
       {
         provide: AUTH_SERVICE,
@@ -224,6 +225,67 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
     expect((await get('/v1/admin/probe/support', ac)).statusCode).toBe(403);
     expect((await get('/v1/admin/probe/support', oc)).statusCode).toBe(200);
     expect((await get('/v1/admin/probe/undecorated', oc)).statusCode).toBe(403);
+  });
+
+  describe('GET /v1/admin/audit (AQ21)', () => {
+    it('lets admin and owner read it, and refuses support and analysts', async () => {
+      const support = await admin('support');
+      const analyst = await admin('analyst');
+      const owner = await admin('owner');
+      expect((await get('/v1/admin/audit', cookieOf(await login(support.email)))).statusCode).toBe(
+        403,
+      );
+      expect((await get('/v1/admin/audit', cookieOf(await login(analyst.email)))).statusCode).toBe(
+        403,
+      );
+      const oc = cookieOf(await login(owner.email));
+      expect((await get('/v1/admin/audit', oc)).statusCode).toBe(200);
+      expect((await get('/v1/admin/audit', oc, false)).statusCode).toBe(403);
+      expect((await get('/v1/admin/audit', null)).statusCode).toBe(401);
+    });
+
+    it('filters by actor and pages newest first without overlap', async () => {
+      const owner = await admin('owner');
+      // Three more audited events for this actor: sign-ins.
+      for (let i = 0; i < 3; i++) await login(owner.email);
+      const oc = cookieOf(await login(owner.email));
+      const url = `/v1/admin/audit?actorId=${owner.userId}&limit=2`;
+
+      const first = AuditListResponse.parse((await get(url, oc)).json());
+      expect(first.data).toHaveLength(2);
+      expect(first.data.every((e) => e.actorId === owner.userId)).toBe(true);
+      expect(first.nextCursor).not.toBeNull();
+
+      const seen = [...first.data];
+      let cursor = first.nextCursor;
+      while (cursor !== null) {
+        const page = AuditListResponse.parse(
+          (await get(`${url}&cursor=${encodeURIComponent(cursor)}`, oc)).json(),
+        );
+        seen.push(...page.data);
+        cursor = page.nextCursor;
+      }
+      const ids = seen.map((e) => e.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      const times = seen.map((e) => Date.parse(e.at));
+      expect([...times].sort((a, b) => b - a)).toEqual(times);
+      // admin.seed + 4 sign-ins (3 in the loop, 1 for the cookie), all this actor's.
+      expect(seen.filter((e) => e.action === 'admin.login').length).toBe(4);
+
+      const logins = AuditListResponse.parse(
+        (
+          await get(`/v1/admin/audit?actorId=${owner.userId}&action=admin.login&limit=100`, oc)
+        ).json(),
+      );
+      expect(logins.data.every((e) => e.action === 'admin.login')).toBe(true);
+      expect(logins.data).toHaveLength(4);
+    });
+
+    it('refuses an unreadable cursor with 422', async () => {
+      const owner = await admin('owner');
+      const oc = cookieOf(await login(owner.email));
+      expect((await get('/v1/admin/audit?cursor=not-a-cursor', oc)).statusCode).toBe(422);
+    });
   });
 
   it('logs out server-side: the old cookie stops working at once', async () => {

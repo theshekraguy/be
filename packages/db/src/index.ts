@@ -130,9 +130,10 @@ export {
   findAdminById,
   insertAudit,
   listAudit,
+  pageAudit,
   seedAdmin,
 } from './queries/admin.js';
-export type { AdminRole, AdminRow, AuditEntry } from './queries/admin.js';
+export type { AdminRole, AdminRow, AuditEntry, AuditRow } from './queries/admin.js';
 export {
   createPlacementAttempt,
   expirePlacement,

@@ -3,7 +3,7 @@
  * `audit_log`). An admin is a `users` row with at least one `admin_roles` row; the
  * session is separate from the learner JWT (AQ16).
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { adminRoles, auditLog } from '../schema/ops.js';
 import { userProfiles, userSettings, users } from '../schema/identity.js';
@@ -97,6 +97,64 @@ export async function insertAudit(db: Database, e: AuditEntry): Promise<void> {
     ip: e.ip ?? null,
     userAgent: e.userAgent ?? null,
   });
+}
+
+export interface AuditRow {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly actorId: string | null;
+  readonly action: string;
+  readonly entityType: string | null;
+  readonly entityId: string | null;
+  readonly before: unknown;
+  readonly after: unknown;
+  readonly ip: string | null;
+}
+
+/**
+ * The audit log, newest first, keyset on `(created_at, id)` (AQ21). The actor and
+ * entity filters ride `audit_actor_idx` / `audit_entity_idx` (`06 §16`).
+ */
+export async function pageAudit(
+  db: Database,
+  args: {
+    readonly limit: number;
+    readonly after: { readonly at: string; readonly id: string } | null;
+    readonly actorId?: string | undefined;
+    readonly action?: string | undefined;
+    readonly entityType?: string | undefined;
+    readonly entityId?: string | undefined;
+  },
+): Promise<AuditRow[]> {
+  const filters = [
+    args.actorId === undefined ? undefined : eq(auditLog.actorId, args.actorId),
+    args.action === undefined ? undefined : eq(auditLog.action, args.action),
+    args.entityType === undefined ? undefined : eq(auditLog.entityType, args.entityType),
+    args.entityId === undefined ? undefined : eq(auditLog.entityId, args.entityId),
+    args.after === null
+      ? undefined
+      : or(
+          lt(auditLog.createdAt, args.after.at),
+          and(eq(auditLog.createdAt, args.after.at), lt(auditLog.id, args.after.id)),
+        ),
+  ].filter((f) => f !== undefined);
+  const rows = await db
+    .select({
+      id: auditLog.id,
+      createdAt: auditLog.createdAt,
+      actorId: auditLog.actorId,
+      action: auditLog.action,
+      entityType: auditLog.entityType,
+      entityId: auditLog.entityId,
+      before: auditLog.before,
+      after: auditLog.after,
+      ip: auditLog.ip,
+    })
+    .from(auditLog)
+    .where(filters.length === 0 ? undefined : and(...filters))
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+    .limit(args.limit);
+  return rows;
 }
 
 export async function listAudit(db: Database, actorId: string | null) {
