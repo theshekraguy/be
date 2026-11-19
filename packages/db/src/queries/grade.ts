@@ -47,6 +47,7 @@ export async function findLearnerCard(
 export interface GradableExercise {
   readonly id: string;
   readonly type: string;
+  readonly payload: unknown;
   readonly answerKey: unknown;
   readonly senseId: string | null;
   readonly skillId: string | null;
@@ -62,6 +63,7 @@ export async function findLiveExercise(
     .select({
       id: exercises.id,
       type: exercises.type,
+      payload: exercises.payload,
       answerKey: exercises.answerKey,
       senseId: exercises.senseId,
       skillId: exercises.skillId,

@@ -21,6 +21,7 @@ import {
   learnerReviews,
   saveHeartsState,
   seedLiveLesson,
+  seedTypedLesson,
   seedMvp,
   seedReviewCard,
   seedReviewExercise,
@@ -1061,6 +1062,83 @@ describeDb('T-008 · one exercise end to end', () => {
         },
       });
       expect(done.statusCode, done.body).toBe(200);
+    });
+  });
+
+  describe('the five T-027 exercise types (07 §3.2)', () => {
+    it('grades each type right and wrong, and completes once all five are right', async () => {
+      const { lessonId, ids } = await seedTypedLesson(db, { unitId: SEED_IDS.unit });
+      const created = await app.inject({
+        method: 'POST',
+        url: '/v1/learn/lesson-sessions',
+        headers: headers(randomUUID()),
+        payload: {
+          lessonId,
+          mode: 'normal',
+          clientStartedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+        },
+      });
+      expect(created.statusCode, created.body).toBe(201);
+      const { sessionId, items } = CreateSessionResponse.parse(created.json());
+      expect(items.map((i) => i.exercise.type).sort()).toEqual([
+        'fill_blank',
+        'match_pairs',
+        'mcq_audio',
+        'mcq_text',
+        'tap_build',
+      ]);
+
+      const send = async (type: string, answer: Record<string, unknown>) => {
+        const res = await app.inject({
+          method: 'POST',
+          url: `/v1/learn/lesson-sessions/${sessionId}/answers`,
+          headers: headers(randomUUID()),
+          payload: { ...answerBody('a'), itemId: ids[type], answer },
+        });
+        expect(res.statusCode, res.body).toBe(201);
+        return SubmitAnswerResponse.parse(res.json());
+      };
+
+      const wrong: [string, Record<string, unknown>][] = [
+        ['mcq_text', { kind: 'option', optionId: 'b' }],
+        ['mcq_audio', { kind: 'option', optionId: 'a' }],
+        ['match_pairs', { kind: 'pairs', pairs: { l1: 'r2', l2: 'r1', l3: 'r3' } }],
+        ['tap_build', { kind: 'sequence', tokenIds: ['t1', 't2', 't4'] }],
+        ['fill_blank', { kind: 'option', optionId: 'c2' }],
+      ];
+      for (const [type, answer] of wrong) expect((await send(type, answer)).correct).toBe(false);
+
+      const right: [string, Record<string, unknown>][] = [
+        ['mcq_text', { kind: 'option', optionId: 'a' }],
+        ['mcq_audio', { kind: 'option', optionId: 'b' }],
+        ['match_pairs', { kind: 'pairs', pairs: { l1: 'r1', l2: 'r2', l3: 'r3' } }],
+        ['tap_build', { kind: 'sequence', tokenIds: ['t1', 't2', 't3'] }],
+        ['fill_blank', { kind: 'text', text: ' Went ' }],
+      ];
+      for (const [type, answer] of right) expect((await send(type, answer)).correct).toBe(true);
+
+      const done = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/complete`,
+        headers: headers(randomUUID()),
+        payload: {
+          clientCompletedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+          answers: [
+            {
+              itemId: ids['mcq_text'],
+              correct: true,
+              attempts: 2,
+              elapsedMs: 2000,
+              skillKey: 'vocabulary',
+            },
+          ],
+        },
+      });
+      expect(done.statusCode, done.body).toBe(200);
+      // Five items right, five mistakes along the way: no perfect bonus.
+      expect(CompleteSessionResponse.parse(done.json()).xp.perfect).toBe(0);
     });
   });
 });

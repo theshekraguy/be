@@ -1,5 +1,12 @@
 import {
   DEFAULT_SRS,
+  SERVER_GRADED_TYPES,
+  expectedOf,
+  gradeAnswer,
+  isProductionAnswer,
+  isServerGraded,
+  type GradableAnswer,
+  type MatchResult,
   applyWrongAttempt,
   buildLessonQueue,
   buildReviewQueue,
@@ -76,7 +83,7 @@ import { unlockAfterReward } from '../achievements/unlock.js';
  * not in this list is left out of the queue: an item the server cannot score
  * would block `complete`. T-027 and T-028 extend the list.
  */
-const LESSON_GRADABLE_TYPES: readonly string[] = ['mcq_text'];
+const LESSON_GRADABLE_TYPES: readonly string[] = SERVER_GRADED_TYPES;
 
 /**
  * The lesson session — ring 2.
@@ -170,13 +177,8 @@ export class LearnService {
     }
 
     const row = await queuedExercise(this.db, session.lessonId, session.itemIds, req.itemId);
-    if (row.type !== 'mcq_text') {
-      // Honest refusal rather than a half-grade. T-027/T-028 add the other types.
-      throw new AppError('EXERCISE_TYPE_UNSUPPORTED', {
-        detail: `T-008 serves mcq_text only; got ${row.type}`,
-        meta: { itemId: req.itemId, type: row.type },
-      });
-    }
+    // Refused before any write: an item this server cannot grade is never half-graded.
+    assertServerGraded(row.type, req.itemId);
 
     const reviewedAtMs = this.clock.now();
     const reviewedAt = new Date(reviewedAtMs).toISOString();
@@ -195,8 +197,8 @@ export class LearnService {
       throw new AppError('OUT_OF_HEARTS', { meta: { sessionId } });
     }
 
-    const key = ExerciseAnswerKey.parse(row.answerKey);
-    const correct = gradeMcq(req, key.correct);
+    const graded = gradeItem(row, req);
+    const correct = graded.result.ok;
 
     const rating = deriveRating(
       {
@@ -206,8 +208,8 @@ export class LearnService {
         usedExplain: req.usedExplain,
         // Server-side clamp: `07 §12.6` — client timing is advisory, never trusted.
         elapsedMs: Math.min(req.elapsedMs, MAX_TRUSTED_ELAPSED_MS),
-        // A tap is recognition, not production, so EASY is never awarded (`07 §2.2`).
-        productionType: false,
+        // `07 §2.2`: only a produced answer (typed) may earn EASY; a tap never does.
+        productionType: graded.production,
       },
       thresholds({ type: row.type, medianElapsedMs: row.medianElapsedMs }),
     );
@@ -298,9 +300,9 @@ export class LearnService {
 
     return parseOwnResponse(SubmitAnswerResponse, {
       correct,
-      matchKind: correct ? 'exact' : 'wrong',
+      matchKind: graded.result.kind,
       // `05 §4.4`: revealed only once the learner can no longer earn the item.
-      ...(correct ? {} : { expected: key.correct }),
+      ...(correct ? {} : { expected: graded.expected }),
       explanationId: null,
       autoOpenExplanation: false,
       hearts: heartsDto(hearts.enabled, heartsState, reviewedAtMs),
@@ -816,11 +818,40 @@ const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
  */
 export const MAX_TRUSTED_ELAPSED_MS = 600_000;
 
-/** Exact option match — `02 §5.2` scores `mcq_text` as exact. */
-export function gradeMcq(req: SubmitAnswerRequest, expected: string | readonly string[]): boolean {
-  if (req.answer.kind !== 'option') return false;
-  const accepted = typeof expected === 'string' ? [expected] : expected;
-  return accepted.includes(req.answer.optionId);
+/** Refuses, before any write, a type `gradeAnswer` does not grade (T-027 / T-028 add more). */
+export function assertServerGraded(type: string, itemId: string): void {
+  if (!isServerGraded(type)) {
+    throw new AppError('EXERCISE_TYPE_UNSUPPORTED', { meta: { itemId, type } });
+  }
+}
+
+/**
+ * Grades one answer with the engine (`07 §3.2`) — the one path for a lesson answer and
+ * a review grade. `production` is whether the answer can earn `EASY` (`07 §2.2`).
+ */
+export function gradeItem(
+  row: {
+    readonly id: string;
+    readonly type: string;
+    readonly payload: unknown;
+    readonly answerKey: unknown;
+  },
+  req: { readonly itemId: string; readonly answer: GradableAnswer },
+): { result: MatchResult; expected: string | readonly string[]; production: boolean } {
+  const key = ExerciseAnswerKey.parse(row.answerKey);
+  const payload = (row.payload ?? {}) as { chips?: { id: string; text: string }[] };
+  const item = { type: row.type, ...(payload.chips !== undefined ? { chips: payload.chips } : {}) };
+  const result = gradeAnswer(item, req.answer, key);
+  if (result === null) {
+    throw new AppError('EXERCISE_TYPE_UNSUPPORTED', {
+      meta: { itemId: req.itemId, type: row.type },
+    });
+  }
+  return {
+    result,
+    expected: expectedOf(key),
+    production: isProductionAnswer(item, req.answer, PRODUCTION_EXERCISE_TYPES),
+  };
 }
 
 /**
