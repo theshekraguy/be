@@ -15,13 +15,18 @@ import { randomUUID } from 'expo-crypto';
 import {
   Entitlements,
   AuthResponse,
+  ClaimChestResponse,
   CompleteSessionResponse,
   CreateSessionResponse,
+  DailyQuestsResponse,
+  ForestResponse,
   GradeCardResponse,
   Problem,
+  ProgressResponse,
   ReviewQueueResponse,
   SubmitAnswerResponse,
   TokenPair,
+  type ClaimChestRequest,
   type CompleteSessionRequest,
   type CreateSessionRequest,
   type GradeCardRequest,
@@ -139,6 +144,59 @@ export function getReviewQueue(cfg: ApiConfig, limit?: number): Promise<ReviewQu
     method: 'GET',
     path,
     parse: (value) => ReviewQueueResponse.parse(value),
+  });
+}
+
+/** `GET /v1/me/progress`. The offset is the learner's, the same one review sends. */
+export function getProgress(cfg: ApiConfig, tzOffsetMinutes: number): Promise<ProgressResponse> {
+  const path = `/v1/me/progress?${new URLSearchParams({
+    tzOffsetMinutes: String(tzOffsetMinutes),
+  }).toString()}`;
+  return asLearner(cfg, {
+    method: 'GET',
+    path,
+    parse: (value) => ProgressResponse.parse(value),
+  });
+}
+
+/** `GET /v1/forest`. Read-only: the home widget does not open the forest. */
+export function getForest(cfg: ApiConfig): Promise<ForestResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/forest',
+    parse: (value) => ForestResponse.parse(value),
+  });
+}
+
+/** `GET /v1/quests/today`. The local day comes from the offset (`07 §9.3`). */
+export function getQuestsToday(
+  cfg: ApiConfig,
+  tzOffsetMinutes: number,
+): Promise<DailyQuestsResponse> {
+  const path = `/v1/quests/today?${new URLSearchParams({
+    tzOffsetMinutes: String(tzOffsetMinutes),
+  }).toString()}`;
+  return asLearner(cfg, {
+    method: 'GET',
+    path,
+    parse: (value) => DailyQuestsResponse.parse(value),
+  });
+}
+
+/**
+ * `POST /v1/quests/chest/claim`. The key is the caller's, held with the body across
+ * retries. Minting it here would make a retry look like a second claim (`05 §4.3`).
+ */
+export function claimChest(
+  cfg: ApiConfig,
+  body: ClaimChestRequest,
+  idempotencyKey: string,
+): Promise<ClaimChestResponse> {
+  return asLearner(cfg, {
+    path: '/v1/quests/chest/claim',
+    body,
+    parse: (value) => ClaimChestResponse.parse(value),
+    idempotencyKey,
   });
 }
 

@@ -30,10 +30,3 @@ const session = createSessionManager({
 export function apiConfig(): ApiConfig {
   return { baseUrl: baseUrl(), auth: session };
 }
-
-/**
- * The lesson the T-008 fixture seeds (`packages/db/src/seed/mvp.ts`). Hardcoded on
- * purpose: there is no path screen yet to choose a lesson from, and a fixture id in
- * one named constant is easier to delete at T-036 than one buried in a screen.
- */
-export const SEED_LESSON_ID = '01932000-0000-7000-8000-000000000003';

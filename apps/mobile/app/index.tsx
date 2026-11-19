@@ -1,62 +1,514 @@
-import { ScrollView } from 'react-native';
-import { Link } from 'expo-router';
-import { Button, Card, HStack, Icon, Stack, Text, useTheme } from '@boro/ui';
+import { useCallback, useRef } from 'react';
+import { ScrollView, View } from 'react-native';
+import { Link, useFocusEffect, type Href } from 'expo-router';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { typography } from '@boro/tokens';
+import {
+  Box,
+  Button,
+  Card,
+  GOAL_RING_SIZES,
+  GoalRing,
+  HStack,
+  Icon,
+  Skeleton,
+  Stack,
+  Text,
+  TextSkeleton,
+  spaceAt,
+  useTheme,
+} from '@boro/ui';
 import { translate as t } from '@boro/i18n';
-import { SEED_LESSON_ID } from '../src/api/config';
+import type {
+  ClaimChestRequest,
+  ClaimChestResponse,
+  DailyQuestsResponse,
+  ForestResponse,
+  ProgressResponse,
+} from '@boro/schemas';
+import { apiConfig } from '../src/api/config';
+import {
+  claimChest,
+  getForest,
+  getProgress,
+  getQuestsToday,
+  newIdempotencyKey,
+  type ApiError,
+} from '../src/api/client';
+import { learnerCopy } from '../src/copy';
+import {
+  activeTree,
+  chestState,
+  continueState,
+  dueState,
+  goalFraction,
+  questLine,
+  sectionBroken,
+  sectionPending,
+  showStreakHint,
+  streakFlame,
+} from '../src/home/state';
+import { reviewErrorKey } from '../src/review/session';
+
+const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
+const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
+
+/** Spoken 0–100, the same scale the goal ring and the lesson bar use. */
+const PERCENT = 100;
 
 /**
- * The shell screen for T-006. It exists to prove the stack end to end — fonts,
- * both themes, the type scale, Bangla conjuncts, the slab CTA — not to be the home
- * screen. The real one is T-036, after the XP and streak engine it displays.
+ * Home (`01 §5`): streak, the daily goal, the next lesson, what is due, the
+ * growing tree, and today's three quests. Each read stands alone, so one failure
+ * does not blank the others.
+ *
+ * The chest claim mints one idempotency key when the tap happens and holds it
+ * with that body across retries. The key is never minted inside the mutation.
  */
 export default function Home(): React.ReactElement {
-  const theme = useTheme();
+  const tzOffsetMinutes = -new Date().getTimezoneOffset();
+
+  const progress = useQuery({
+    queryKey: ['me', 'progress', tzOffsetMinutes],
+    queryFn: () => getProgress(apiConfig(), tzOffsetMinutes),
+    retry: 1,
+  });
+  const forest = useQuery({
+    queryKey: ['forest'],
+    queryFn: () => getForest(apiConfig()),
+    retry: 1,
+  });
+  const quests = useQuery({
+    queryKey: ['quests', 'today', tzOffsetMinutes],
+    queryFn: () => getQuestsToday(apiConfig(), tzOffsetMinutes),
+    retry: 1,
+  });
+
+  // The query result object is a new identity every render. Depending on it would
+  // refetch on every paint. `refetch` itself is stable.
+  const { refetch: refetchProgress } = progress;
+  const { refetch: refetchForest } = forest;
+  const { refetch: refetchQuests } = quests;
+
+  useFocusEffect(
+    useCallback(() => {
+      void refetchProgress();
+      void refetchForest();
+      void refetchQuests();
+    }, [refetchProgress, refetchForest, refetchQuests]),
+  );
+
+  // One key and one body for this claim, including a failed one: a retry is the
+  // same request (`05 §4.3`). A new body on the same key is a different request.
+  const claimKeyRef = useRef<string | null>(null);
+  const claimBodyRef = useRef<ClaimChestRequest | null>(null);
+
+  const claim = useMutation<ClaimChestResponse, ApiError, void>({
+    mutationFn: () => {
+      const key = claimKeyRef.current;
+      const body = claimBodyRef.current;
+      if (key === null || body === null) throw new Error('no claim');
+      return claimChest(apiConfig(), body, key);
+    },
+    onSuccess: () => {
+      void refetchProgress();
+      void refetchQuests();
+    },
+  });
+  const { mutate, isPending, isError, data: awarded, error: claimError } = claim;
+
+  const onClaim = useCallback(() => {
+    if (isPending) return;
+    if (claimKeyRef.current === null || claimBodyRef.current === null) {
+      claimKeyRef.current = newIdempotencyKey();
+      claimBodyRef.current = {
+        clientTs: new Date().toISOString(),
+        tzOffsetMinutes: -new Date().getTimezoneOffset(),
+      };
+    }
+    mutate();
+  }, [isPending, mutate]);
+
+  const onRetryClaim = useCallback(() => {
+    if (isPending || claimBodyRef.current === null || claimKeyRef.current === null) return;
+    mutate();
+  }, [isPending, mutate]);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors['bg/page'] }}
-      contentContainerStyle={{ padding: 16, gap: 16 }}
-    >
-      <Stack gap={2}>
-        <Text token="display-m">{t('app.name')}</Text>
-        <Text token="body-l" color="text/secondary">
-          {t('app.tagline')}
+    <HomeFrame>
+      <QuerySlot
+        data={progress.data}
+        isPending={progress.isPending}
+        isFetching={progress.isFetching}
+        isError={progress.isError}
+        error={progress.error}
+        onRetry={() => void progress.refetch()}
+        skeleton={<HeaderSkeleton />}
+      >
+        {(data) => <DayHeader progress={data} />}
+      </QuerySlot>
+
+      <QuerySlot
+        data={progress.data}
+        isPending={progress.isPending}
+        isFetching={progress.isFetching}
+        isError={progress.isError}
+        error={progress.error}
+        onRetry={() => void progress.refetch()}
+        skeleton={<ContinueSkeleton />}
+      >
+        {(data) => <ContinueCard nextLessonId={data.nextLessonId} />}
+      </QuerySlot>
+
+      <QuerySlot
+        data={progress.data}
+        isPending={progress.isPending}
+        isFetching={progress.isFetching}
+        isError={progress.isError}
+        error={progress.error}
+        onRetry={() => void progress.refetch()}
+        skeleton={<CardSkeleton lines={2} />}
+      >
+        {(data) => <DueCard count={data.dueReviews} />}
+      </QuerySlot>
+
+      <QuerySlot
+        data={forest.data}
+        isPending={forest.isPending}
+        isFetching={forest.isFetching}
+        isError={forest.isError}
+        error={forest.error}
+        onRetry={() => void forest.refetch()}
+        skeleton={<TreeSkeleton />}
+      >
+        {(data) => <TreeCard forest={data} />}
+      </QuerySlot>
+
+      <QuerySlot
+        data={quests.data}
+        isPending={quests.isPending}
+        isFetching={quests.isFetching}
+        isError={quests.isError}
+        error={quests.error}
+        onRetry={() => void quests.refetch()}
+        skeleton={<CardSkeleton lines={3} />}
+      >
+        {(data) => (
+          <QuestsCard
+            data={data}
+            pearls={awarded?.pearls ?? null}
+            claiming={isPending}
+            claimError={isError ? claimError : null}
+            onClaim={onClaim}
+            onRetry={onRetryClaim}
+          />
+        )}
+      </QuerySlot>
+    </HomeFrame>
+  );
+}
+
+function HomeFrame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
+  const theme = useTheme();
+  return (
+    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
+      {/* Gutter 16 (space 5), section rhythm 24 (space 7) — `04 §6.1`. */}
+      <Box padding={5}>
+        <Stack gap={7}>{children}</Stack>
+      </Box>
+    </ScrollView>
+  );
+}
+
+function QuerySlot<T>({
+  data,
+  isPending,
+  isFetching,
+  isError,
+  error,
+  onRetry,
+  skeleton,
+  children,
+}: {
+  readonly data: T | undefined;
+  readonly isPending: boolean;
+  readonly isFetching: boolean;
+  readonly isError: boolean;
+  readonly error: unknown;
+  readonly onRetry: () => void;
+  readonly skeleton: React.ReactElement;
+  readonly children: (data: T) => React.ReactElement;
+}): React.ReactElement {
+  if (sectionPending(data, isPending, isFetching)) return skeleton;
+  if (data === undefined || sectionBroken(isError, data)) {
+    return <ProblemCard error={error} onRetry={onRetry} />;
+  }
+  return children(data);
+}
+
+function DayHeader({ progress }: { readonly progress: ProgressResponse }): React.ReactElement {
+  const goalLabel = learnerCopy('lesson.dailyGoal', {
+    earned: progress.today.xp,
+    target: progress.today.goalXp,
+  });
+  return (
+    <HStack gap={4} align="center">
+      <Stack gap={1} grow>
+        <HStack gap={2} align="center">
+          <Icon name="flame" color={streakFlame(progress.streak.extendedToday)} />
+          <Text token="title-s">
+            {learnerCopy('streak.days', { count: progress.streak.currentLength })}
+          </Text>
+        </HStack>
+        {showStreakHint(progress.streak.extendedToday) ? (
+          <Text token="body-s" color="text/tertiary">
+            {t('streak.notYetToday')}
+          </Text>
+        ) : null}
+        <Text token="body-s" color="text/secondary">
+          {goalLabel}
         </Text>
       </Stack>
+      <GoalRing
+        value={progress.today.xp}
+        target={progress.today.goalXp}
+        size="md"
+        accessibilityLabel={goalLabel}
+      />
+    </HStack>
+  );
+}
 
-      <Card>
-        <Stack gap={3}>
-          <Text token="title-s">{t('nav.learn')}</Text>
-          <HStack gap={3} align="center">
-            <Icon
-              name="flame"
-              color="reward/text"
-              accessibilityLabel={t('streak.days', { count: 7 })}
-            />
-            <Text token="num-stat">৭</Text>
-            <Icon name="leaf" color="success/text" />
-            <Text token="num-stat">১২</Text>
-          </HStack>
-          {/* T-008's slice: the seeded lesson. The real path screen is T-036. */}
-          <Link href={`/lesson/${SEED_LESSON_ID}`} asChild>
-            <Button variant="slab" size="lg" label={t('lesson.start')} haptic="buttonPress" />
-          </Link>
-          {/* T-030c: today's review. The due-count badge is T-036. */}
-          <Link href="/review" asChild>
-            <Button variant="secondary" size="lg" label={t('nav.review')} />
-          </Link>
-        </Stack>
-      </Card>
+function ContinueCard({
+  nextLessonId,
+}: {
+  readonly nextLessonId: string | null;
+}): React.ReactElement {
+  const state = continueState(nextLessonId);
+  return (
+    <Card>
+      <Stack gap={3}>
+        {state.kind === 'done' ? (
+          <Text token="body-m">{t('home.allLessonsDone')}</Text>
+        ) : (
+          <>
+            <Text token="title-s">{t('lesson.continue')}</Text>
+            <Link href={state.href as Href} asChild>
+              <Button variant="slab" size="lg" label={t('lesson.continue')} />
+            </Link>
+          </>
+        )}
+      </Stack>
+    </Card>
+  );
+}
 
-      <Card level="flat">
-        <Stack gap={2}>
-          <Text token="label-s" color="text/tertiary">
-            04 §4.3
+function DueCard({ count }: { readonly count: number }): React.ReactElement {
+  const state = dueState(count);
+  return (
+    <Card>
+      <Stack gap={3}>
+        <Text token="title-s">{t('nav.review')}</Text>
+        {state.kind === 'clear' ? (
+          <Text token="body-m" color="text/secondary">
+            {t('home.nothingDue')}
           </Text>
-          <Text token="title-m">ক্ষ · ঙ্গ · ষ্ট · হ্ম · ন্ত্র · স্ত্র · ক্ত · দ্ধ</Text>
-          <Text token="body-m">র্ক · ব্‌ — reph and hasanta, mixed with Latin</Text>
-        </Stack>
+        ) : (
+          <>
+            <Text token="body-m">{learnerCopy('home.dueCount', { count: state.count })}</Text>
+            <Link href="/review" asChild>
+              <Button variant="secondary" size="lg" label={t('nav.review')} />
+            </Link>
+          </>
+        )}
+      </Stack>
+    </Card>
+  );
+}
+
+function TreeCard({ forest }: { readonly forest: ForestResponse }): React.ReactElement {
+  const tree = activeTree(forest);
+  if (tree === null) {
+    return (
+      <Card>
+        <Text token="body-m">{t('forest.noTree')}</Text>
       </Card>
-    </ScrollView>
+    );
+  }
+  return (
+    <Card>
+      <Stack gap={3}>
+        <Text token="title-s">{t(tree.speciesKey)}</Text>
+        <Text token="body-m" color="text/secondary">
+          {learnerCopy('forest.stageLabel', { stage: tree.stage })}
+        </Text>
+        <FractionBar
+          fraction={tree.within}
+          label={learnerCopy('a11y.treeStage', { stage: tree.stage })}
+        />
+        <Text token="body-m">
+          {learnerCopy('forest.maturedWords', { count: tree.maturedWords })}
+        </Text>
+      </Stack>
+    </Card>
+  );
+}
+
+function FractionBar({
+  fraction,
+  label,
+}: {
+  readonly fraction: number;
+  readonly label: string;
+}): React.ReactElement {
+  const filled = goalFraction(fraction, 1);
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: PERCENT, now: Math.round(filled * PERCENT) }}
+    >
+      <Box
+        background="bg/surface-sunken"
+        borderRadius="pill"
+        style={{ height: spaceAt(2), overflow: 'hidden' }}
+      >
+        {filled > 0 ? (
+          <Box
+            background="success/fill"
+            style={{
+              height: '100%',
+              width: '100%',
+              transform: [{ scaleX: filled }],
+              transformOrigin: 'left center',
+            }}
+          />
+        ) : null}
+      </Box>
+    </View>
+  );
+}
+
+function QuestsCard({
+  data,
+  pearls,
+  claiming,
+  claimError,
+  onClaim,
+  onRetry,
+}: {
+  readonly data: DailyQuestsResponse;
+  readonly pearls: number | null;
+  readonly claiming: boolean;
+  readonly claimError: unknown;
+  readonly onClaim: () => void;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  const chest = chestState(data.chest);
+  return (
+    <Card>
+      <Stack gap={3}>
+        <Text token="title-s">{t('home.quests')}</Text>
+        {data.quests.map((quest) => {
+          const line = questLine(quest);
+          return (
+            <Stack key={line.id} gap={1}>
+              <HStack gap={2} align="center">
+                {line.done ? <Icon name="check" size="sm" color="success/text" /> : null}
+                <Text token="body-m">{line.title}</Text>
+              </HStack>
+              <Text token="body-s" color={line.done ? 'success/text' : 'text/secondary'}>
+                {line.label}
+              </Text>
+              {line.done ? (
+                <Text token="body-s" color="success/text">
+                  {t('home.questDone')}
+                </Text>
+              ) : null}
+            </Stack>
+          );
+        })}
+        {pearls !== null ? (
+          <Text token="body-m">{learnerCopy('lesson.pearlsEarned', { count: pearls })}</Text>
+        ) : null}
+        {chest === 'opened' && pearls === null ? (
+          <Text token="body-m" color="text/secondary">
+            {t('home.chestOpened')}
+          </Text>
+        ) : null}
+        {chest === 'claim' && pearls === null && claimError === null ? (
+          <Button label={t('home.claimChest')} size="lg" disabled={claiming} onPress={onClaim} />
+        ) : null}
+        {claimError !== null ? (
+          <Stack gap={3}>
+            <Text token="body-m">{t(reviewErrorKey(claimError))}</Text>
+            <Button label={t('error.retry')} onPress={onRetry} disabled={claiming} />
+          </Stack>
+        ) : null}
+      </Stack>
+    </Card>
+  );
+}
+
+function ProblemCard({
+  error,
+  onRetry,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={3}>
+        <Text token="body-m">{t(reviewErrorKey(error))}</Text>
+        <Button label={t('error.retry')} onPress={onRetry} />
+      </Stack>
+    </Card>
+  );
+}
+
+function HeaderSkeleton(): React.ReactElement {
+  return (
+    <HStack gap={4} align="center">
+      <Stack gap={2} grow>
+        <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
+        <TextSkeleton lineHeight={BODY_LINE} lines={2} gap={2} />
+      </Stack>
+      <Skeleton width={GOAL_RING_SIZES.md} height={GOAL_RING_SIZES.md} borderRadius="pill" />
+    </HStack>
+  );
+}
+
+function ContinueSkeleton(): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={3}>
+        <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
+        <Skeleton width="100%" height={spaceAt(11)} borderRadius="lg" />
+      </Stack>
+    </Card>
+  );
+}
+
+function CardSkeleton({ lines }: { readonly lines: number }): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={3}>
+        <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
+        <TextSkeleton lineHeight={BODY_LINE} lines={lines} gap={3} />
+      </Stack>
+    </Card>
+  );
+}
+
+function TreeSkeleton(): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={3}>
+        <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
+        <TextSkeleton lineHeight={BODY_LINE} lines={2} gap={2} />
+        <Skeleton width="100%" height={spaceAt(2)} borderRadius="pill" />
+        <TextSkeleton lineHeight={BODY_LINE} lines={1} />
+      </Stack>
+    </Card>
   );
 }

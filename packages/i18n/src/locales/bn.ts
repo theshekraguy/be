@@ -87,6 +87,8 @@ export const bn = {
   'streak.repairFree': 'এবারের মতো ফ্রি',
   'streak.frozen': 'একটা freeze খরচ হলো',
   'streak.longest': 'সবচেয়ে লম্বা: {{count}} দিন',
+  /** Home, when today's action has not landed yet. Quiet — a break is not a loss (I4). */
+  'streak.notYetToday': 'আজ এখনো হয়নি',
 
   // ── the forest ──────────────────────────────────────────────────────────────
   'forest.title': 'পানির নিচের বন',
@@ -101,6 +103,15 @@ export const bn = {
   'forest.journal': 'শব্দের খাতা',
   'forest.journalEmpty': 'এখনো কোনো শব্দ পাকা হয়নি। রিভিউ চালিয়ে যাও',
   'forest.wordMatured': '{{word}} এখন পাকা — খাতায় উঠে গেল',
+  /** `03 §7.2`. The names are the trees, not translations of them. */
+  'forest.species.hijol': 'হিজল',
+  'forest.species.koroch': 'করচ',
+  'forest.species.sundari': 'সুন্দরী',
+  'forest.species.bot': 'বট',
+  'forest.stageLabel': 'ধাপ {{stage}}',
+  'forest.maturedWords': '{{count}}টা শব্দ পাকা হয়েছে',
+  /** No active tree yet. The forest screen itself is a later task. */
+  'forest.noTree': 'প্রথম পাঠের পর তোমার প্রথম গাছ গজাবে',
 
   // ── review ──────────────────────────────────────────────────────────────────
   /** `07 §2.6`: show today's capped set, never the full backlog. */
@@ -111,6 +122,16 @@ export const bn = {
   'review.sessionXp': 'এই সেশনে {{xp}} XP',
   'review.mistakeLedger': 'ভুলের খাতা',
   'review.mistakeGroup': '{{label}} — {{count}}টা',
+
+  // ── home (`01 §5`) ──────────────────────────────────────────────────────────
+  'home.allLessonsDone': 'এখনকার সব পাঠ শেষ',
+  'home.nothingDue': 'এখন রিভিউ করার কিছু নেই',
+  'home.dueCount': '{{count}}টা রিভিউ বাকি',
+  'home.quests': 'আজকের কোয়েস্ট',
+  'home.questProgress': 'অগ্রগতি {{progress}} / {{target}}',
+  'home.questDone': 'হয়ে গেছে',
+  'home.claimChest': 'সিন্দুক খোলো',
+  'home.chestOpened': 'সিন্দুক খোলা হয়েছে',
 
   // ── ranks (`04 §1.2.2`) ─────────────────────────────────────────────────────
   'rank.jatka': 'জাটকা',
