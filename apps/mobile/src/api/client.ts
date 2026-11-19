@@ -13,6 +13,7 @@
  */
 import { randomUUID } from 'expo-crypto';
 import {
+  Entitlements,
   AuthResponse,
   CreateSessionResponse,
   GradeCardResponse,
@@ -136,6 +137,18 @@ export function getReviewQueue(cfg: ApiConfig, limit?: number): Promise<ReviewQu
     method: 'GET',
     path,
     parse: (value) => ReviewQueueResponse.parse(value),
+  });
+}
+
+/**
+ * `GET /v1/billing/entitlements` — the only source of truth for premium (`08 §6`, I8).
+ * The app reads it from day one (`20 §4`) and never decides a feature itself.
+ */
+export function getEntitlements(cfg: ApiConfig): Promise<Entitlements> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/billing/entitlements',
+    parse: (value) => Entitlements.parse(value),
   });
 }
 
