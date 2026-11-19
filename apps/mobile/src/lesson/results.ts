@@ -16,14 +16,14 @@ export interface NextStep {
 }
 
 /**
- * `review` opens the review queue. `lesson` opens that lesson, or home when the
- * server sent no id. `rest` goes home.
- *
- * TODO(spec): `mistake_ledger` has no screen in this task. Home is the exit
- * that does not invent a route.
+ * `review` opens the review queue. `mistake_ledger` opens the ledger (T-045c).
+ * `lesson` opens that lesson, or home when the server sent no id. `rest` goes home.
  */
 export function nextStep(suggestion: Suggestion): NextStep {
   if (suggestion.kind === 'review') return { href: '/review', labelKey: 'nav.review' };
+  if (suggestion.kind === 'mistake_ledger') {
+    return { href: '/mistakes', labelKey: 'mistakes.entry' };
+  }
   if (suggestion.kind === 'lesson' && suggestion.lessonId !== null) {
     return { href: `/lesson/${suggestion.lessonId}`, labelKey: 'lesson.continue' };
   }

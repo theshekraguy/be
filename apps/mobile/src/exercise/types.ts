@@ -1,8 +1,8 @@
 /**
  * The five types the server grades (`07 §3.2`, P50).
  *
- * A client-side list on purpose: `apps/mobile` does not depend on
- * `learning-engine`, and the two must still name the same types. T-028 extends it.
+ * A client-side list so this file does not import the engine's exercise
+ * catalogue. It must still name the same types the server grades. T-028 extends it.
  */
 export const SERVER_GRADED_TYPES = [
   'mcq_text',

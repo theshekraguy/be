@@ -123,6 +123,25 @@ export const bn = {
   'review.mistakeLedger': 'ভুলের খাতা',
   'review.mistakeGroup': '{{label}} — {{count}}টা',
 
+  // ── mistake ledger (`03 RV-2`, P58) ─────────────────────────────────────────
+  /** Home entry and the ledger title. The feature's name is ভুল খাতা (`03 RV-2`). */
+  'mistakes.entry': 'ভুল খাতা',
+  'mistakes.practise': 'ভুলগুলো অনুশীলন করো',
+  'mistakes.yourAnswer': 'তোমার উত্তর: {{answer}}',
+  'mistakes.correctAnswer': 'সঠিক: {{answer}}',
+  /**
+   * Counted corrects against `MISTAKE_LEDGER.resolveAfterCorrects`. Each one is a
+   * later local day (P58), so the unit is days.
+   */
+  'mistakes.progress': '{{done}} / {{total}} দিন',
+  'mistakes.empty': 'ভুল এখানে জমা হয়। {{count}}টা আলাদা দিনে ঠিক করলে সেটা খাতা থেকে চলে যায়',
+  'mistakes.cleared': 'খাতা থেকে চলে গেছে',
+  'mistakes.anotherDay': 'আরেক দিন ঠিক করলে খাতা থেকে যাবে',
+  'mistakes.answered': '{{count}}টা উত্তর দিলে',
+  'mistakes.correctCount': '{{count}}টা ঠিক',
+  'mistakes.clearedCount': '{{count}}টা খাতা থেকে গেছে',
+  'mistakes.back': 'খাতায় ফেরো',
+
   // ── home (`01 §5`) ──────────────────────────────────────────────────────────
   'home.allLessonsDone': 'এখনকার সব পাঠ শেষ',
   'home.nothingDue': 'এখন রিভিউ করার কিছু নেই',

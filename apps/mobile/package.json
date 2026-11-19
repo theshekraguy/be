@@ -17,6 +17,7 @@
   "dependencies": {
     "@boro/analytics": "workspace:*",
     "@boro/i18n": "workspace:*",
+    "@boro/learning-engine": "workspace:*",
     "@boro/schemas": "workspace:*",
     "@boro/tokens": "workspace:*",
     "@boro/ui": "workspace:*",
