@@ -11,7 +11,10 @@ import { Band } from '../auth/authRefs.js';
  * search result shows a MASKED email, the detail view the full one.
  */
 
-/** `GET /v1/admin/learners?q=`: a UUID matches the id, an `@` the email, else a username prefix. */
+/**
+ * `POST /v1/admin/learners/search` `{ q }`: a UUID matches the id, an `@` the email, else a
+ * username prefix. A body, not a query string, so an email never sits in a URL (AQ25).
+ */
 export const LearnerSearchQuery = z.object({
   q: z.string().trim().min(2).max(254),
 });

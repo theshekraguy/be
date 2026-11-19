@@ -1,4 +1,15 @@
-import { Controller, Get, Headers, Inject, Ip, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Ip,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
   LearnerSearchQuery,
@@ -21,11 +32,17 @@ import { ADMIN_SERVICE } from './admin.tokens.js';
 export class AdminLearnersController {
   constructor(@Inject(ADMIN_SERVICE) private readonly admins: AdminService) {}
 
-  @Get()
+  /**
+   * POST, not GET: the search text can be an email address, and a URL ends up in proxy
+   * and CDN access logs (OWASP: no sensitive data in URLs). Nothing changes server-side
+   * except the audit row, so a repeat is harmless.
+   */
+  @Post('search')
+  @HttpCode(200)
   @AdminRoles('support', 'admin')
   async search(
     @CurrentAdmin() admin: AuthenticatedAdmin,
-    @Query(new ZodValidationPipe(LearnerSearchQuery)) query: LearnerSearchQuery,
+    @Body(new ZodValidationPipe(LearnerSearchQuery)) query: LearnerSearchQuery,
     @Ip() ip: string,
     @Headers('user-agent') ua: string | undefined,
   ): Promise<LearnerSearchResponse> {

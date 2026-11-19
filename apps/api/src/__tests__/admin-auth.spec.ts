@@ -458,7 +458,16 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
     });
   });
 
-  describe('GET /v1/admin/learners (AQ25)', () => {
+  describe('POST /v1/admin/learners/search, GET /v1/admin/learners/:id (AQ25)', () => {
+    const search = (cookie: string, q: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/admin/learners/search',
+        remoteAddress: nextIp(),
+        headers: { cookie, 'x-boro-admin': '1', 'content-type': 'application/json' },
+        payload: { q },
+      });
+
     async function learner(): Promise<{ id: string; email: string }> {
       const email = `Learner-${randomUUID()}@Example.com`;
       const res = await app.inject({
@@ -482,16 +491,12 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
       const support = await admin('support');
       const sc = cookieOf(await login(support.email));
 
-      const byEmail = LearnerSearchResponse.parse(
-        (await get(`/v1/admin/learners?q=${encodeURIComponent(l.email.toLowerCase())}`, sc)).json(),
-      );
+      const byEmail = LearnerSearchResponse.parse((await search(sc, l.email.toLowerCase())).json());
       expect(byEmail.data.map((h) => h.id)).toEqual([l.id]);
       expect(byEmail.data[0]?.emailMasked).toBe('l***@example.com');
       expect(JSON.stringify(byEmail)).not.toContain(l.email.toLowerCase());
 
-      const byId = LearnerSearchResponse.parse(
-        (await get(`/v1/admin/learners?q=${l.id}`, sc)).json(),
-      );
+      const byId = LearnerSearchResponse.parse((await search(sc, l.id)).json());
       expect(byId.data.map((h) => h.displayName)).toEqual(['রহিম']);
 
       const trail = await listAudit(db, support.userId);
@@ -542,11 +547,13 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
     it('is support and admin only, and refuses a one-letter search', async () => {
       const ac = cookieOf(await login((await admin('analyst')).email));
       const ec = cookieOf(await login((await admin('content_editor')).email));
-      expect((await get('/v1/admin/learners?q=ab', ac)).statusCode).toBe(403);
-      expect((await get('/v1/admin/learners?q=ab', ec)).statusCode).toBe(403);
+      expect((await search(ac, 'ab')).statusCode).toBe(403);
+      expect((await search(ec, 'ab')).statusCode).toBe(403);
       const adm = cookieOf(await login((await admin('admin')).email));
-      expect((await get('/v1/admin/learners?q=ab', adm)).statusCode).toBe(200);
-      expect((await get('/v1/admin/learners?q=a', adm)).statusCode).toBe(422);
+      expect((await search(adm, 'ab')).statusCode).toBe(200);
+      // The old query-string route is gone: nothing reads a search from a URL.
+      expect((await get('/v1/admin/learners?q=ab', adm)).statusCode).toBe(404);
+      expect((await search(adm, 'a')).statusCode).toBe(422);
     });
   });
 
