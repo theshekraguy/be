@@ -143,4 +143,5 @@ export const DeletionRequest = z.object({
   confirmText: z.literal('DELETE'),
   reason: z.string().max(500).optional(),
 });
+export type DeletionRequest = z.infer<typeof DeletionRequest>;
 export const ExportRequest = z.object({ format: z.enum(['json', 'csv']).default('json') });
