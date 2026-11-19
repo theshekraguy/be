@@ -243,3 +243,7 @@ export {
 } from './forest/wilt.js';
 export { forestScore } from './forest/forestScore.js';
 export type { Forest, ScoredTree } from './forest/forestScore.js';
+
+// billing
+export { ENTITLEMENTS, ENTITLEMENT_GRACE_MS, entitlementsFor } from './billing/entitlements.js';
+export type { EntitlementDecision, EntitlementValues, PaidPeriod } from './billing/entitlements.js';
