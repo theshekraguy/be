@@ -9,6 +9,8 @@ import {
   type InterpolationValues,
   type Locale,
 } from '@boro/i18n';
+import { expectedLabel } from '../exercise/answer';
+import { isServerGraded } from '../exercise/types';
 import { ApiError } from '../api/errors';
 
 export interface ReviewExerciseRef {
@@ -16,11 +18,12 @@ export interface ReviewExerciseRef {
 }
 
 /**
- * T-027 renders the other exercise types. Until then a card that is not `mcq_text`
- * is skipped — not graded, and not surfaced as an error.
+ * Cards this screen can grade: the five server-graded types. Anything else is
+ * skipped — not graded, and not surfaced as an error — until a later task
+ * renders it (T-028).
  */
 export function playableCards<T extends ReviewExerciseRef>(cards: readonly T[]): T[] {
-  return cards.filter((card) => card.exercise.type === 'mcq_text');
+  return cards.filter((card) => isServerGraded(card.exercise.type));
 }
 
 export interface ReviewProgress {
@@ -63,14 +66,7 @@ export function expectedAnswerLabel(
   expected: string | readonly string[] | undefined,
   options: readonly AnswerOption[],
 ): string | null {
-  if (expected === undefined) return null;
-  const ids = typeof expected === 'string' ? [expected] : expected;
-  if (ids.length === 0) return null;
-  const labels = ids.map((id) => {
-    const text = options.find((option) => option.id === id)?.text;
-    return text !== undefined && text.length > 0 ? text : id;
-  });
-  return labels.join(', ');
+  return expectedLabel({ type: 'mcq_text', options }, expected);
 }
 
 /**

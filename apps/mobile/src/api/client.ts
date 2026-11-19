@@ -15,12 +15,14 @@ import { randomUUID } from 'expo-crypto';
 import {
   Entitlements,
   AuthResponse,
+  CompleteSessionResponse,
   CreateSessionResponse,
   GradeCardResponse,
   Problem,
   ReviewQueueResponse,
   SubmitAnswerResponse,
   TokenPair,
+  type CompleteSessionRequest,
   type CreateSessionRequest,
   type GradeCardRequest,
   type GuestStartRequest,
@@ -183,6 +185,25 @@ export function createSession(
     path: '/v1/learn/lesson-sessions',
     body,
     parse: (v) => CreateSessionResponse.parse(v),
+    idempotencyKey,
+  });
+}
+
+/**
+ * `POST /v1/learn/lesson-sessions/{id}/complete`. The key is the caller's, held
+ * across retries with the body it was first sent with. Minting it here would make
+ * a retry look like a second completion (`05 §4.3`).
+ */
+export function completeSession(
+  cfg: ApiConfig,
+  sessionId: string,
+  body: CompleteSessionRequest,
+  idempotencyKey: string,
+): Promise<CompleteSessionResponse> {
+  return asLearner(cfg, {
+    path: `/v1/learn/lesson-sessions/${sessionId}/complete`,
+    body,
+    parse: (v) => CompleteSessionResponse.parse(v),
     idempotencyKey,
   });
 }

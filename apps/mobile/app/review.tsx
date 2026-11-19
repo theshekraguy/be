@@ -1,14 +1,16 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Box, Button, Card, Icon, Stack, Text, TextSkeleton, useTheme } from '@boro/ui';
 import { DEFAULT_LOCALE, translate as t } from '@boro/i18n';
-import type { GradeCardRequest, GradeCardResponse } from '@boro/schemas';
+import type { GradeCardRequest, GradeCardResponse, SubmittedAnswer } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getReviewQueue, gradeCard, newIdempotencyKey } from '../src/api/client';
 import type { ApiError } from '../src/api/client';
+import { ExerciseBody } from '../src/exercise/ExerciseBody';
+import { answerRequest, elapsedMs, expectedLabel } from '../src/exercise/answer';
+import { feedbackKey } from '../src/lesson/results';
 import {
-  expectedAnswerLabel,
   nextProgress,
   playableCards,
   reviewCopy,
@@ -17,12 +19,14 @@ import {
 } from '../src/review/session';
 
 /**
- * T-030c: today's due cards, one at a time.
+ * Today's due cards, one at a time, in the five server-graded types.
  *
- * Only `mcq_text` is rendered. Anything else is skipped, not graded — T-027 adds
- * the other renderers. Hearts stay off (`02 §5.4`) and there is no combo. The
- * result is a state change, not a motion, so reduced-motion and `lite` have
- * nothing to strip.
+ * A card this screen cannot draw is skipped, not graded. Hearts stay off
+ * (`02 §5.4`) and a miss is not asked again — that requeue belongs to the lesson.
+ * The result is a state change, not a motion.
+ *
+ * One idempotency key per card, minted when the card is shown and held with the
+ * body across retries. It is never minted inside the mutation.
  */
 export default function ReviewScreen(): React.ReactElement {
   const queue = useQuery({
@@ -32,18 +36,15 @@ export default function ReviewScreen(): React.ReactElement {
   });
 
   const served = queue.data?.cards;
-  const playable = useMemo(() => playableCards(served ?? []), [served]);
+  const playable = playableCards(served ?? []);
 
   const [index, setIndex] = useState(0);
   const [totalXp, setTotalXp] = useState(0);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [draft, setDraft] = useState<SubmittedAnswer | null>(null);
 
   const card = playable[index];
   const cardId = card?.card.id ?? null;
 
-  // A new card gets a new key, minted when that card is shown. A retry of the
-  // same card reuses it, and reuses the body captured on the first tap — a fresh
-  // `elapsedMs` would be a different request and the server would refuse the replay.
   const keyRef = useRef<string | null>(null);
   const startedAt = useRef(0);
   const attemptRef = useRef<GradeCardRequest | null>(null);
@@ -59,11 +60,10 @@ export default function ReviewScreen(): React.ReactElement {
     }
   }
 
-  // Drop the previous card's selection before paint, so it never flashes on the next one.
   const [choiceCardId, setChoiceCardId] = useState<string | null>(null);
   if (cardId !== choiceCardId) {
     setChoiceCardId(cardId);
-    setChosen(null);
+    setDraft(null);
   }
 
   const grade = useMutation<
@@ -72,33 +72,31 @@ export default function ReviewScreen(): React.ReactElement {
     { cardId: string; body: GradeCardRequest }
   >({
     mutationFn: (vars) => {
-      if (keyRef.current === null) keyRef.current = newIdempotencyKey();
-      return gradeCard(apiConfig(), vars.cardId, vars.body, keyRef.current);
+      const key = keyRef.current;
+      if (key === null) throw new Error('no attempt');
+      return gradeCard(apiConfig(), vars.cardId, vars.body, key);
     },
   });
   const { mutate, reset, isPending, isError, data, error } = grade;
 
-  const onPick = useCallback(
-    (optionId: string) => {
-      if (card === undefined || card.exercise.type !== 'mcq_text') return;
-      if (chosen !== null || isPending || data !== undefined) return;
-      const body: GradeCardRequest = {
-        itemId: card.itemId,
-        answer: { kind: 'option', optionId },
-        // Wall-clock here is advisory only — the server caps it, as on the lesson screen.
-        elapsedMs: Math.max(0, Date.now() - startedAt.current),
-        attemptNo: 1,
-        usedHint: false,
-        usedExplain: false,
-        clientTs: new Date().toISOString(),
-        tzOffsetMinutes: -new Date().getTimezoneOffset(),
-      };
-      attemptRef.current = body;
-      setChosen(optionId);
-      mutate({ cardId: card.card.id, body });
-    },
-    [card, chosen, isPending, data, mutate],
-  );
+  const onAnswer = useCallback((next: SubmittedAnswer | null) => {
+    setDraft(next);
+  }, []);
+
+  const onCheck = useCallback(() => {
+    if (card === undefined || draft === null || keyRef.current === null) return;
+    if (attemptRef.current !== null || isPending || data !== undefined) return;
+    const body = answerRequest({
+      itemId: card.itemId,
+      answer: draft,
+      elapsedMs: elapsedMs(startedAt.current, Date.now()),
+      attemptNo: 1,
+      clientTs: new Date().toISOString(),
+      tzOffsetMinutes: -new Date().getTimezoneOffset(),
+    });
+    attemptRef.current = body;
+    mutate({ cardId: card.card.id, body });
+  }, [card, draft, isPending, data, mutate]);
 
   const onRetryGrade = useCallback(() => {
     if (card === undefined || attemptRef.current === null || isPending) return;
@@ -113,11 +111,6 @@ export default function ReviewScreen(): React.ReactElement {
     setTotalXp(next.totalXp);
     reset();
   }, [data, index, totalXp, reset]);
-
-  const options = useMemo(
-    () => (card?.exercise.type === 'mcq_text' ? card.exercise.options : []),
-    [card],
-  );
 
   const loading = queue.data === undefined && (queue.isPending || queue.isFetching);
 
@@ -137,11 +130,7 @@ export default function ReviewScreen(): React.ReactElement {
     );
   }
 
-  if (
-    reviewFinished(index, playable.length) ||
-    card === undefined ||
-    card.exercise.type !== 'mcq_text'
-  ) {
+  if (reviewFinished(index, playable.length) || card === undefined) {
     return (
       <ReviewFrame>
         <Done totalXp={totalXp} />
@@ -149,32 +138,32 @@ export default function ReviewScreen(): React.ReactElement {
     );
   }
 
-  const expected =
-    data !== undefined && !data.correct
-      ? expectedAnswerLabel(data.expected, card.exercise.options)
-      : null;
+  const revealed =
+    data !== undefined && !data.correct ? expectedLabel(card.exercise, data.expected) : null;
 
   return (
     <ReviewFrame>
-      {/* `dueTotal` is the backlog; the header counts the cards this screen will show (`07 §2.6`). */}
+      {/* `dueTotal` is the backlog; the header counts the cards this screen can show. */}
       <Text token="title-m" accessibilityRole="header">
         {reviewCopy('review.todaysSet', DEFAULT_LOCALE, { count: playable.length })}
       </Text>
       <Card>
         <Stack gap={4}>
           <Text token="title-m">{card.exercise.prompt.bn}</Text>
-          {options.map((option) =>
-            option.text === undefined ? null : (
-              <Button
-                key={option.id}
-                label={option.text}
-                variant={chosen === option.id ? 'primary' : 'secondary'}
-                size="lg"
-                disabled={chosen !== null}
-                onPress={() => onPick(option.id)}
-              />
-            ),
-          )}
+          <ExerciseBody
+            key={cardId ?? card.itemId}
+            exercise={card.exercise}
+            disabled={isPending || data !== undefined}
+            settled={
+              data === undefined
+                ? null
+                : {
+                    correct: data.correct,
+                    ...(data.expected !== undefined ? { expected: data.expected } : {}),
+                  }
+            }
+            onAnswer={onAnswer}
+          />
         </Stack>
       </Card>
 
@@ -187,9 +176,9 @@ export default function ReviewScreen(): React.ReactElement {
                 size="lg"
                 color={data.correct ? 'success/text' : 'danger/text'}
               />
-              <Text token="title-s">{data.correct ? t('lesson.correct') : t('lesson.wrong')}</Text>
-              {expected !== null ? (
-                <Text token="body-m">{t('lesson.correctAnswer', { answer: expected })}</Text>
+              <Text token="title-s">{t(feedbackKey(data.correct, data.matchKind))}</Text>
+              {revealed !== null ? (
+                <Text token="body-m">{t('lesson.correctAnswer', { answer: revealed })}</Text>
               ) : null}
               <Text token="body-m" color="text/secondary">
                 {reviewCopy('lesson.xpEarned', DEFAULT_LOCALE, { xp: data.xpAwarded })}
@@ -198,7 +187,14 @@ export default function ReviewScreen(): React.ReactElement {
           </Card>
           <Button label={t('lesson.next')} size="lg" onPress={onNext} />
         </>
-      ) : null}
+      ) : (
+        <Button
+          label={t('lesson.check')}
+          size="lg"
+          disabled={draft === null || isPending}
+          onPress={onCheck}
+        />
+      )}
 
       {isError && data === undefined ? <ProblemCard error={error} onRetry={onRetryGrade} /> : null}
     </ReviewFrame>

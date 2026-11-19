@@ -13,17 +13,20 @@ describe('playableCards', () => {
   const cards = [
     { id: 'a', exercise: { type: 'mcq_audio' } },
     { id: 'b', exercise: { type: 'mcq_text' } },
-    { id: 'c', exercise: { type: 'tap_build' } },
-    { id: 'd', exercise: { type: 'mcq_text' } },
+    { id: 'c', exercise: { type: 'speak_repeat' } },
+    { id: 'd', exercise: { type: 'tap_build' } },
+    { id: 'e', exercise: { type: 'match_pairs' } },
+    { id: 'f', exercise: { type: 'fill_blank' } },
+    { id: 'g', exercise: { type: 'dictation' } },
   ];
 
-  it('keeps mcq_text cards in order and drops every other type', () => {
-    expect(playableCards(cards).map((card) => card.id)).toEqual(['b', 'd']);
+  it('keeps the five server-graded types in order and drops the rest', () => {
+    expect(playableCards(cards).map((card) => card.id)).toEqual(['a', 'b', 'd', 'e', 'f']);
   });
 
   it('does not mutate the queue it was given', () => {
     playableCards(cards);
-    expect(cards.map((card) => card.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(cards.map((card) => card.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
   });
 
   it('is finished immediately when nothing is playable', () => {

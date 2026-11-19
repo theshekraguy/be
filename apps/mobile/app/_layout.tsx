@@ -5,8 +5,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { HapticsProvider, ThemeProvider, useTheme } from '@boro/ui';
+import { HapticsProvider, ThemeProvider, AudioProvider, useTheme } from '@boro/ui';
 import { FONT_ASSETS } from '../src/fonts/fonts';
+import { playClip, stopClip } from '../src/platform/audio';
 import { playHaptic } from '../src/platform/haptics';
 import { analytics, startAnalyticsSession } from '../src/analytics/analytics';
 
@@ -69,8 +70,10 @@ export default function RootLayout(): React.ReactElement | null {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider appearance="system">
         <HapticsProvider play={playHaptic}>
-          <StatusBar style="auto" />
-          <Screens />
+          <AudioProvider play={playClip} stop={stopClip}>
+            <StatusBar style="auto" />
+            <Screens />
+          </AudioProvider>
         </HapticsProvider>
       </ThemeProvider>
     </QueryClientProvider>

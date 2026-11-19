@@ -52,6 +52,11 @@ export const en: Record<BnKey, string> = {
   'lesson.progress': 'Lesson progress',
   'lesson.selected': 'Selected',
   'lesson.paired': 'Paired',
+  'lesson.pearlsEarned': 'You earned {{count}} pearls',
+  'lesson.gpEarned': 'You earned {{gp}} GP',
+  'lesson.dailyGoal': "Today's goal: {{earned}} / {{target}} XP",
+  'lesson.goHome': 'Go home',
+  'lesson.unsupported': 'This question cannot be opened yet',
 
   // ── hearts ──────────────────────────────────────────────────────────────────
   'hearts.remaining': '{{count}} hearts left',

@@ -24,7 +24,16 @@ const config: ExpoConfig = {
   },
   // Android only for v0.1 (`20 §5`). iOS config is deliberately absent rather than
   // half-written.
-  plugins: ['expo-router', 'expo-font'],
+  // Playback only. Recording and a background service are a later speaking task;
+  // the plugin would otherwise request a microphone and a foreground service.
+  plugins: [
+    'expo-router',
+    'expo-font',
+    [
+      'expo-audio',
+      { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false },
+    ],
+  ],
   experiments: { typedRoutes: true },
 };
 

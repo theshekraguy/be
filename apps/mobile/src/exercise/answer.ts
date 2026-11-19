@@ -1,0 +1,218 @@
+/**
+ * The pure half of an exercise: what the learner composed, as the server grades
+ * it, and what to show them when they miss.
+ *
+ * Component state stays in the screen. This file imports no React and no device
+ * module, so the five mappings can be tested in Node.
+ */
+import type {
+  CompleteSessionRequest,
+  SkillKey,
+  SubmitAnswerRequest,
+  SubmittedAnswer,
+} from '@boro/schemas';
+
+/**
+ * `SubmitAnswerRequest.elapsedMs` rejects anything above ten minutes. A screen
+ * left in the background would otherwise 422 on check. The cap is the contract's.
+ */
+export const MAX_ELAPSED_MS = 600_000;
+
+/** A gap's draft. The same two shapes `BlankInput` reports; kept here so this file does not import `@boro/ui`. */
+export type BlankDraft =
+  { readonly kind: 'text'; readonly text: string } | { readonly kind: 'chip'; readonly id: string };
+
+/**
+ * What the learner has composed, before it is an answer. `null` fields mean
+ * "not ready to check" — an empty tray, an unfinished grid, a blank gap.
+ */
+export type AnswerDraft =
+  | { readonly type: 'mcq_text' | 'mcq_audio'; readonly optionId: string | null }
+  | { readonly type: 'tap_build'; readonly tokenIds: readonly string[] }
+  | {
+      readonly type: 'match_pairs';
+      readonly pairs: Readonly<Record<string, string>>;
+      readonly leftCount: number;
+    }
+  | { readonly type: 'fill_blank'; readonly value: BlankDraft | null }
+  | { readonly type: 'unsupported' };
+
+/**
+ * Component state → `SubmittedAnswer`.
+ *
+ * Option chip → `{ kind: 'option' }`. Tile ids → `{ kind: 'sequence' }`.
+ * A finished grid → `{ kind: 'pairs' }`. Typed gap → `{ kind: 'text' }`.
+ * A gap chip → `{ kind: 'option' }` because the server resolves chip ids (P50).
+ * Returns null while the draft cannot be checked yet.
+ */
+export function toSubmittedAnswer(draft: AnswerDraft): SubmittedAnswer | null {
+  switch (draft.type) {
+    case 'mcq_text':
+    case 'mcq_audio':
+      return draft.optionId === null ? null : { kind: 'option', optionId: draft.optionId };
+    case 'tap_build':
+      return draft.tokenIds.length === 0
+        ? null
+        : { kind: 'sequence', tokenIds: [...draft.tokenIds] };
+    case 'match_pairs': {
+      // A partial grid is graded wrong (`07 §3.2`). Hold it until every left item has a pair.
+      if (draft.leftCount <= 0) return null;
+      if (Object.keys(draft.pairs).length !== draft.leftCount) return null;
+      return { kind: 'pairs', pairs: { ...draft.pairs } };
+    }
+    case 'fill_blank': {
+      const value = draft.value;
+      if (value === null) return null;
+      if (value.kind === 'chip') return { kind: 'option', optionId: value.id };
+      if (value.text.trim().length === 0) return null;
+      return { kind: 'text', text: value.text };
+    }
+    case 'unsupported':
+      return null;
+  }
+}
+
+export interface Labelled {
+  readonly id: string;
+  readonly text?: string;
+  readonly textBn?: string;
+}
+
+/**
+ * The words on a chip or a tile.
+ *
+ * `mcq_text` carries `text`. A match column often carries only `textBn`. When a
+ * row has both, `text` wins — the seeded items never set both.
+ * TODO(spec): which field wins when an option has text and textBn.
+ */
+export function optionLabel(option: Labelled): string | null {
+  if (option.text !== undefined && option.text.length > 0) return option.text;
+  if (option.textBn !== undefined && option.textBn.length > 0) return option.textBn;
+  return null;
+}
+
+export interface ExpectedSource {
+  readonly type: string;
+  readonly options?: readonly Labelled[];
+  readonly tiles?: readonly { readonly id: string; readonly text: string }[];
+  readonly chips?: readonly { readonly id: string; readonly text: string }[];
+  readonly left?: readonly Labelled[];
+  readonly right?: readonly Labelled[];
+}
+
+/**
+ * The learner-facing form of `expected`. The server sends ids (or, for a typed
+ * gap, the text itself). An id we cannot resolve is shown as the server sent it.
+ *
+ * `match_pairs` often arrives as `[]`: the pairs live on the key, and `expected`
+ * is only `key.correct` (P50). An empty list has nothing to show.
+ */
+export function expectedLabel(
+  source: ExpectedSource,
+  expected: string | readonly string[] | undefined,
+): string | null {
+  if (expected === undefined) return null;
+  const ids = typeof expected === 'string' ? [expected] : [...expected];
+  if (ids.length === 0) return null;
+  const labels = ids.map((id) => resolveExpected(id, source));
+  return labels.join(source.type === 'tap_build' ? ' ' : ', ');
+}
+
+function resolveExpected(id: string, source: ExpectedSource): string {
+  const pools: readonly (readonly Labelled[])[] = [
+    source.options ?? [],
+    source.tiles ?? [],
+    source.chips ?? [],
+    source.left ?? [],
+    source.right ?? [],
+  ];
+  for (const pool of pools) {
+    const found = pool.find((item) => item.id === id);
+    if (found === undefined) continue;
+    const label = optionLabel(found);
+    if (label !== null) return label;
+  }
+  return id;
+}
+
+/** How a chip looks once the server has graded, or while it is only selected. */
+export type ChipMark = 'default' | 'selected' | 'correct' | 'wrong' | 'disabled';
+
+export function optionChipState(
+  optionId: string,
+  selectedId: string | null,
+  settled: { readonly correct: boolean; readonly expected?: string | readonly string[] } | null,
+): ChipMark {
+  if (settled === null) return optionId === selectedId ? 'selected' : 'default';
+  const expectedIds =
+    settled.expected === undefined
+      ? []
+      : typeof settled.expected === 'string'
+        ? [settled.expected]
+        : settled.expected;
+  if (settled.correct && optionId === selectedId) return 'correct';
+  if (!settled.correct && expectedIds.includes(optionId)) return 'correct';
+  if (!settled.correct && optionId === selectedId) return 'wrong';
+  return 'disabled';
+}
+
+/** Wall-clock elapsed, clamped into the range the answer contract accepts. */
+export function elapsedMs(startedAt: number, now: number): number {
+  const raw = Math.round(now - startedAt);
+  if (!Number.isFinite(raw) || raw < 0) return 0;
+  if (raw > MAX_ELAPSED_MS) return MAX_ELAPSED_MS;
+  return raw;
+}
+
+/** The answer body. `usedHint` and `usedExplain` stay false: this task has no hint and no explain sheet. */
+export function answerRequest(input: {
+  readonly itemId: string;
+  readonly answer: SubmittedAnswer;
+  readonly elapsedMs: number;
+  readonly attemptNo: number;
+  readonly clientTs: string;
+  readonly tzOffsetMinutes: number;
+}): SubmitAnswerRequest {
+  return {
+    itemId: input.itemId,
+    answer: input.answer,
+    elapsedMs: input.elapsedMs,
+    attemptNo: input.attemptNo,
+    usedHint: false,
+    usedExplain: false,
+    clientTs: input.clientTs,
+    tzOffsetMinutes: input.tzOffsetMinutes,
+  };
+}
+
+export interface SolvedAttempt {
+  readonly attempts: number;
+  readonly elapsedMs: number;
+}
+
+/**
+ * The `complete` summary, in the queue's original order. Null when any queued
+ * item was never solved — the server would refuse the call (P37), and a partial
+ * summary must not be sent under a key we then have to reuse.
+ */
+export function completionBody(
+  items: readonly { readonly itemId: string; readonly skillKey: SkillKey }[],
+  solved: ReadonlyMap<string, SolvedAttempt>,
+  clientCompletedAt: string,
+  tzOffsetMinutes: number,
+): CompleteSessionRequest | null {
+  if (items.length === 0) return null;
+  const answers = [];
+  for (const item of items) {
+    const row = solved.get(item.itemId);
+    if (row === undefined) return null;
+    answers.push({
+      itemId: item.itemId,
+      correct: true as const,
+      attempts: row.attempts,
+      elapsedMs: row.elapsedMs,
+      skillKey: item.skillKey,
+    });
+  }
+  return { clientCompletedAt, tzOffsetMinutes, answers };
+}
