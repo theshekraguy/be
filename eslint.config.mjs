@@ -30,6 +30,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.turbo/**',
       '**/.expo/**',
+      // Storybook's static build (gitignored): minified output, never source.
+      '**/storybook-static/**',
       '**/*.d.ts',
       'packages/db/src/generated/**',
     ],
