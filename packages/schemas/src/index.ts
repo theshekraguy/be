@@ -40,3 +40,4 @@ export * from './ops/health.js';
 export const API_VERSION = 'v1' as const;
 export * from './admin/auth.js';
 export * from './admin/audit.js';
+export * from './admin/content.js';

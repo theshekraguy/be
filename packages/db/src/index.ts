@@ -132,8 +132,17 @@ export {
   listAudit,
   pageAudit,
   seedAdmin,
+  setContentStatus,
 } from './queries/admin.js';
-export type { AdminRole, AdminRow, AuditEntry, AuditRow } from './queries/admin.js';
+export type {
+  AdminRole,
+  AdminRow,
+  AuditEntry,
+  AuditRow,
+  ContentKind,
+  ContentStatusValue,
+  SetStatusOutcome,
+} from './queries/admin.js';
 export {
   createPlacementAttempt,
   expirePlacement,

@@ -7,6 +7,7 @@ import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { adminRoles, auditLog } from '../schema/ops.js';
 import { userProfiles, userSettings, users } from '../schema/identity.js';
+import { lessons, units, words } from '../schema/curriculum.js';
 
 export const ADMIN_ROLES = [
   'owner',
@@ -204,5 +205,65 @@ export async function seedAdmin(
       after: { role: a.role },
     });
     return userId;
+  });
+}
+
+export type ContentKind = 'unit' | 'lesson' | 'word';
+export type ContentStatusValue = 'draft' | 'in_review' | 'live' | 'archived';
+
+export type SetStatusOutcome =
+  | { readonly kind: 'not_found' }
+  | { readonly kind: 'stale'; readonly current: ContentStatusValue }
+  | {
+      readonly kind: 'changed';
+      readonly before: ContentStatusValue;
+      readonly after: ContentStatusValue;
+    };
+
+const STATUS_TABLES = { unit: units, lesson: lessons, word: words } as const;
+
+/**
+ * Moves one unit, lesson or word to a new status and writes its audit row, in one
+ * transaction (AQ22). The row is locked first, so two editors racing on the same item
+ * cannot both pass the `from` check. Whether the move is ALLOWED is the caller's
+ * (the engine's `canTransition`); this only enforces "you saw the current status".
+ */
+export async function setContentStatus(
+  db: Database,
+  a: {
+    readonly kind: ContentKind;
+    readonly id: string;
+    readonly from: ContentStatusValue;
+    readonly to: ContentStatusValue;
+    readonly actorId: string;
+    readonly ip: string | null;
+    readonly userAgent: string | null;
+  },
+): Promise<SetStatusOutcome> {
+  const table = STATUS_TABLES[a.kind];
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ status: table.status })
+      .from(table)
+      .where(eq(table.id, a.id))
+      .for('update');
+    if (row === undefined) return { kind: 'not_found' };
+    if (row.status !== a.from) return { kind: 'stale', current: row.status };
+    await tx
+      .update(table)
+      .set({ status: a.to, updatedAt: sql`now()` })
+      .where(eq(table.id, a.id));
+    // `audit_log` is append-only: one INSERT per mutation (CLAUDE.md §10).
+    await tx.insert(auditLog).values({
+      actorId: a.actorId,
+      action: 'content.status',
+      entityType: a.kind,
+      entityId: a.id,
+      before: { status: a.from },
+      after: { status: a.to },
+      ip: a.ip,
+      userAgent: a.userAgent,
+    });
+    return { kind: 'changed', before: a.from, after: a.to };
   });
 }

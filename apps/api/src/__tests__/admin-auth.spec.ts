@@ -3,8 +3,21 @@ import { Test } from '@nestjs/testing';
 import { Controller, Get, Module, UseGuards, VersioningType } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { systemClock } from '@boro/learning-engine';
-import { AdminMeResponse, AuditListResponse, AuthResponse } from '@boro/schemas';
-import { createDb, listAudit, seedAdmin, seedMvp, type Database } from '@boro/db';
+import {
+  AdminMeResponse,
+  AuditListResponse,
+  AuthResponse,
+  SetContentStatusResponse,
+} from '@boro/schemas';
+import {
+  SEED_IDS,
+  createDb,
+  listAudit,
+  seedAdmin,
+  seedLiveLesson,
+  seedMvp,
+  type Database,
+} from '@boro/db';
 import { randomUUID } from 'node:crypto';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
 import { AuthController } from '../modules/auth/auth.controller.js';
@@ -15,6 +28,7 @@ import { createTokenIssuer } from '../modules/auth/tokens.js';
 import { hashPassword } from '../modules/auth/password.js';
 import { AdminAuditController } from '../modules/admin/admin-audit.controller.js';
 import { AdminAuthController } from '../modules/admin/admin-auth.controller.js';
+import { AdminContentController } from '../modules/admin/admin-content.controller.js';
 import { AdminGuard, AdminRoles } from '../modules/admin/admin.guard.js';
 import { AdminService } from '../modules/admin/admin.service.js';
 import { ADMIN_SERVICE } from '../modules/admin/admin.tokens.js';
@@ -50,7 +64,13 @@ class ProbeController {
 
 async function build(db: Database, secret: string | null): Promise<NestFastifyApplication> {
   @Module({
-    controllers: [AuthController, AdminAuthController, AdminAuditController, ProbeController],
+    controllers: [
+      AuthController,
+      AdminAuthController,
+      AdminAuditController,
+      AdminContentController,
+      ProbeController,
+    ],
     providers: [
       {
         provide: AUTH_SERVICE,
@@ -109,7 +129,10 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
     await off?.close();
   });
 
-  async function admin(role: 'owner' | 'support' | 'analyst' = 'owner') {
+  async function admin(
+    role:
+      'owner' | 'admin' | 'support' | 'analyst' | 'content_editor' | 'content_reviewer' = 'owner',
+  ) {
     const email = `admin-${randomUUID()}@example.com`;
     const userId = await seedAdmin(db, { email, passwordHash: await hashPassword(PASSWORD), role });
     return { email, userId };
@@ -285,6 +308,67 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
       const owner = await admin('owner');
       const oc = cookieOf(await login(owner.email));
       expect((await get('/v1/admin/audit?cursor=not-a-cursor', oc)).statusCode).toBe(422);
+    });
+  });
+
+  describe('PATCH /v1/admin/content/:kind/:id/status (AQ22)', () => {
+    const patch = (cookie: string, kind: string, id: string, from: string, to: string) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/v1/admin/content/${kind}/${id}/status`,
+        remoteAddress: nextIp(),
+        headers: { cookie, 'x-boro-admin': '1', 'content-type': 'application/json' },
+        payload: { from, to },
+      });
+
+    it('walks a lesson through the workflow, each move by a role allowed to make it, audited', async () => {
+      const { lessonId } = await seedLiveLesson(db, { unitId: SEED_IDS.unit, exerciseCount: 1 });
+      const adminC = cookieOf(await login((await admin('admin')).email));
+      const editor = await admin('content_editor');
+      const editorC = cookieOf(await login(editor.email));
+      const reviewerC = cookieOf(await login((await admin('content_reviewer')).email));
+
+      expect((await patch(adminC, 'lesson', lessonId, 'live', 'archived')).statusCode).toBe(200);
+      expect((await patch(adminC, 'lesson', lessonId, 'archived', 'draft')).statusCode).toBe(200);
+      expect((await patch(editorC, 'lesson', lessonId, 'draft', 'in_review')).statusCode).toBe(200);
+      // I6: the editor cannot approve; the reviewer can.
+      expect((await patch(editorC, 'lesson', lessonId, 'in_review', 'live')).statusCode).toBe(403);
+      const live = await patch(reviewerC, 'lesson', lessonId, 'in_review', 'live');
+      expect(live.statusCode, live.body).toBe(200);
+      expect(SetContentStatusResponse.parse(live.json())).toEqual({
+        kind: 'lesson',
+        id: lessonId,
+        status: 'live',
+      });
+
+      const trail = AuditListResponse.parse(
+        (await get(`/v1/admin/audit?entityId=${lessonId}&action=content.status`, adminC)).json(),
+      );
+      expect(trail.data.map((e) => e.after)).toEqual([
+        { status: 'live' },
+        { status: 'in_review' },
+        { status: 'draft' },
+        { status: 'archived' },
+      ]);
+      expect(trail.data[2]?.before).toEqual({ status: 'archived' });
+    });
+
+    it('refuses a skipped review (422), a stale status (409), a missing row (404) and non-content roles (403)', async () => {
+      const { lessonId } = await seedLiveLesson(db, { unitId: SEED_IDS.unit, exerciseCount: 1 });
+      const ownerC = cookieOf(await login((await admin('owner')).email));
+      const supportC = cookieOf(await login((await admin('support')).email));
+
+      expect((await patch(ownerC, 'lesson', lessonId, 'draft', 'live')).statusCode).toBe(422);
+      const stale = await patch(ownerC, 'lesson', lessonId, 'draft', 'in_review');
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({ code: 'CONFLICT' });
+      expect((await patch(ownerC, 'unit', randomUUID(), 'draft', 'in_review')).statusCode).toBe(
+        404,
+      );
+      expect((await patch(supportC, 'lesson', lessonId, 'live', 'archived')).statusCode).toBe(403);
+      expect((await patch(ownerC, 'exam', lessonId, 'live', 'archived')).statusCode).toBe(422);
+      // Nothing above changed the lesson: it is still live.
+      expect((await patch(ownerC, 'lesson', lessonId, 'live', 'archived')).statusCode).toBe(200);
     });
   });
 

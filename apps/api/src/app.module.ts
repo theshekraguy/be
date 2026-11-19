@@ -38,6 +38,7 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { AUTH_SERVICE } from './modules/auth/auth.tokens.js';
 import { AdminAuditController } from './modules/admin/admin-audit.controller.js';
 import { AdminAuthController } from './modules/admin/admin-auth.controller.js';
+import { AdminContentController } from './modules/admin/admin-content.controller.js';
 import { AdminGuard } from './modules/admin/admin.guard.js';
 import { AdminService } from './modules/admin/admin.service.js';
 import { ADMIN_SERVICE } from './modules/admin/admin.tokens.js';
@@ -77,6 +78,7 @@ export class AppModule {
         PathController,
         AdminAuthController,
         AdminAuditController,
+        AdminContentController,
         PlacementController,
       ],
       providers: [

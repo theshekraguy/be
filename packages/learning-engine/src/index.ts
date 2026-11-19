@@ -255,6 +255,14 @@ export {
 export { forestScore } from './forest/forestScore.js';
 export type { Forest, ScoredTree } from './forest/forestScore.js';
 
+// content workflow
+export { CONTENT_TRANSITIONS, canTransition } from './content/workflow.js';
+export type {
+  AdminRole as ContentAdminRole,
+  ContentStatus,
+  TransitionDecision,
+} from './content/workflow.js';
+
 // billing
 export { ENTITLEMENTS, ENTITLEMENT_GRACE_MS, entitlementsFor } from './billing/entitlements.js';
 export type { EntitlementDecision, EntitlementValues, PaidPeriod } from './billing/entitlements.js';

@@ -1,17 +1,28 @@
-import type { Clock } from '@boro/learning-engine';
+import { canTransition, type Clock } from '@boro/learning-engine';
 import {
   bumpTokenVersion,
   findAdminByEmail,
   findAdminById,
   insertAudit,
   pageAudit,
+  setContentStatus as setContentStatusRow,
   type AdminRole,
   type Database,
 } from '@boro/db';
-import { AuditListResponse, Uuid, type AuditQuery } from '@boro/schemas';
+import {
+  AuditListResponse,
+  SetContentStatusResponse,
+  Uuid,
+  type AdminContentKind,
+  type AuditQuery,
+  type SetContentStatusRequest,
+} from '@boro/schemas';
 import {
   AppError,
+  ConflictError,
+  ForbiddenError,
   NotFoundError,
+  ValidationError,
   RateLimitedError,
   UnauthenticatedError,
 } from '../../common/errors/app-error.js';
@@ -68,6 +79,43 @@ export class AdminService {
    * The audit log, newest first (AQ21, `20 §5.3` screen 5). Reading it is not itself
    * audited: it changes nothing, and auditing reads would bury the mutations.
    */
+  /**
+   * Moves a unit, lesson or word between statuses (AQ22, T-074). The engine decides
+   * whether this admin may make this move (`canTransition` — I6: only a reviewer,
+   * admin or owner makes content live); the database checks the status the admin saw
+   * is still current, changes it and writes the audit row in one transaction.
+   */
+  async setContentStatus(
+    admin: AuthenticatedAdmin,
+    kind: AdminContentKind,
+    id: string,
+    req: SetContentStatusRequest,
+    meta: RequestMeta,
+  ): Promise<SetContentStatusResponse> {
+    this.secret();
+    const decision = canTransition(admin.roles, req.from, req.to);
+    if (!decision.ok) {
+      if (decision.reason === 'no_such_transition') {
+        throw new ValidationError([{ path: 'to', code: 'no_such_transition' }]);
+      }
+      throw new ForbiddenError('FORBIDDEN');
+    }
+    const out = await setContentStatusRow(this.db, {
+      kind,
+      id,
+      from: req.from,
+      to: req.to,
+      actorId: admin.userId,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+    });
+    if (out.kind === 'not_found') throw new NotFoundError('NOT_FOUND', { meta: { kind, id } });
+    if (out.kind === 'stale') {
+      throw new ConflictError('CONFLICT', { meta: { kind, id, current: out.current } });
+    }
+    return SetContentStatusResponse.parse({ kind, id, status: out.after });
+  }
+
   async audit(q: AuditQuery): Promise<AuditListResponse> {
     this.secret();
     const after = q.cursor === undefined ? null : decodeAuditCursor(q.cursor);
