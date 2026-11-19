@@ -91,6 +91,11 @@ export interface LessonCompletionInput {
   readonly onVacation: boolean;
   readonly treeGpBefore: number;
   readonly dueReviews: number;
+  /**
+   * GQ25: true when this lesson is a checkpoint the learner just passed for the first
+   * time (`checkpointGpDue`). It adds the checkpoint's GP, still under the daily cap.
+   */
+  readonly checkpointPassedFirstTime?: boolean;
 }
 
 export type XpSource = 'lesson' | 'perfect' | 'combo';
@@ -180,6 +185,7 @@ export function completeLesson(input: LessonCompletionInput): LessonCompletion {
       wordsMatured: input.wordsNewlyMatured,
       dailyGoalMet: metNow,
       streakActive: streakExtendedNow,
+      checkpointsPassed: input.checkpointPassedFirstTime === true ? 1 : 0,
     },
     input.day.gpAwarded,
   );

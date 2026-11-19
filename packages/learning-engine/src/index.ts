@@ -20,6 +20,7 @@ export {
   FOREST_SCORE,
   GP_WEIGHTS,
   MISTAKE_LEDGER,
+  CHECKPOINT,
   PEARL_COSTS,
   PEARLS,
   QUEST_METRICS,
@@ -187,6 +188,8 @@ export {
 export type { QuestDay, TrackedQuestMetric } from './gamify/quests.js';
 export { allocateGp, completeLesson, tallyAnswers } from './gamify/completion.js';
 export { reviewReward } from './gamify/reviewReward.js';
+export { checkpointGpDue, checkpointOutcome, repairLessons } from './gamify/checkpoint.js';
+export type { CheckpointAnswer, CheckpointOutcome, RepairCandidate } from './gamify/checkpoint.js';
 export {
   SERVER_GRADED_TYPES,
   expectedOf,

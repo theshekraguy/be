@@ -276,3 +276,13 @@ export const MISTAKE_LEDGER = {
   /** `02 §8.2`: a user-initiated retry quiz is 10 of the learner's own errors. */
   retryQuizSize: 10,
 } as const;
+
+/**
+ * `02 §8.2` unit checkpoint, `07 §15` GQ25. Passing is 70% of the checkpoint's
+ * items right on the FIRST attempt; failing never blocks the path, it offers a repair
+ * set of at most this many lessons from the same unit.
+ */
+export const CHECKPOINT = {
+  passRatio: 0.7,
+  repairLessons: 3,
+} as const;
