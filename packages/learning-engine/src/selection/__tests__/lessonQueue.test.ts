@@ -222,6 +222,22 @@ describe('buildLessonQueue', () => {
     expect(buildLessonQueue(lessons, [])).toEqual(lessons);
   });
 
+  it('reorders reviews when that is what avoids a run (regression: CI seed 2142738456)', () => {
+    // Lessons d,c,c and reviews a,c,c: with reviews held in order every placement ends
+    // c,c,c; putting a review c before the a breaks the run (GQ18).
+    const lessons = [item('L0', 'd'), item('L1', 'c'), item('L2', 'c')];
+    const reviews = [
+      item('R0', 'a', 'srs_due'),
+      item('R1', 'c', 'srs_due'),
+      item('R2', 'c', 'srs_due'),
+    ];
+    const out = buildLessonQueue(lessons, reviews);
+    expect(maxRun(out)).toBeLessThanOrEqual(MAX_SAME_TYPE_RUN);
+    expect(lessonIds(out)).toEqual(['L0', 'L1', 'L2']);
+    expect(out[0]?.itemId).toBe('L0');
+    expect(out[out.length - 1]?.itemId).toBe('L2');
+  });
+
   it('keeps every item, the lesson order, and a feasible type run', () => {
     const types = ['a', 'b', 'c', 'd'] as const;
     const arb = fc

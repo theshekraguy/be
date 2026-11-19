@@ -138,12 +138,17 @@ function maxTypeRun(queue: readonly { readonly type: string }[]): number {
 }
 
 /**
- * An interior placement that preserves lesson order, review order and the pinned
- * ends, and has no type run past the limit. Null when no such placement exists.
+ * An interior placement that preserves the lesson order and the pinned ends, and has
+ * no type run past the limit. Null when no such placement exists.
  *
- * Memoised on (next middle lesson, next review, tail type, tail length). Both
- * indices only move forward, so the search is the size of that state, not of the
- * gap distributions.
+ * Reviews may go in ANY order (GQ18): every due card in the queue is served in this
+ * session either way, so their relative order carries no product meaning — and
+ * holding it fixed made some queues needlessly monotonous (found by the property
+ * test: lessons d,c,c with reviews a,c,c). Reviews are tried in their given order
+ * first, so the overdue-first order survives whenever it already works.
+ *
+ * Memoised on (next middle lesson, used reviews as a bitmask, tail type, tail
+ * length). A lesson holds at most `C.selection.maxItems` items, so the mask stays small.
  */
 function findPlacement<T extends Interleavable>(
   lessons: readonly T[],
@@ -153,31 +158,37 @@ function findPlacement<T extends Interleavable>(
   const last = lessons[lessons.length - 1];
   if (first === undefined || last === undefined) return null;
   const middle = lessons.slice(1, -1);
+  const full = (1 << reviews.length) - 1;
 
-  const key = (mi: number, ri: number, tail: string, len: number): string =>
-    `${mi}|${ri}|${len}|${tail}`;
+  type Step = { readonly kind: 'L' } | { readonly kind: 'R'; readonly index: number };
+  const key = (mi: number, mask: number, tail: string, len: number): string =>
+    `${mi}|${mask}|${len}|${tail}`;
   const memo = new Map<string, boolean>();
-  const choice = new Map<string, 'L' | 'R'>();
+  const choice = new Map<string, Step>();
 
-  const can = (mi: number, ri: number, tail: string, len: number): boolean => {
-    if (mi === middle.length && ri === reviews.length) {
+  const can = (mi: number, mask: number, tail: string, len: number): boolean => {
+    if (mi === middle.length && mask === full) {
       const nextLen = last.type === tail ? len + 1 : 1;
       return nextLen <= MAX_SAME_TYPE_RUN;
     }
-    const k = key(mi, ri, tail, len);
+    const k = key(mi, mask, tail, len);
     const cached = memo.get(k);
     if (cached !== undefined) return cached;
 
-    const options: ('L' | 'R')[] = [];
-    if (mi < middle.length) options.push('L');
-    if (ri < reviews.length) options.push('R');
-    for (const opt of options) {
-      const item = opt === 'L' ? middle[mi] : reviews[ri];
+    const steps: Step[] = [];
+    if (mi < middle.length) steps.push({ kind: 'L' });
+    for (let r = 0; r < reviews.length; r++) {
+      if ((mask & (1 << r)) === 0) steps.push({ kind: 'R', index: r });
+    }
+    for (const step of steps) {
+      const item = step.kind === 'L' ? middle[mi] : reviews[step.index];
       if (item === undefined) continue;
       const nextLen = item.type === tail ? len + 1 : 1;
       if (nextLen > MAX_SAME_TYPE_RUN) continue;
-      if (can(mi + (opt === 'L' ? 1 : 0), ri + (opt === 'R' ? 1 : 0), item.type, nextLen)) {
-        choice.set(k, opt);
+      const nextMi = step.kind === 'L' ? mi + 1 : mi;
+      const nextMask = step.kind === 'R' ? mask | (1 << step.index) : mask;
+      if (can(nextMi, nextMask, item.type, nextLen)) {
+        choice.set(k, step);
         memo.set(k, true);
         return true;
       }
@@ -190,18 +201,19 @@ function findPlacement<T extends Interleavable>(
 
   const out: T[] = [first];
   let mi = 0;
-  let ri = 0;
+  let mask = 0;
   let tail = first.type;
   let len = 1;
-  while (mi < middle.length || ri < reviews.length) {
-    const opt = choice.get(key(mi, ri, tail, len));
-    const item = opt === 'L' ? middle[mi] : opt === 'R' ? reviews[ri] : undefined;
+  while (mi < middle.length || mask !== full) {
+    const step = choice.get(key(mi, mask, tail, len));
+    if (step === undefined) return null;
+    const item = step.kind === 'L' ? middle[mi] : reviews[step.index];
     if (item === undefined) return null;
     out.push(item);
     len = item.type === tail ? len + 1 : 1;
     tail = item.type;
-    if (opt === 'L') mi += 1;
-    else ri += 1;
+    if (step.kind === 'L') mi += 1;
+    else mask |= 1 << step.index;
   }
   out.push(last);
   return out;
