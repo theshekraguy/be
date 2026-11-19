@@ -16,6 +16,7 @@ import {
   createAccount,
   findRefreshToken,
   findSessionUser,
+  anonymiseUser,
   findUserByEmail,
   linkIdentity,
   findUserById,
@@ -377,6 +378,17 @@ export class AuthService {
       'logout_all',
       new Date(this.clock.now()).toISOString(),
     );
+  }
+
+  /**
+   * `03 ON-10`, T-058: self-serve account deletion by anonymisation (DBQ5). Immediate —
+   * stricter than `05 §10`'s 30 days. Learning ledgers keep the now-anonymous id (I4).
+   * The caller's own access token stops working in the same transaction.
+   */
+  async deleteAccount(learner: AuthenticatedLearner): Promise<void> {
+    const at = new Date(this.clock.now()).toISOString();
+    const done = await anonymiseUser(this.db, learner.userId, at);
+    if (!done) throw new AppError('ACCOUNT_DELETED');
   }
 
   async me(learner: AuthenticatedLearner): Promise<SessionUser> {

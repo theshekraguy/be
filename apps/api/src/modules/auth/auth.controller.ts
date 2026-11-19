@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Ip, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  DeletionRequest,
   GoogleSignInRequest,
   GuestStartRequest,
   LoginRequest,
@@ -111,6 +112,25 @@ export class AuthController {
 @Controller({ path: 'me', version: '1' })
 export class MeController {
   constructor(@Inject(AUTH_SERVICE) private readonly auth: AuthService) {}
+
+  /**
+   * `03 ON-10`, T-058 — a Play policy requirement. The body must say `DELETE`, so a
+   * stray tap cannot erase an account. Nothing is awarded, so no `Idempotency-Key`: a
+   * repeat finds the account already gone (`ACCOUNT_DELETED`).
+   */
+  @Post('delete')
+  @HttpCode(204)
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Delete this account (anonymised; learning history kept without identity)',
+  })
+  async delete(
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Body(new ZodValidationPipe(DeletionRequest)) _body: DeletionRequest,
+  ): Promise<void> {
+    await this.auth.deleteAccount(learner);
+  }
 
   @Get()
   @UseGuards(AuthGuard)

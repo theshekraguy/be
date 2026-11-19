@@ -443,3 +443,56 @@ export async function linkIdentity(
     .returning({ id: authIdentities.id });
   return rows.length > 0;
 }
+
+/**
+ * Anonymises an account — `03 ON-10`, T-058, DBQ5 option (b).
+ *
+ * One transaction. The `users` row stays as a tombstone with every personal field
+ * cleared (`0011` lets it have no email and no phone); the profile keeps only
+ * non-personal learning state; identities, refresh tokens and devices are deleted;
+ * `token_version` is bumped so every live access token stops working at once. Ledger
+ * rows keep their `user_id` and are never touched (I4, `06 §0`).
+ *
+ * A table added later that holds personal data must be scrubbed here too — `06 §17`
+ * DBQ5 keeps the list.
+ */
+export async function anonymiseUser(db: Database, userId: string, at: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const updated = await tx
+      .update(users)
+      .set({
+        username: null,
+        phoneE164: null,
+        phoneVerifiedAt: null,
+        email: null,
+        emailVerifiedAt: null,
+        passwordHash: null,
+        birthYear: null,
+        lastActiveAt: null,
+        status: 'deleted',
+        deletedAt: at,
+        tokenVersion: sql`${users.tokenVersion} + 1`,
+        updatedAt: at,
+      })
+      .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+      .returning({ id: users.id });
+    if (updated.length === 0) return false;
+
+    await tx
+      .update(userProfiles)
+      .set({
+        displayName: '',
+        avatarConfig: {},
+        avatarUrl: null,
+        bio: null,
+        learningGoal: null,
+        profileVisibility: 'private',
+        updatedAt: at,
+      })
+      .where(eq(userProfiles.userId, userId));
+    await tx.delete(refreshTokens).where(eq(refreshTokens.userId, userId));
+    await tx.delete(authIdentities).where(eq(authIdentities.userId, userId));
+    await tx.delete(devices).where(eq(devices.userId, userId));
+    return true;
+  });
+}

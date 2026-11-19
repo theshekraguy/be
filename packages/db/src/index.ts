@@ -63,6 +63,7 @@ export {
 } from './partitions.js';
 export type { MonthRange, PartitionedTable } from './partitions.js';
 export {
+  anonymiseUser,
   linkIdentity,
   createAccount,
   findRefreshToken,

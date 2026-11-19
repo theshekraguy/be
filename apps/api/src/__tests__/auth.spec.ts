@@ -311,6 +311,55 @@ describeDb('T-019 · auth against a real Postgres', () => {
 
   // ─── access tokens ───────────────────────────────────────────────────────────
 
+  describe('POST /v1/me/delete (T-058)', () => {
+    it('anonymises the account: the token dies, the email signs nothing in and is free again', async () => {
+      const a = await register();
+      const res = await post(
+        '/v1/me/delete',
+        { confirmText: 'DELETE' },
+        { bearer: a.tokens.accessToken },
+      );
+      expect(res.statusCode, res.body).toBe(204);
+
+      // The deleting token is dead at once.
+      const after = await me(a.tokens.accessToken);
+      expect([401, 410]).toContain(after.statusCode);
+
+      // The old credentials sign nothing in…
+      const login = await post('/v1/auth/login', {
+        email: a.email,
+        password: PASSWORD,
+        deviceInstallId: randomUUID(),
+      });
+      expect(login.statusCode).toBe(401);
+
+      // …and the address can open a brand-new account.
+      const again = await post('/v1/auth/register', {
+        email: a.email,
+        password: PASSWORD,
+        displayName: 'নতুন',
+        deviceInstallId: randomUUID(),
+      });
+      expect(again.statusCode, again.body).toBe(201);
+      expect(AuthResponse.parse(again.json()).user.id).not.toBe(a.user.id);
+    });
+
+    it('refuses without the typed confirmation', async () => {
+      const a = await register();
+      const res = await post(
+        '/v1/me/delete',
+        { confirmText: 'delete' },
+        { bearer: a.tokens.accessToken },
+      );
+      expect(res.statusCode).toBe(422);
+      expect((await me(a.tokens.accessToken)).statusCode).toBe(200);
+    });
+
+    it('is 401 with no token', async () => {
+      expect((await post('/v1/me/delete', { confirmText: 'DELETE' })).statusCode).toBe(401);
+    });
+  });
+
   describe('GET /v1/me', () => {
     it('is 401 UNAUTHENTICATED with no token, or with a garbage one', async () => {
       const none = await me(undefined);

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Database } from '../client.js';
 import {
+  anonymiseUser,
   createAccount,
   findRefreshToken,
   findSessionUser,
@@ -19,6 +20,8 @@ import {
 } from '../queries/auth.js';
 import { eq } from 'drizzle-orm';
 import { users } from '../schema/identity.js';
+import { SEED_IDS, seedMvp } from '../seed/mvp.js';
+import { findOrCreateCard, learnerReviews, recordReview } from '../queries/learn.js';
 
 /**
  * T-019's identity queries against a REAL Postgres; skips loudly without one.
@@ -358,6 +361,95 @@ describeDb('auth queries', () => {
       // The UPDATE that set the email had already run inside the transaction.
       expect(await findSessionUser(db, g.id)).toMatchObject({ email: null, isGuest: true });
       expect(await findUserByIdentity(db, 'guest', g.installId)).not.toBeNull();
+    });
+  });
+
+  describe('anonymiseUser — T-058, DBQ5 (b)', () => {
+    it('clears personal data, removes credentials, and keeps the learning history', async () => {
+      await seedMvp(db);
+      const userId = await newUser();
+      const { token } = await newSession(userId);
+      const at = ISO();
+      const card = await findOrCreateCard(
+        db,
+        {
+          userId,
+          targetType: 'word_sense',
+          wordSenseId: SEED_IDS.sense,
+          skillId: null,
+          direction: 'recognition',
+        },
+        at,
+      );
+      await recordReview(
+        db,
+        {
+          cardId: card.id,
+          userId,
+          rating: 3,
+          stateBefore: card.state,
+          stabilityBefore: card.stability,
+          difficultyBefore: card.difficulty,
+          stabilityAfter: 2,
+          difficultyAfter: 5,
+          elapsedDays: 0,
+          scheduledDays: 1,
+          dueAfter: at,
+          elapsedMs: 1000,
+          exerciseId: SEED_IDS.exercise,
+          sessionId: null,
+          reviewedAt: at,
+          idempotencyKey: null,
+        },
+        {
+          state: 'learning',
+          stability: 2,
+          difficulty: 5,
+          dueAt: at,
+          lastReviewAt: at,
+          reps: 1,
+          lapses: 0,
+          elapsedDays: 0,
+          scheduledDays: 1,
+          learningSteps: 1,
+          maturedNow: false,
+        },
+      );
+      const before = await findUserById(db, userId);
+
+      expect(await anonymiseUser(db, userId, ISO())).toBe(true);
+
+      const [row] = await db.select().from(users).where(eq(users.id, userId));
+      expect(row).toMatchObject({
+        email: null,
+        passwordHash: null,
+        username: null,
+        phoneE164: null,
+        status: 'deleted',
+      });
+      expect(row?.deletedAt).not.toBeNull();
+      expect(row?.tokenVersion).toBe((before?.tokenVersion ?? 0) + 1);
+      expect(await findSessionUser(db, userId)).toMatchObject({ displayName: '' });
+      expect(await findRefreshToken(db, hash(token))).toBeNull();
+      // I4 / DBQ5: the append-only history stays, pointing at a row with no identity.
+      expect(await learnerReviews(db, userId)).toHaveLength(1);
+    });
+
+    it('frees the email for a new account, and does nothing the second time', async () => {
+      const a = account();
+      const created = await createAccount(db, a);
+      if (created.kind !== 'created') throw new Error(created.kind);
+      expect(await anonymiseUser(db, created.userId, ISO())).toBe(true);
+      expect(await anonymiseUser(db, created.userId, ISO())).toBe(false);
+      expect(await findUserByEmail(db, a.email ?? '')).toBeNull();
+      expect(
+        (
+          await createAccount(db, {
+            ...a,
+            identity: { provider: 'email', providerUid: `${a.email}-2` },
+          })
+        ).kind,
+      ).toBe('created');
     });
   });
 });

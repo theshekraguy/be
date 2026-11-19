@@ -112,7 +112,8 @@ export const users = pgTable(
     unique('users_email_key').on(table.email),
     check(
       'users_identity_present',
-      sql`(phone_e164 IS NOT NULL) OR (email IS NOT NULL) OR is_guest`,
+      // `0011` (DBQ5): a deleted account's tombstone has no email and no phone.
+      sql`(phone_e164 IS NOT NULL) OR (email IS NOT NULL) OR is_guest OR (deleted_at IS NOT NULL)`,
     ),
     check(
       'users_guest_has_no_identity',
