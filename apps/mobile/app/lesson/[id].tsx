@@ -1,23 +1,66 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Card, Icon, Stack, Text, TextSkeleton, useTheme } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
-import type { QueueItem, SubmitAnswerResponse } from '@boro/schemas';
-import { createSession, newIdempotencyKey, submitAnswer } from '../../src/api/client';
-import type { ApiError } from '../../src/api/client';
+import {
+  Box,
+  Button,
+  Card,
+  ExerciseShell,
+  Icon,
+  Stack,
+  Text,
+  TextSkeleton,
+  useTheme,
+} from '@boro/ui';
+import { problemCodeKey, translate as t } from '@boro/i18n';
+import type {
+  CompleteSessionRequest,
+  CompleteSessionResponse,
+  HeartsState,
+  QueueItem,
+  SubmitAnswerRequest,
+  SubmitAnswerResponse,
+  SubmittedAnswer,
+} from '@boro/schemas';
+import {
+  ApiError,
+  completeSession,
+  createSession,
+  newIdempotencyKey,
+  submitAnswer,
+} from '../../src/api/client';
 import { apiConfig } from '../../src/api/config';
+import { learnerCopy } from '../../src/copy';
+import { ExerciseBody } from '../../src/exercise/ExerciseBody';
+import {
+  answerRequest,
+  completionBody,
+  elapsedMs,
+  expectedLabel,
+  type SolvedAttempt,
+} from '../../src/exercise/answer';
+import { isServerGraded } from '../../src/exercise/types';
+import {
+  applyOutcome,
+  currentEntry,
+  displayedProgress,
+  isQueueFinished,
+  startQueue,
+  type LessonQueue,
+} from '../../src/lesson/queue';
+import { feedbackKey, heartRowCount, nextStep, stageChanged } from '../../src/lesson/results';
+import { reviewErrorKey } from '../../src/review/session';
 
 /**
- * T-008's screen: one `mcq_text`, answered against the real API.
+ * A whole lesson: every queued item, in the five server-graded types, then
+ * `complete` and the results. A wrong answer is shown and asked again at the
+ * end of the queue; the lesson ends only when nothing remains (P37).
  *
- * It is not `ExerciseShell` — that is T-027, with ten exercise types, the combo
- * ramp, hearts and the explain sheet. This exists to close the loop and prove the
- * four layers meet.
+ * Idempotency keys are minted when an attempt or the completion starts, and held
+ * with the body across retries. They are never minted inside the mutation.
  */
 export default function LessonScreen(): React.ReactElement {
-  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   // One key and one body per screen visit, held across query retries: a retry is
@@ -36,148 +79,396 @@ export default function LessonScreen(): React.ReactElement {
     retry: 1,
   });
 
-  const item: QueueItem | undefined = session.data?.items[0];
+  const sessionId = session.data?.sessionId ?? null;
+  const [queue, setQueue] = useState<LessonQueue<QueueItem> | null>(null);
+  const [queueSession, setQueueSession] = useState<string | null>(null);
+  const [hearts, setHearts] = useState<HeartsState | null>(null);
+  const [stuck, setStuck] = useState(false);
 
-  // One key per attempt, held across retries: a retry must replay, not re-grade
-  // (`05 §4.3`). Minting it inside the mutation would defeat that.
-  const keyRef = useRef<string>(newIdempotencyKey());
-  const [chosen, setChosen] = useState<string | null>(null);
-  const startedAt = useRef<number>(Date.now());
+  if (session.data !== undefined && sessionId !== queueSession) {
+    setQueueSession(sessionId);
+    setQueue(startQueue(session.data.items));
+    setHearts(session.data.hearts);
+  }
 
-  const answer = useMutation<SubmitAnswerResponse, ApiError, string>({
-    mutationFn: (optionId: string) => {
-      if (session.data === undefined || item === undefined) throw new Error('no session');
-      return submitAnswer(
-        apiConfig(),
-        session.data.sessionId,
-        {
-          itemId: item.itemId,
-          answer: { kind: 'option', optionId },
-          // Wall-clock here is advisory only — `07 §12.6` has the server cap it.
-          elapsedMs: Math.max(0, Date.now() - startedAt.current),
-          attemptNo: 1,
-          usedHint: false,
-          usedExplain: false,
-          clientTs: new Date().toISOString(),
-          tzOffsetMinutes: -new Date().getTimezoneOffset(),
-        },
-        keyRef.current,
-      );
+  const entry = queue === null ? undefined : currentEntry(queue);
+  const identity = entry === undefined ? null : `${entry.item.itemId}:${entry.attemptNo}`;
+
+  // A re-asked item is a new attempt, so it gets a new key. A retry of the same
+  // attempt reuses the key and the body captured on the first check.
+  const keyRef = useRef<string | null>(null);
+  const attemptBodyRef = useRef<SubmitAnswerRequest | null>(null);
+  const attemptIdentity = useRef<string | null>(null);
+  const startedAt = useRef(0);
+  const solvedRef = useRef<Map<string, SolvedAttempt>>(new Map());
+  const consumed = useRef<SubmitAnswerResponse | null>(null);
+  const completeKeyRef = useRef<string | null>(null);
+  const completeBodyRef = useRef<CompleteSessionRequest | null>(null);
+
+  if (identity !== attemptIdentity.current) {
+    attemptIdentity.current = identity;
+    attemptBodyRef.current = null;
+    if (identity !== null) {
+      keyRef.current = newIdempotencyKey();
+      startedAt.current = Date.now();
+    }
+  }
+
+  const [draftIdentity, setDraftIdentity] = useState<string | null>(null);
+  const [draft, setDraft] = useState<SubmittedAnswer | null>(null);
+  if (identity !== draftIdentity) {
+    setDraftIdentity(identity);
+    setDraft(null);
+  }
+
+  const answer = useMutation<SubmitAnswerResponse, ApiError, SubmitAnswerRequest>({
+    mutationFn: (body) => {
+      const key = keyRef.current;
+      if (key === null || session.data === undefined) throw new Error('no attempt');
+      return submitAnswer(apiConfig(), session.data.sessionId, body, key);
+    },
+    onSuccess: (res) => setHearts(res.hearts),
+  });
+  const {
+    mutate: submit,
+    reset: resetAnswer,
+    isPending: answerPending,
+    isError: answerFailed,
+    data: graded,
+    error: answerErr,
+  } = answer;
+
+  const complete = useMutation<CompleteSessionResponse, ApiError, void>({
+    mutationFn: () => {
+      const key = completeKeyRef.current;
+      const body = completeBodyRef.current;
+      if (key === null || body === null || session.data === undefined) {
+        throw new Error('no completion');
+      }
+      return completeSession(apiConfig(), session.data.sessionId, body, key);
     },
   });
+  const {
+    mutate: finish,
+    isPending: finishPending,
+    isError: finishFailed,
+    data: results,
+    error: finishErr,
+  } = complete;
 
-  const onPick = useCallback(
-    (optionId: string) => {
-      if (answer.isPending || answer.data !== undefined) return;
-      setChosen(optionId);
-      answer.mutate(optionId);
-    },
-    [answer],
-  );
+  const onAnswer = useCallback((next: SubmittedAnswer | null) => {
+    setDraft(next);
+  }, []);
 
-  const options = useMemo(
-    () => (item?.exercise.type === 'mcq_text' ? item.exercise.options : []),
-    [item],
-  );
+  const onCheck = useCallback(() => {
+    if (entry === undefined || draft === null || keyRef.current === null) return;
+    // The ref is set before the request leaves, so a second tap cannot build a
+    // different body for the same key.
+    if (attemptBodyRef.current !== null || answerPending) return;
+    const body = answerRequest({
+      itemId: entry.item.itemId,
+      answer: draft,
+      elapsedMs: elapsedMs(startedAt.current, Date.now()),
+      attemptNo: entry.attemptNo,
+      clientTs: new Date().toISOString(),
+      tzOffsetMinutes: -new Date().getTimezoneOffset(),
+    });
+    attemptBodyRef.current = body;
+    submit(body);
+  }, [entry, draft, answerPending, submit]);
+
+  const onRetryAnswer = useCallback(() => {
+    const body = attemptBodyRef.current;
+    if (body === null || answerPending) return;
+    submit(body);
+  }, [answerPending, submit]);
+
+  const onContinue = useCallback(() => {
+    if (queue === null || graded === undefined || entry === undefined) return;
+    if (consumed.current === graded) return;
+    consumed.current = graded;
+    if (graded.correct) {
+      solvedRef.current.set(entry.item.itemId, {
+        attempts: entry.attemptNo,
+        elapsedMs: attemptBodyRef.current?.elapsedMs ?? 0,
+      });
+    }
+    const next = applyOutcome(queue, graded.correct);
+    if (isQueueFinished(next) && next.total > 0 && session.data !== undefined) {
+      if (completeBodyRef.current === null) {
+        const body = completionBody(
+          session.data.items.map((item) => ({
+            itemId: item.itemId,
+            skillKey: item.exercise.skillKey,
+          })),
+          solvedRef.current,
+          new Date().toISOString(),
+          -new Date().getTimezoneOffset(),
+        );
+        // Nothing to send, so no key is minted. The session stays open on the
+        // server (P37); the screen sends the learner home rather than invent a skip.
+        if (body === null) {
+          setStuck(true);
+          return;
+        }
+        completeKeyRef.current = newIdempotencyKey();
+        completeBodyRef.current = body;
+      }
+      setQueue(next);
+      resetAnswer();
+      finish();
+      return;
+    }
+    setQueue(next);
+    resetAnswer();
+  }, [queue, graded, entry, session.data, resetAnswer, finish]);
+
+  const onRetryFinish = useCallback(() => {
+    if (finishPending || completeBodyRef.current === null) return;
+    finish();
+  }, [finishPending, finish]);
+
+  const loading = session.data === undefined && (session.isPending || session.isFetching);
+  const outOfHearts =
+    answerFailed && answerErr instanceof ApiError && answerErr.code === 'OUT_OF_HEARTS';
+
+  if (loading) {
+    return (
+      <LessonFrame>
+        <LoadingCard />
+      </LessonFrame>
+    );
+  }
+
+  if (session.isError || session.data === undefined || queue === null) {
+    return (
+      <LessonFrame>
+        <ProblemCard error={session.error} onRetry={() => void session.refetch()} />
+      </LessonFrame>
+    );
+  }
+
+  if (results !== undefined) {
+    return (
+      <LessonFrame>
+        <Results data={results} />
+      </LessonFrame>
+    );
+  }
+
+  if (stuck) {
+    return (
+      <LessonFrame>
+        <ProblemCard error={null} onRetry={() => undefined} home />
+      </LessonFrame>
+    );
+  }
+
+  if (isQueueFinished(queue)) {
+    return (
+      <LessonFrame>
+        {finishFailed ? (
+          <ProblemCard error={finishErr} onRetry={onRetryFinish} />
+        ) : (
+          <ResultsSkeleton />
+        )}
+      </LessonFrame>
+    );
+  }
+
+  if (outOfHearts) {
+    return (
+      <LessonFrame>
+        <OutOfHearts />
+      </LessonFrame>
+    );
+  }
+
+  if (entry === undefined) {
+    return (
+      <LessonFrame>
+        <ProblemCard error={null} onRetry={() => void session.refetch()} />
+      </LessonFrame>
+    );
+  }
+
+  const supported = isServerGraded(entry.item.exercise.type);
+  const awaiting = graded === undefined;
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors['bg/page'] }}
-      contentContainerStyle={{ padding: 16, gap: 16 }}
-    >
-      {session.isPending ? (
-        // A skeleton shaped like the question, never a spinner on a learning screen.
-        <Card>
-          <Stack gap={4}>
-            <TextSkeleton lineHeight={31} lines={2} />
-            <TextSkeleton lineHeight={26} lines={4} gap={3} />
-          </Stack>
-        </Card>
-      ) : session.isError ? (
-        <Card>
-          <Stack gap={3}>
-            <Text token="title-s">{t('error.generic')}</Text>
-            <Button label={t('error.retry')} onPress={() => void session.refetch()} />
-          </Stack>
-        </Card>
-      ) : item?.exercise.type === 'mcq_text' ? (
-        <>
-          <Card>
-            <Stack gap={4}>
-              {/* I1: the instruction is Bangla. `Text` picks the family per run,
-                  so an embedded English word still renders in Inter. */}
-              <Text token="title-m">{item.exercise.prompt.bn ?? ''}</Text>
-              {/* An `mcq_text` option carries `text`; `textBn`, `audio` and `image`
-                  belong to the other mcq types (`02 §5.2`). An option with neither
-                  is malformed content, so it is skipped rather than rendered blank. */}
-              {options.map((option) =>
-                option.text === undefined ? null : (
-                  <Button
-                    key={option.id}
-                    label={option.text}
-                    variant={chosen === option.id ? 'primary' : 'secondary'}
-                    size="lg"
-                    disabled={answer.data !== undefined}
-                    onPress={() => onPick(option.id)}
-                  />
-                ),
-              )}
-            </Stack>
-          </Card>
+    <LessonFrame>
+      <ExerciseShell
+        prompt={entry.item.exercise.prompt}
+        progress={displayedProgress(queue.solved, queue.total, graded?.correct === true)}
+        hearts={heartRowCount(hearts)}
+        {...(awaiting ? {} : { ctaLabel: t('lesson.continue') })}
+        ctaDisabled={awaiting && (draft === null || answerPending || answerFailed || !supported)}
+        onCheck={awaiting ? onCheck : onContinue}
+      >
+        <ExerciseBody
+          key={identity ?? entry.item.itemId}
+          exercise={entry.item.exercise}
+          disabled={answerPending || !awaiting || !supported}
+          settled={
+            graded === undefined
+              ? null
+              : {
+                  correct: graded.correct,
+                  ...(graded.expected !== undefined ? { expected: graded.expected } : {}),
+                }
+          }
+          onAnswer={onAnswer}
+        />
+      </ExerciseShell>
 
-          {answer.data !== undefined ? (
-            <Card level="overlay">
-              <Stack gap={3}>
-                <Icon
-                  name={answer.data.correct ? 'check' : 'close'}
-                  size="lg"
-                  color={answer.data.correct ? 'success/text' : 'danger/text'}
-                />
-                <Text token="title-s">
-                  {answer.data.correct ? t('lesson.correct') : t('lesson.wrong')}
-                </Text>
-                {/* `05 §4.4`: once the learner can no longer earn the item, show what
-                    was right. `expected` holds option ids; the learner reads the text. */}
-                {!answer.data.correct && expectedText(answer.data.expected, options) !== '' ? (
-                  <Text token="body-l">
-                    {t('lesson.correctAnswer', {
-                      answer: expectedText(answer.data.expected, options),
-                    })}
-                  </Text>
-                ) : null}
-                <Text token="body-m" color="text/secondary">
-                  {`${t('review.nextDue')} · ${new Date(
-                    answer.data.srsUpdate?.due ?? Date.now(),
-                  ).toLocaleString()}`}
-                </Text>
-              </Stack>
-            </Card>
-          ) : null}
+      {graded !== undefined ? (
+        <AnswerFeedback graded={graded} exercise={entry.item.exercise} />
+      ) : null}
 
-          {answer.isError ? (
-            <Card>
-              <Text token="body-m">{t('error.generic')}</Text>
-            </Card>
-          ) : null}
-        </>
-      ) : (
-        <Card>
-          <Text token="body-m">{t('error.generic')}</Text>
-        </Card>
-      )}
+      {answerFailed && !outOfHearts ? (
+        <ProblemCard error={answerErr} onRetry={onRetryAnswer} />
+      ) : null}
+
+      {!supported ? <HomeButton /> : null}
+    </LessonFrame>
+  );
+}
+
+function LessonFrame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
+  const theme = useTheme();
+  return (
+    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
+      <Box padding={5}>
+        <Stack gap={7}>{children}</Stack>
+      </Box>
     </ScrollView>
   );
 }
 
-/** The text of the expected option(s), or '' when there is nothing to show. */
-function expectedText(
-  expected: string | readonly string[] | undefined,
-  options: readonly { readonly id: string; readonly text?: string | undefined }[],
-): string {
-  if (expected === undefined) return '';
-  const ids = typeof expected === 'string' ? [expected] : expected;
-  return options
-    .filter((o) => ids.includes(o.id) && o.text !== undefined)
-    .map((o) => o.text)
-    .join(' / ');
+function LoadingCard(): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={4}>
+        <TextSkeleton lineHeight={28} lines={2} />
+        <TextSkeleton lineHeight={26} lines={4} gap={3} />
+      </Stack>
+    </Card>
+  );
+}
+
+function ResultsSkeleton(): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={3}>
+        <TextSkeleton lineHeight={28} lines={1} />
+        <TextSkeleton lineHeight={26} lines={4} gap={3} />
+      </Stack>
+    </Card>
+  );
+}
+
+function AnswerFeedback({
+  graded,
+  exercise,
+}: {
+  readonly graded: SubmitAnswerResponse;
+  readonly exercise: QueueItem['exercise'];
+}): React.ReactElement {
+  const revealed = graded.correct ? null : expectedLabel(exercise, graded.expected);
+  const due = graded.srsUpdate?.due;
+  return (
+    <Card level="overlay">
+      <Stack gap={3}>
+        <Icon
+          name={graded.correct ? 'check' : 'close'}
+          size="lg"
+          color={graded.correct ? 'success/text' : 'danger/text'}
+        />
+        <Text token="title-s">{t(feedbackKey(graded.correct, graded.matchKind))}</Text>
+        {revealed !== null ? (
+          <Text token="body-l">{t('lesson.correctAnswer', { answer: revealed })}</Text>
+        ) : null}
+        {due !== undefined ? (
+          <Text token="body-m" color="text/secondary">
+            {`${t('review.nextDue')} · ${new Date(due).toLocaleString()}`}
+          </Text>
+        ) : null}
+      </Stack>
+    </Card>
+  );
+}
+
+function Results({ data }: { readonly data: CompleteSessionResponse }): React.ReactElement {
+  const step = nextStep(data.nextSuggestion);
+  const tree = data.tree;
+  return (
+    <Card>
+      <Stack gap={3}>
+        <Text token="title-m">{t('lesson.complete')}</Text>
+        <Text token="body-l">{learnerCopy('lesson.xpEarned', { xp: data.xp.total })}</Text>
+        <Text token="body-l">{learnerCopy('lesson.pearlsEarned', { count: data.pearls })}</Text>
+        <Text token="body-l">
+          {learnerCopy('streak.days', { count: data.streak.currentLength })}
+        </Text>
+        {tree !== null ? (
+          <Text token="body-l">{learnerCopy('lesson.gpEarned', { gp: tree.gpAwarded })}</Text>
+        ) : null}
+        {tree !== null && stageChanged(tree) ? (
+          <Stack gap={2}>
+            <Text token="body-l">{t('forest.stageUp')}</Text>
+            <Text token="body-m" color="text/secondary">
+              {learnerCopy('a11y.treeStage', { stage: tree.stageAfter })}
+            </Text>
+          </Stack>
+        ) : null}
+        <Text token="body-m" color="text/secondary">
+          {learnerCopy('lesson.dailyGoal', {
+            earned: data.dailyGoal.earnedXp,
+            target: data.dailyGoal.targetXp,
+          })}
+        </Text>
+        <Link href={step.href as Href} asChild>
+          <Button variant="slab" size="lg" label={t(step.labelKey)} />
+        </Link>
+      </Stack>
+    </Card>
+  );
+}
+
+function OutOfHearts(): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={3}>
+        <Text token="body-m">{t(problemCodeKey('OUT_OF_HEARTS'))}</Text>
+        <HomeButton />
+      </Stack>
+    </Card>
+  );
+}
+
+function HomeButton(): React.ReactElement {
+  return (
+    <Link href="/" asChild>
+      <Button variant="slab" size="lg" label={t('lesson.goHome')} />
+    </Link>
+  );
+}
+
+function ProblemCard({
+  error,
+  onRetry,
+  home = false,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+  readonly home?: boolean;
+}): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={3}>
+        <Text token="body-m">{t(reviewErrorKey(error))}</Text>
+        {home ? <HomeButton /> : <Button label={t('error.retry')} onPress={onRetry} />}
+      </Stack>
+    </Card>
+  );
 }

@@ -59,6 +59,16 @@ export const bn = {
   'lesson.progress': 'পাঠের অগ্রগতি',
   'lesson.selected': 'নির্বাচিত',
   'lesson.paired': 'জোড়া লেগেছে',
+  /** Results after `complete`. Numbers are the server's, never a client guess. */
+  'lesson.pearlsEarned': '{{count}} মুক্তা পেলে',
+  'lesson.gpEarned': '{{gp}} GP পেলে',
+  'lesson.dailyGoal': 'আজকের লক্ষ্য: {{earned}} / {{target}} XP',
+  'lesson.goHome': 'বাড়িতে ফেরো',
+  /**
+   * A queued type this screen cannot draw. There is no skip: dropping it would
+   * finish a lesson the server still counts as open (P37).
+   */
+  'lesson.unsupported': 'এই প্রশ্নটা এখনো খোলে না',
 
   // ── hearts ──────────────────────────────────────────────────────────────────
   'hearts.remaining': '{{count}}টা হার্ট বাকি',

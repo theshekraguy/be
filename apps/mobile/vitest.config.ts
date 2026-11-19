@@ -24,12 +24,25 @@ export default defineConfig({
        *   nothing.
        *
        * What actually verifies this app: the font-manifest and HarfBuzz shaping
-       * tests here, `pnpm --filter @boro/mobile build` (a real Metro bundle plus
-       * `scripts/check-bundle.mjs`), and a physical Android phone. Raise this to 70
-       * as soon as T-008 lands logic that runs outside Metro.
+       * tests here, the pure lesson/exercise modules (held at 70% below), `pnpm
+       * --filter @boro/mobile build` (a real Metro bundle plus
+       * `scripts/check-bundle.mjs`), and a physical Android phone. The global
+       * floor stays 0: screens and Expo adapters still cannot run in Node, and
+       * asserting those no-ops would raise the number and prove nothing (P13).
        */
       include: ['src/**/*.ts'],
-      thresholds: { lines: 0, functions: 0, branches: 0, statements: 0 },
+      thresholds: {
+        lines: 0,
+        functions: 0,
+        branches: 0,
+        statements: 0,
+        'src/exercise/answer.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/exercise/types.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/lesson/queue.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/lesson/results.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/copy.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/platform/audio.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+      },
       exclude: ['src/**/__tests__/**'],
     },
   },
