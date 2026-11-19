@@ -56,11 +56,31 @@ describe('admin content status contract (AQ22)', () => {
   });
 
   it('returns the item with its new status', () => {
-    expect(SetContentStatusResponse.parse({ kind: 'word', id: ID, status: 'live' })).toEqual({
-      kind: 'word',
-      id: ID,
-      status: 'live',
-    });
+    expect(
+      SetContentStatusResponse.parse({
+        kind: 'word',
+        id: ID,
+        status: 'live',
+        publishedVersion: null,
+      }),
+    ).toEqual({ kind: 'word', id: ID, status: 'live', publishedVersion: null });
+    // AQ24: a lesson going live reports the version it was frozen as.
+    expect(
+      SetContentStatusResponse.parse({
+        kind: 'lesson',
+        id: ID,
+        status: 'live',
+        publishedVersion: 3,
+      }).publishedVersion,
+    ).toBe(3);
+    expect(
+      SetContentStatusResponse.safeParse({
+        kind: 'lesson',
+        id: ID,
+        status: 'live',
+        publishedVersion: 0,
+      }).success,
+    ).toBe(false);
     expect(
       SetContentStatusResponse.safeParse({ kind: 'exam', id: ID, status: 'live' }).success,
     ).toBe(false);

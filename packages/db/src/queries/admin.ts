@@ -8,6 +8,7 @@ import type { Database } from '../client.js';
 import { adminRoles, auditLog } from '../schema/ops.js';
 import { userProfiles, userSettings, users } from '../schema/identity.js';
 import { lessons, units, words } from '../schema/curriculum.js';
+import { publishLessonVersion } from './publish.js';
 
 export const ADMIN_ROLES = [
   'owner',
@@ -218,6 +219,8 @@ export type SetStatusOutcome =
       readonly kind: 'changed';
       readonly before: ContentStatusValue;
       readonly after: ContentStatusValue;
+      /** Set when a LESSON went live: the version just published (AQ24). */
+      readonly publishedVersion: number | null;
     };
 
 const STATUS_TABLES = { unit: units, lesson: lessons, word: words } as const;
@@ -253,6 +256,11 @@ export async function setContentStatus(
       .update(table)
       .set({ status: a.to, updatedAt: sql`now()` })
       .where(eq(table.id, a.id));
+    // A lesson going live is frozen as a new version in the same transaction (AQ24).
+    const publishedVersion =
+      a.kind === 'lesson' && a.to === 'live'
+        ? await publishLessonVersion(tx, { lessonId: a.id, actorId: a.actorId })
+        : null;
     // `audit_log` is append-only: one INSERT per mutation (CLAUDE.md §10).
     await tx.insert(auditLog).values({
       actorId: a.actorId,
@@ -260,11 +268,11 @@ export async function setContentStatus(
       entityType: a.kind,
       entityId: a.id,
       before: { status: a.from },
-      after: { status: a.to },
+      after: publishedVersion === null ? { status: a.to } : { status: a.to, publishedVersion },
       ip: a.ip,
       userAgent: a.userAgent,
     });
-    return { kind: 'changed', before: a.from, after: a.to };
+    return { kind: 'changed', before: a.from, after: a.to, publishedVersion };
   });
 }
 

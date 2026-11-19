@@ -26,6 +26,8 @@ export const SetContentStatusResponse = z.object({
   kind: AdminContentKind,
   id: Uuid,
   status: AdminContentStatus,
+  /** AQ24: the `lesson_versions` version a lesson going live was frozen as; else null. */
+  publishedVersion: z.number().int().min(1).nullable(),
 });
 export type SetContentStatusResponse = z.infer<typeof SetContentStatusResponse>;
 

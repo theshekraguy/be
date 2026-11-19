@@ -124,6 +124,12 @@ export { listJournal, loadForest } from './queries/forest.js';
 export { loadProgress } from './queries/progress.js';
 export { loadPath } from './queries/path.js';
 export {
+  canonicalJson,
+  listLessonVersions,
+  nextLessonVersion,
+  publishLessonVersion,
+} from './queries/publish.js';
+export {
   ADMIN_ROLES,
   bumpTokenVersion,
   findAdminByEmail,

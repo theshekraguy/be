@@ -14,6 +14,7 @@ import {
   SEED_IDS,
   createDb,
   listAudit,
+  listLessonVersions,
   seedAdmin,
   seedLiveLesson,
   seedMvp,
@@ -346,18 +347,38 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
         kind: 'lesson',
         id: lessonId,
         status: 'live',
+        publishedVersion: 1,
       });
+      // AQ24: going live froze the lesson as version 1, with its one live exercise.
+      const [v1] = await listLessonVersions(db, lessonId);
+      expect(v1).toMatchObject({ version: 1, exerciseCount: 1, currentVersion: 1 });
+      expect(v1?.checksumHex).toMatch(/^[0-9a-f]{64}$/);
 
       const trail = AuditListResponse.parse(
         (await get(`/v1/admin/audit?entityId=${lessonId}&action=content.status`, adminC)).json(),
       );
       expect(trail.data.map((e) => e.after)).toEqual([
-        { status: 'live' },
+        { status: 'live', publishedVersion: 1 },
         { status: 'in_review' },
         { status: 'draft' },
         { status: 'archived' },
       ]);
       expect(trail.data[2]?.before).toEqual({ status: 'archived' });
+
+      // A second approval after another review is a NEW version; the old one stays.
+      expect((await patch(adminC, 'lesson', lessonId, 'live', 'archived')).statusCode).toBe(200);
+      expect((await patch(adminC, 'lesson', lessonId, 'archived', 'draft')).statusCode).toBe(200);
+      expect((await patch(adminC, 'lesson', lessonId, 'draft', 'in_review')).statusCode).toBe(200);
+      const again = SetContentStatusResponse.parse(
+        (await patch(adminC, 'lesson', lessonId, 'in_review', 'live')).json(),
+      );
+      expect(again.publishedVersion).toBe(2);
+      const versions = await listLessonVersions(db, lessonId);
+      expect(versions.map((v) => v.version)).toEqual([2, 1]);
+      expect(versions[0]?.currentVersion).toBe(2);
+      // The version number is inside the frozen payload, so each snapshot hashes apart.
+      expect(versions[0]?.checksumHex).toMatch(/^[0-9a-f]{64}$/);
+      expect(versions[0]?.checksumHex).not.toBe(versions[1]?.checksumHex);
     });
 
     it('refuses a skipped review (422), a stale status (409), a missing row (404) and non-content roles (403)', async () => {
@@ -374,8 +395,11 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
       );
       expect((await patch(supportC, 'lesson', lessonId, 'live', 'archived')).statusCode).toBe(403);
       expect((await patch(ownerC, 'exam', lessonId, 'live', 'archived')).statusCode).toBe(422);
-      // Nothing above changed the lesson: it is still live.
-      expect((await patch(ownerC, 'lesson', lessonId, 'live', 'archived')).statusCode).toBe(200);
+      // Nothing above changed the lesson: it is still live. Archiving publishes nothing.
+      const archived = await patch(ownerC, 'lesson', lessonId, 'live', 'archived');
+      expect(archived.statusCode).toBe(200);
+      expect(SetContentStatusResponse.parse(archived.json()).publishedVersion).toBeNull();
+      expect(await listLessonVersions(db, lessonId)).toEqual([]);
     });
   });
 

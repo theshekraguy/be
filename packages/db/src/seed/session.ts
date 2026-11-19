@@ -34,21 +34,30 @@ export async function seedLiveLesson(
   db: Database,
   opts: { readonly unitId: string; readonly exerciseCount: number; readonly newItemRatio?: number },
 ): Promise<{ lessonId: string; exerciseIds: readonly string[] }> {
-  const [top] = await db
-    .select({ ordinal: lessons.ordinal })
-    .from(lessons)
-    .where(eq(lessons.unitId, opts.unitId))
-    .orderBy(desc(lessons.ordinal))
-    .limit(1);
   const lessonId = randomUUID();
-  await db.insert(lessons).values({
-    id: lessonId,
-    unitId: opts.unitId,
-    slug: `q-${lessonId}`,
-    ordinal: (top?.ordinal ?? 0) + 1,
-    status: 'live',
-    ...(opts.newItemRatio !== undefined ? { newItemRatio: opts.newItemRatio } : {}),
-  });
+  // Parallel test files take "the next ordinal" too: re-read and retry on a collision.
+  for (let tries = 0; ; tries += 1) {
+    const [top] = await db
+      .select({ ordinal: lessons.ordinal })
+      .from(lessons)
+      .where(eq(lessons.unitId, opts.unitId))
+      .orderBy(desc(lessons.ordinal))
+      .limit(1);
+    const inserted = await db
+      .insert(lessons)
+      .values({
+        id: lessonId,
+        unitId: opts.unitId,
+        slug: `q-${lessonId}`,
+        ordinal: (top?.ordinal ?? 0) + 1,
+        status: 'live',
+        ...(opts.newItemRatio !== undefined ? { newItemRatio: opts.newItemRatio } : {}),
+      })
+      .onConflictDoNothing()
+      .returning({ id: lessons.id });
+    if (inserted.length === 1) break;
+    if (tries >= 10) throw new Error('could not place a fixture lesson in the unit');
+  }
 
   const { wordId, senseId } = await seedReviewSense(db);
   const exerciseIds: string[] = [];

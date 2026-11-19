@@ -144,7 +144,12 @@ export class AdminService {
     if (out.kind === 'stale') {
       throw new ConflictError('CONFLICT', { meta: { kind, id, current: out.current } });
     }
-    return SetContentStatusResponse.parse({ kind, id, status: out.after });
+    return SetContentStatusResponse.parse({
+      kind,
+      id,
+      status: out.after,
+      publishedVersion: out.publishedVersion,
+    });
   }
 
   async audit(q: AuditQuery): Promise<AuditListResponse> {
