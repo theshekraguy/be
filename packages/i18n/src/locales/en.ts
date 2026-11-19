@@ -42,6 +42,16 @@ export const en: Record<BnKey, string> = {
   'lesson.complete': 'Lesson complete!',
   'lesson.perfect': 'Perfect round!',
   'lesson.xpEarned': 'You earned {{xp}} XP',
+  'lesson.playAudio': 'Play audio',
+  'lesson.audioPlaying': 'Playing audio',
+  'lesson.stopAudio': 'Stop audio',
+  'lesson.audioError': 'Audio did not play. Try again',
+  'lesson.tapWordsInOrder': 'Tap the words in order',
+  'lesson.blank': 'Blank',
+  'lesson.typeHere': 'Type here',
+  'lesson.progress': 'Lesson progress',
+  'lesson.selected': 'Selected',
+  'lesson.paired': 'Paired',
 
   // ── hearts ──────────────────────────────────────────────────────────────────
   'hearts.remaining': '{{count}} hearts left',
