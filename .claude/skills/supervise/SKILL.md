@@ -85,6 +85,8 @@ rounds, stop delegating and finish it yourself — say so in the PR.
 - Card → **Done** only when merged; until then "In progress" with the PR link in GitHub. Fill
   "Verified by" with what actually proved it. UI work that needs a phone → **Needs device**.
 - **Merging to `main` needs the user's go-ahead** unless they have given standing permission.
+- Land with `tools/agents/landing/` (`drive.sh`, `land.sh`): squash, a clean message, catch-up
+  merges for doc-table conflicts, CI green first. Its README lists the traps already hit.
 
 ## 6 · Clean up
 
