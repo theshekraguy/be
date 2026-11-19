@@ -52,6 +52,7 @@ export const ProblemCode = z.enum([
   // placement
   'PLACEMENT_ALREADY_COMPLETE',
   'PLACEMENT_NOT_STARTED',
+  'PLACEMENT_UNAVAILABLE',
 
   // forest
   'FOREST_NOT_FOUND',
@@ -151,6 +152,8 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
 
   PLACEMENT_ALREADY_COMPLETE: 409,
   PLACEMENT_NOT_STARTED: 409,
+  /** No live placement form exists; the app skips placement (Beginner 1, `02 §8.1`). */
+  PLACEMENT_UNAVAILABLE: 404,
 
   FOREST_NOT_FOUND: 404,
   TREE_NOT_FOUND: 404,

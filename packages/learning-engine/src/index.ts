@@ -115,8 +115,11 @@ export type { HilshaRank, RankBadge, RankNameKey } from './ability/level.js';
 export {
   EARLY_STOP_CONSECUTIVE_WRONG,
   PLACEMENT_ITEM_COUNT,
+  levelAfterPlacement,
   placeSimple,
+  placementFinished,
 } from './ability/placementSimple.js';
+export type { LearnerLevel as PlacementLevel } from './ability/placementSimple.js';
 export type { Band, PlacementResult } from './ability/types.js';
 
 // selection

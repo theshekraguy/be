@@ -30,6 +30,9 @@ export * from './forest/forest.js';
 // auth
 export * from './auth/auth.js';
 
+// assessment
+export * from './assess/placement.js';
+
 // ops
 export * from './ops/health.js';
 

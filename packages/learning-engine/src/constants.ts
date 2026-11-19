@@ -28,6 +28,13 @@ export const C = {
     placementMaxItems: 25,
     placementCeilingBand: 'medium',
     placementCeilingSub: 3,
+    /**
+     * AQ19: an unfinished placement can be resumed for this long, then a new one
+     * starts. A day covers "closed the app mid-test, came back after dinner".
+     */
+    placementAttemptTtlMs: 86_400_000,
+    /** `02 §8.1`: a placement may be retaken 30 days after the last one was scored. */
+    placementRetakeMs: 2_592_000_000,
   },
   selection: {
     /** `07 §5.1`: high enough to feel competent, low enough to produce real learning. */

@@ -1,4 +1,4 @@
-import type { PlacementResult } from './types.js';
+import type { Band, PlacementResult } from './types.js';
 
 /**
  * Placement, v0.1 — `20 §6.2`. Fixed, not adaptive.
@@ -63,4 +63,33 @@ export function placeSimple(correctByStep: readonly boolean[]): PlacementResult 
     hitCeiling: score === PLACEMENT_ITEM_COUNT,
     stoppedEarly: stopIndex < answered.length || consecutiveWrong >= EARLY_STOP_CONSECUTIVE_WRONG,
   };
+}
+
+/**
+ * Whether a placement is over after these answers (AQ19): every item answered, or the
+ * early stop. `itemCount` is the form's real length — a form shorter than
+ * `PLACEMENT_ITEM_COUNT` ends when it runs out.
+ */
+export function placementFinished(correctByStep: readonly boolean[], itemCount: number): boolean {
+  if (correctByStep.length >= Math.min(itemCount, PLACEMENT_ITEM_COUNT)) return true;
+  return placeSimple(correctByStep).stoppedEarly;
+}
+
+export interface LearnerLevel {
+  readonly band: Band;
+  readonly subLevel: number;
+  readonly theta: number;
+}
+
+const BAND_ORDER: Readonly<Record<Band, number>> = { beginner: 0, medium: 1, advanced: 2 };
+
+/**
+ * The level to keep after a placement (AQ19). Placement never LOWERS a level the
+ * learner already holds — the rank insignia never goes down (`04 §1.2.2`, I4). At an
+ * equal or higher level the placed one wins, so its fresher θ is kept.
+ */
+export function levelAfterPlacement(current: LearnerLevel, placed: LearnerLevel): LearnerLevel {
+  const c = BAND_ORDER[current.band] * 10 + current.subLevel;
+  const p = BAND_ORDER[placed.band] * 10 + placed.subLevel;
+  return p >= c ? placed : current;
 }

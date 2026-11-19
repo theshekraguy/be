@@ -1533,7 +1533,8 @@ export const C = {
   srs: { maturityDays: 21, requestRetention: 0.90, maxInterval: 365,
          leechLapses: 8, maxReviewsPerSession: 40, personaliseAfterReviews: 400 },
   ability: { thetaMin: -3.5, thetaMax: 3.5, damp: 0.85, maxSessionDelta: 0.35,
-             placementSeStop: 0.35, placementMaxItems: 25, placementCeilingBand: 'medium', placementCeilingSub: 3 },
+             placementSeStop: 0.35, placementMaxItems: 25, placementCeilingBand: 'medium', placementCeilingSub: 3,
+             placementAttemptTtlMs: 86_400_000, placementRetakeMs: 2_592_000_000 },  // AQ19
   selection: { targetSuccess: 0.85, successBandLow: 0.80, successBandHigh: 0.88,
                minItems: 12, maxItems: 18, maxSameTypeRun: 2 },
   scoring: { shortAnswerMaxChars: 4, shortAnswerMinChars: 3, errorSpanMinOverlap: 0.6 },

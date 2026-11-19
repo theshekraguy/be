@@ -120,6 +120,23 @@ export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
 export { loadProgress } from './queries/progress.js';
 export { loadPath } from './queries/path.js';
+export {
+  createPlacementAttempt,
+  expirePlacement,
+  findActivePlacement,
+  findLastScoredPlacement,
+  findLearnerLevel,
+  findLivePlacementForm,
+  finishPlacement,
+  loadPlacementAttempt,
+  recordPlacementAnswer,
+} from './queries/placement.js';
+export type {
+  PlacementAttemptRow,
+  PlacementFormItem,
+  PlacementItemRow,
+} from './queries/placement.js';
+export { retirePlacementExams, seedPlacementExam } from './seed/placement.js';
 export type { PathLessonRow, PathUnitRow, Titles } from './queries/path.js';
 export {
   findLearnerMistake,

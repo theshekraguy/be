@@ -18,6 +18,9 @@ import { ForestController } from './modules/forest/forest.controller.js';
 import { PathController } from './modules/path/path.controller.js';
 import { PathService } from './modules/path/path.service.js';
 import { PATH_SERVICE } from './modules/path/path.tokens.js';
+import { PlacementController } from './modules/assess/placement.controller.js';
+import { PlacementService } from './modules/assess/placement.service.js';
+import { PLACEMENT_SERVICE } from './modules/assess/placement.tokens.js';
 import { ForestService } from './modules/forest/forest.service.js';
 import { FOREST_SERVICE } from './modules/forest/forest.tokens.js';
 import { BillingService } from './modules/billing/billing.service.js';
@@ -67,6 +70,7 @@ export class AppModule {
         BillingController,
         ForestController,
         PathController,
+        PlacementController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -104,6 +108,15 @@ export class AppModule {
         {
           provide: PATH_SERVICE,
           useFactory: (db: Database): PathService => new PathService(db),
+          inject: [DATABASE],
+        },
+        {
+          provide: PLACEMENT_SERVICE,
+          useFactory: (db: Database): PlacementService =>
+            new PlacementService(
+              db,
+              systemClock(() => Date.now()),
+            ),
           inject: [DATABASE],
         },
         {
