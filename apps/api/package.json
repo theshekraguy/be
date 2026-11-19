@@ -12,7 +12,8 @@
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "openapi": "tsx scripts/emit-openapi.ts",
-    "keys:dev": "tsx scripts/dev-keys.ts"
+    "keys:dev": "tsx scripts/dev-keys.ts",
+    "admin:seed": "tsx scripts/admin-seed.ts"
   },
   "dependencies": {
     "@boro/db": "workspace:*",

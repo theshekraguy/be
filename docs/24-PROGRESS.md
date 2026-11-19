@@ -91,7 +91,8 @@ Task ids are `22-MVP-TASKS.md`'s. "Verified by" is literal — if it is not list
 | **T-040 rank insignia** | 🟡 data served (this PR); component next | `GET /v1/me/progress` returns `level` (`band`, `subLevel`, `thetaOverall`, `rank` from the engine's `rankBadge`) — AQ17; 2 integration tests on PG 18.4 (new learner = Jatka 1/5; beginner 4 → Kishor, advanced → Boro); API 266 tests, 94.1%; mutation caught (band ignored) | `RankInsignia` component (brief written, `.agents/briefs/T-040.md`); not shown on any screen yet; device |
 | **T-034 checkpoint** | 🟡 engine done (this PR); API + screen next | GQ25 (`07 §15`): first-attempt score, pass at 70%, never a hard block, GP once per checkpoint from the ledger, repair set of ≤ 3 same-unit lessons by misses. `checkpointOutcome` / `repairLessons` / `checkpointGpDue` + `completeLesson`'s `checkpointPassedFirstTime`; property test (retries never change the outcome); engine 508 tests, 99.07%, `checkpoint.ts` 100% lines | the API (`complete` reads lesson kind, first attempts, the ledger and the unit's lessons; returns `checkpoint` in the response); the results-screen repair offer; checkpoint content; device |
 | T-014→T-018 content pipeline | ⬜ not started | — | — |
-| T-070→T-074 admin CMS | ⬜ not started | — | — |
+| **T-070a admin auth (API)** | 🟡 PR open — **founder security review** (AQ16) | Cookie session (stateless HMAC, `token_version`-revocable), CSRF header, RBAC guard failing closed, per-IP + per-account login limits, audit rows, off without `ADMIN_SESSION_SECRET`, `admin:seed` script. 9 API integration + 5 unit + 3 db tests on PG 18.4; 3 mutations caught (undecorated route allowed; token-version check skipped; account lockout removed) | Cloudflare Access / IP allowlist (T-010); the admin SPA (T-070b) |
+| T-070b→T-074 admin CMS | ⬜ not started | — | — |
 
 ---
 

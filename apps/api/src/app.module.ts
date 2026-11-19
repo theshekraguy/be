@@ -36,6 +36,10 @@ import { AuthController, MeController } from './modules/auth/auth.controller.js'
 import { AuthGuard, OptionalAuthGuard } from './modules/auth/auth.guard.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { AUTH_SERVICE } from './modules/auth/auth.tokens.js';
+import { AdminAuthController } from './modules/admin/admin-auth.controller.js';
+import { AdminGuard } from './modules/admin/admin.guard.js';
+import { AdminService } from './modules/admin/admin.service.js';
+import { ADMIN_SERVICE } from './modules/admin/admin.tokens.js';
 import { createTokenIssuer } from './modules/auth/tokens.js';
 import { MemoryIdempotencyStore } from './common/interceptors/memory-idempotency.store.js';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor.js';
@@ -70,6 +74,7 @@ export class AppModule {
         BillingController,
         ForestController,
         PathController,
+        AdminAuthController,
         PlacementController,
       ],
       providers: [
@@ -105,6 +110,20 @@ export class AppModule {
             ),
           inject: [DATABASE, ACHIEVEMENTS_SERVICE],
         },
+        {
+          provide: ADMIN_SERVICE,
+          useFactory: (db: Database): AdminService =>
+            new AdminService(
+              db,
+              systemClock(() => Date.now()),
+              {
+                sessionSecret: env.ADMIN_SESSION_SECRET ?? null,
+                sessionTtlSeconds: env.ADMIN_SESSION_TTL_SECONDS,
+              },
+            ),
+          inject: [DATABASE],
+        },
+        AdminGuard,
         {
           provide: PATH_SERVICE,
           useFactory: (db: Database): PathService => new PathService(db),

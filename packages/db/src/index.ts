@@ -121,6 +121,16 @@ export { listJournal, loadForest } from './queries/forest.js';
 export { loadProgress } from './queries/progress.js';
 export { loadPath } from './queries/path.js';
 export {
+  ADMIN_ROLES,
+  bumpTokenVersion,
+  findAdminByEmail,
+  findAdminById,
+  insertAudit,
+  listAudit,
+  seedAdmin,
+} from './queries/admin.js';
+export type { AdminRole, AdminRow, AuditEntry } from './queries/admin.js';
+export {
   createPlacementAttempt,
   expirePlacement,
   findActivePlacement,

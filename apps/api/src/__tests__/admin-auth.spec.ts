@@ -1,0 +1,266 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Test } from '@nestjs/testing';
+import { Controller, Get, Module, UseGuards, VersioningType } from '@nestjs/common';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { systemClock } from '@boro/learning-engine';
+import { AdminMeResponse, AuthResponse } from '@boro/schemas';
+import { createDb, listAudit, seedAdmin, seedMvp, type Database } from '@boro/db';
+import { randomUUID } from 'node:crypto';
+import { ProblemFilter } from '../common/filters/problem.filter.js';
+import { AuthController } from '../modules/auth/auth.controller.js';
+import { AuthGuard, OptionalAuthGuard } from '../modules/auth/auth.guard.js';
+import { AuthService } from '../modules/auth/auth.service.js';
+import { AUTH_SERVICE } from '../modules/auth/auth.tokens.js';
+import { createTokenIssuer } from '../modules/auth/tokens.js';
+import { hashPassword } from '../modules/auth/password.js';
+import { AdminAuthController } from '../modules/admin/admin-auth.controller.js';
+import { AdminGuard, AdminRoles } from '../modules/admin/admin.guard.js';
+import { AdminService } from '../modules/admin/admin.service.js';
+import { ADMIN_SERVICE } from '../modules/admin/admin.tokens.js';
+import { ADMIN_COOKIE } from '../modules/admin/admin-session.js';
+import { TEST_PRIVATE_KEY_PEM } from './keys.js';
+
+/** Admin auth — `20 §5.3`, AQ16 — against a real Postgres. */
+const DATABASE_URL = process.env['DATABASE_URL'];
+const describeDb = DATABASE_URL === undefined ? describe.skip : describe;
+if (DATABASE_URL === undefined) {
+  console.warn('admin-auth.spec: DATABASE_URL is not set — the integration suite was SKIPPED.');
+}
+
+const SECRET = 's'.repeat(48);
+const PASSWORD = 'correct horse battery staple';
+
+/** Routes that exist only to prove the RBAC guard. */
+@Controller({ path: 'admin/probe', version: '1' })
+@UseGuards(AdminGuard)
+class ProbeController {
+  @Get('support')
+  @AdminRoles('support')
+  support(): { ok: true } {
+    return { ok: true };
+  }
+
+  /** No `@AdminRoles` — must fail closed. */
+  @Get('undecorated')
+  undecorated(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+async function build(db: Database, secret: string | null): Promise<NestFastifyApplication> {
+  @Module({
+    controllers: [AuthController, AdminAuthController, ProbeController],
+    providers: [
+      {
+        provide: AUTH_SERVICE,
+        useFactory: (): AuthService =>
+          new AuthService(
+            db,
+            systemClock(() => Date.now()),
+            createTokenIssuer({ privateKeyPem: TEST_PRIVATE_KEY_PEM, accessTtlSeconds: 900 }),
+            null,
+            { refreshTtlSeconds: 90 * 24 * 3600 },
+          ),
+      },
+      {
+        provide: ADMIN_SERVICE,
+        useFactory: (): AdminService =>
+          new AdminService(
+            db,
+            systemClock(() => Date.now()),
+            {
+              sessionSecret: secret,
+              sessionTtlSeconds: 3600,
+            },
+          ),
+      },
+      AdminGuard,
+      AuthGuard,
+      OptionalAuthGuard,
+    ],
+  })
+  class TestModule {}
+  const moduleRef = await Test.createTestingModule({ imports: [TestModule] }).compile();
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+  app.useGlobalFilters(new ProblemFilter('https://boroeilish.com/problems'));
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return app;
+}
+
+describeDb('admin auth — 20 §5.3, AQ16', () => {
+  let db: Database;
+  let app: NestFastifyApplication;
+  let off: NestFastifyApplication;
+  let ip = 0;
+  const nextIp = (): string => `10.9.0.${(ip += 1)}`;
+
+  beforeAll(async () => {
+    db = createDb({ url: DATABASE_URL as string, max: 2 });
+    await seedMvp(db);
+    app = await build(db, SECRET);
+    off = await build(db, null);
+  }, 60_000);
+
+  afterAll(async () => {
+    await app?.close();
+    await off?.close();
+  });
+
+  async function admin(role: 'owner' | 'support' | 'analyst' = 'owner') {
+    const email = `admin-${randomUUID()}@example.com`;
+    const userId = await seedAdmin(db, { email, passwordHash: await hashPassword(PASSWORD), role });
+    return { email, userId };
+  }
+
+  const login = (
+    email: string,
+    password = PASSWORD,
+    opts: { csrf?: boolean; from?: string } = {},
+  ) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/admin/auth/login',
+      remoteAddress: opts.from ?? nextIp(),
+      headers: {
+        'content-type': 'application/json',
+        ...(opts.csrf === false ? {} : { 'x-boro-admin': '1' }),
+      },
+      payload: { email, password },
+    });
+
+  const cookieOf = (res: { headers: Record<string, unknown> }): string => {
+    const set = String(res.headers['set-cookie'] ?? '');
+    return set.split(';')[0] ?? '';
+  };
+
+  const get = (url: string, cookie: string | null, csrf = true) =>
+    app.inject({
+      method: 'GET',
+      url,
+      headers: {
+        ...(cookie === null ? {} : { cookie }),
+        ...(csrf ? { 'x-boro-admin': '1' } : {}),
+      },
+    });
+
+  it('signs in with an httpOnly, Secure, SameSite=Strict cookie and audits it', async () => {
+    const { email, userId } = await admin();
+    const res = await login(email);
+    expect(res.statusCode, res.body).toBe(204);
+    const set = String(res.headers['set-cookie']);
+    expect(set).toMatch(new RegExp(`^${ADMIN_COOKIE}=`));
+    expect(set).toContain('HttpOnly');
+    expect(set).toContain('Secure');
+    expect(set).toContain('SameSite=Strict');
+
+    const me = await get('/v1/admin/auth/me', cookieOf(res));
+    expect(me.statusCode, me.body).toBe(200);
+    expect(AdminMeResponse.parse(me.json())).toEqual({ userId, roles: ['owner'] });
+    expect((await listAudit(db, userId)).map((a) => a.action)).toEqual(
+      expect.arrayContaining(['admin.seed', 'admin.login']),
+    );
+  });
+
+  it('refuses a wrong password, a learner with no role, and audits the failure', async () => {
+    const { email } = await admin();
+    const before = (await listAudit(db, null)).length;
+    expect((await login(email, 'wrong password')).statusCode).toBe(401);
+
+    // A real learner account with the right password but no admin role.
+    const learnerEmail = `learner-${randomUUID()}@example.com`;
+    const reg = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/register',
+      remoteAddress: nextIp(),
+      headers: { 'content-type': 'application/json' },
+      payload: {
+        email: learnerEmail,
+        password: PASSWORD,
+        displayName: 'L',
+        deviceInstallId: randomUUID(),
+      },
+    });
+    expect(reg.statusCode, reg.body).toBeLessThan(300);
+    const learner = await login(learnerEmail);
+    expect(learner.statusCode).toBe(401);
+    expect(learner.json()).toMatchObject({ code: 'CREDENTIALS_INVALID' });
+    expect((await listAudit(db, null)).length).toBe(before + 2);
+  });
+
+  it('never accepts a learner JWT on an admin route', async () => {
+    const g = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/guest',
+      remoteAddress: nextIp(),
+      headers: { 'content-type': 'application/json' },
+      payload: { deviceInstallId: randomUUID() },
+    });
+    const token = AuthResponse.parse(g.json()).tokens.accessToken;
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/admin/auth/me',
+      headers: { authorization: `Bearer ${token}`, 'x-boro-admin': '1' },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('requires the CSRF header on login and on every admin request', async () => {
+    const { email } = await admin();
+    expect((await login(email, PASSWORD, { csrf: false })).statusCode).toBe(403);
+    const cookie = cookieOf(await login(email));
+    expect((await get('/v1/admin/auth/me', cookie, false)).statusCode).toBe(403);
+  });
+
+  it('enforces roles on every route and fails closed without a roles decorator', async () => {
+    const support = await admin('support');
+    const analyst = await admin('analyst');
+    const owner = await admin('owner');
+    const sc = cookieOf(await login(support.email));
+    const ac = cookieOf(await login(analyst.email));
+    const oc = cookieOf(await login(owner.email));
+    expect((await get('/v1/admin/probe/support', sc)).statusCode).toBe(200);
+    expect((await get('/v1/admin/probe/support', ac)).statusCode).toBe(403);
+    expect((await get('/v1/admin/probe/support', oc)).statusCode).toBe(200);
+    expect((await get('/v1/admin/probe/undecorated', oc)).statusCode).toBe(403);
+  });
+
+  it('logs out server-side: the old cookie stops working at once', async () => {
+    const { email, userId } = await admin();
+    const cookie = cookieOf(await login(email));
+    const out = await app.inject({
+      method: 'POST',
+      url: '/v1/admin/auth/logout',
+      headers: { cookie, 'x-boro-admin': '1' },
+    });
+    expect(out.statusCode, out.body).toBe(204);
+    expect(String(out.headers['set-cookie'])).toContain('Max-Age=0');
+    expect((await get('/v1/admin/auth/me', cookie)).statusCode).toBe(401);
+    expect((await listAudit(db, userId)).map((a) => a.action)).toContain('admin.logout');
+  });
+
+  it('401s no cookie and a forged one', async () => {
+    expect((await get('/v1/admin/auth/me', null)).statusCode).toBe(401);
+    expect((await get('/v1/admin/auth/me', `${ADMIN_COOKIE}=forged.mac`)).statusCode).toBe(401);
+  });
+
+  it('locks an account after 5 failures, even with the right password next', async () => {
+    const { email } = await admin();
+    for (let i = 0; i < 5; i += 1) {
+      expect((await login(email, 'nope')).statusCode).toBe(401);
+    }
+    expect((await login(email)).statusCode).toBe(429);
+  });
+
+  it('is invisible when ADMIN_SESSION_SECRET is unset', async () => {
+    const res = await off.inject({
+      method: 'POST',
+      url: '/v1/admin/auth/login',
+      headers: { 'content-type': 'application/json', 'x-boro-admin': '1' },
+      payload: { email: 'x@example.com', password: PASSWORD },
+    });
+    expect(res.statusCode).toBe(404);
+    expect((await off.inject({ method: 'GET', url: '/v1/admin/auth/me' })).statusCode).toBe(404);
+  });
+});

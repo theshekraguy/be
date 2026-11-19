@@ -73,6 +73,15 @@ export const EnvSchema = z.object({
         .filter((s) => s.length > 0),
     ),
 
+  /**
+   * `20 §5.3`, AQ16: the admin session cookie's HMAC key. **Unset turns the admin
+   * surface off** (every admin route 404s) — so a deploy that forgets it fails closed.
+   * At least 32 characters; generate with `openssl rand -base64 48`.
+   */
+  ADMIN_SESSION_SECRET: z.string().min(32).optional(),
+  /** An admin session lasts a working day, then signs in again. */
+  ADMIN_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(28_800),
+
   /** Where the `type` URI of a problem+json response points. */
   PROBLEM_BASE_URL: z.url().default('https://boroeilish.com/problems'),
 
