@@ -1,10 +1,28 @@
+import { aiAttributionLines } from './tools/git/gitHygiene.mjs';
+
 /**
  * Conventional Commits (CLAUDE.md §11).
  * `scope` is the area of the repo the change belongs to, e.g. feat(forest): ...
+ * AI tools are not credited in history: no `Co-authored-by: <assistant>` and no
+ * "Generated with …" lines (CLAUDE.md §11).
  */
 export default {
   extends: ['@commitlint/config-conventional'],
+  plugins: [
+    {
+      rules: {
+        'no-ai-attribution': ({ raw }) => {
+          const lines = aiAttributionLines(raw ?? '');
+          return [
+            lines.length === 0,
+            `remove AI attribution from the commit message: ${lines.join(' | ')}`,
+          ];
+        },
+      },
+    },
+  ],
   rules: {
+    'no-ai-attribution': [2, 'always'],
     'scope-enum': [
       2,
       'always',

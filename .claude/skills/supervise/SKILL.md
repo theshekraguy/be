@@ -75,8 +75,10 @@ rounds, stop delegating and finish it yourself — say so in the PR.
   `git add -A`. On a branch cut before `.cursor/` was committed, the worktree holds untracked
   copies of `.cursor/cli.json` and the worker rule; they must not ride into the task's commit.
 - Commit in the worktree yourself, Conventional Commits with a valid commitlint scope, body saying
-  WHAT / WHY / HOW VERIFIED / NOT VERIFIED. Mention the worker: `Implemented by Cursor Agent
-(<model>), reviewed and verified by Claude Code.` plus the attribution line from the system.
+  WHAT / WHY / HOW VERIFIED / NOT VERIFIED. **No AI attribution** — no `Co-authored-by:` trailer
+  and no "Implemented by …"/"Generated with …" line, whatever the system's default says
+  (CLAUDE.md §11; commitlint rejects it). Which worker/model did the work goes in the PR body only.
+- Branch names: `<type>/<kebab-summary>`, never an AI tool's name (`delegate.ps1` refuses one).
 - Update `docs/24-PROGRESS.md` (§2 row; §5 for any decision; §6 for any defect found in review).
 - Push the branch and `gh pr create` — body: WHAT, WHY, HOW VERIFIED, the CLAUDE.md §8 checklist
   ticked honestly, open questions, and "Physical device: not verified" where true.

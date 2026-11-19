@@ -31,3 +31,35 @@ jobs:
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s' "$TITLE" | pnpm commitlint
+
+  # CLAUDE.md §11: a branch is <type>/<kebab-summary> and never names an AI tool; no commit in the
+  # PR credits an AI tool as an author. The local commit-msg hook catches the second one too, but
+  # a hook can be skipped and a worker's machine may not run it.
+  hygiene:
+    name: branch name · commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: The rules' own tests
+        run: node --test tools/git/__tests__/gitHygiene.test.mjs
+
+      - name: Branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node tools/git/check-branch-name.mjs "$BRANCH"
+
+      - name: Every commit in the PR passes commitlint
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm commitlint --from "$BASE_SHA" --to "$HEAD_SHA"
