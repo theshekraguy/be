@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ProgressResponse } from '@boro/schemas';
 import {
   activeTree,
   chestState,
@@ -7,6 +8,7 @@ import {
   goalFraction,
   questLine,
   questProgressLabel,
+  rankProps,
   sectionBroken,
   sectionPending,
   showStreakHint,
@@ -32,6 +34,61 @@ describe('goalFraction', () => {
     expect(goalFraction(8, 20)).toBe(0.4);
     expect(goalFraction(20, 20)).toBe(1);
     expect(goalFraction(21, 20)).toBe(1);
+  });
+});
+
+function level(
+  opts: {
+    readonly band?: ProgressResponse['level']['band'];
+    readonly subLevel?: number;
+    readonly rank?: ProgressResponse['level']['rank']['rank'];
+    readonly pips?: number;
+    readonly nameKey?: ProgressResponse['level']['rank']['nameKey'];
+  } = {},
+): ProgressResponse['level'] {
+  return {
+    band: opts.band ?? 'beginner',
+    subLevel: opts.subLevel ?? 1,
+    thetaOverall: 0,
+    rank: {
+      rank: opts.rank ?? 1,
+      nameKey: opts.nameKey ?? 'rank.jatka',
+      pips: opts.pips ?? 1,
+      pipsOf: 5,
+    },
+  };
+}
+
+describe('rankProps', () => {
+  it('passes through the rank and the pips the server sent', () => {
+    expect(rankProps(level({ rank: 1, pips: 1 }))).toEqual({ rank: 1, pips: 1 });
+    expect(rankProps(level({ rank: 2, pips: 2 }))).toEqual({ rank: 2, pips: 2 });
+    expect(rankProps(level({ rank: 3, pips: 4 }))).toEqual({ rank: 3, pips: 4 });
+    expect(rankProps(level({ rank: 4, pips: 5 }))).toEqual({ rank: 4, pips: 5 });
+  });
+
+  it('does not derive a rank from the band, the sub-level, or the name key', () => {
+    // Beginner 1 is জাটকা (1) if anyone recomputed it. Advanced is বড় ইলিশ (4).
+    expect(
+      rankProps(level({ band: 'beginner', subLevel: 1, rank: 4, pips: 5, nameKey: 'rank.jatka' })),
+    ).toEqual({ rank: 4, pips: 5 });
+    expect(
+      rankProps(level({ band: 'advanced', subLevel: 5, rank: 1, pips: 2, nameKey: 'rank.boro' })),
+    ).toEqual({ rank: 1, pips: 2 });
+    expect(rankProps(level({ band: 'medium', subLevel: 3, rank: 2, pips: 3 }))).toEqual({
+      rank: 2,
+      pips: 3,
+    });
+  });
+
+  it('narrows a pip count outside 1..5 to the smallest pip', () => {
+    expect(rankProps(level({ pips: 2 })).pips).toBe(2);
+    expect(rankProps(level({ pips: 0 })).pips).toBe(1);
+    expect(rankProps(level({ pips: 6 })).pips).toBe(1);
+    expect(rankProps(level({ pips: 1.5 })).pips).toBe(1);
+    expect(rankProps(level({ pips: -4 })).pips).toBe(1);
+    expect(rankProps(level({ pips: Number.NaN })).pips).toBe(1);
+    expect(rankProps(level({ pips: Number.POSITIVE_INFINITY })).pips).toBe(1);
   });
 });
 

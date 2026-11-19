@@ -6,7 +6,7 @@
  * digits (P48).
  */
 import { DEFAULT_LOCALE, type BnKey, type Locale } from '@boro/i18n';
-import type { TreeSpecies } from '@boro/schemas';
+import type { ProgressResponse, TreeSpecies } from '@boro/schemas';
 import { learnerCopy } from '../copy';
 
 /** 0..1. At or past the target the ring (or a bar) is full. */
@@ -24,6 +24,29 @@ export function showStreakHint(extendedToday: boolean): boolean {
 /** Gold once today has counted. Otherwise the flame stays quiet — no loss colour. */
 export function streakFlame(extendedToday: boolean): 'reward/text' | 'text/tertiary' {
   return extendedToday ? 'reward/text' : 'text/tertiary';
+}
+
+/**
+ * Props for the home insignia. The server already derived the badge (`level.rank`,
+ * AQ17). This only reads that object — it does not call `hilshaRank` or `rankBadge`,
+ * so the screen cannot disagree with the read.
+ */
+export function rankProps(level: ProgressResponse['level']): {
+  readonly rank: ProgressResponse['level']['rank']['rank'];
+  readonly pips: 1 | 2 | 3 | 4 | 5;
+} {
+  return { rank: level.rank.rank, pips: asPips(level.rank.pips) };
+}
+
+/**
+ * `RankInsignia` draws five pips. `SubLevel` is already 1..5 at the boundary;
+ * the schema types it as `number`, so this narrows it to the union the component takes.
+ */
+function asPips(pips: number): 1 | 2 | 3 | 4 | 5 {
+  if (pips === 1 || pips === 2 || pips === 3 || pips === 4 || pips === 5) return pips;
+  // TODO(spec): a pip count outside 1..5 is not a badge the contract describes.
+  // The smallest pip is the only count that does not claim progress the read omitted.
+  return 1;
 }
 
 export type ContinueState =

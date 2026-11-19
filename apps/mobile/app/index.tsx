@@ -11,6 +11,8 @@ import {
   GoalRing,
   HStack,
   Icon,
+  RANK_INSIGNIA_SIZES,
+  RankInsignia,
   Skeleton,
   Stack,
   Text,
@@ -44,6 +46,7 @@ import {
   dueState,
   goalFraction,
   questLine,
+  rankProps,
   sectionBroken,
   sectionPending,
   showStreakHint,
@@ -55,13 +58,19 @@ import { reviewErrorKey } from '../src/review/session';
 const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 
+/**
+ * The rank row is the taller of the `sm` silhouette and the `num-stat` name
+ * (`04 §1.2.2`). The skeleton keeps that height so the header does not jump.
+ */
+const RANK_ROW = Math.max(RANK_INSIGNIA_SIZES.sm, typography['num-stat'].lineHeight);
+
 /** Spoken 0–100, the same scale the goal ring and the lesson bar use. */
 const PERCENT = 100;
 
 /**
- * Home (`01 §5`): streak, the daily goal, the next lesson, what is due, the
- * growing tree, and today's three quests, then a link to achievements. Each
- * read stands alone, so one failure does not blank the others.
+ * Home (`01 §5`): streak, the daily goal and hilsha rank, the next lesson, what
+ * is due, the growing tree, and today's three quests, then a link to achievements.
+ * Each read stands alone, so one failure does not blank the others.
  *
  * The chest claim mints one idempotency key when the tap happens and holds it
  * with that body across retries. The key is never minted inside the mutation.
@@ -278,6 +287,7 @@ function DayHeader({ progress }: { readonly progress: ProgressResponse }): React
     earned: progress.today.xp,
     target: progress.today.goalXp,
   });
+  const badge = rankProps(progress.level);
   return (
     <HStack gap={4} align="center">
       <Stack gap={1} grow>
@@ -295,6 +305,8 @@ function DayHeader({ progress }: { readonly progress: ProgressResponse }): React
         <Text token="body-s" color="text/secondary">
           {goalLabel}
         </Text>
+        {/* Under the goal line. `sm` shows the stage name; the badge is `level.rank`. */}
+        <RankInsignia rank={badge.rank} pips={badge.pips} size="sm" />
       </Stack>
       <GoalRing
         value={progress.today.xp}
@@ -520,6 +532,7 @@ function HeaderSkeleton(): React.ReactElement {
       <Stack gap={2} grow>
         <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
         <TextSkeleton lineHeight={BODY_LINE} lines={2} gap={2} />
+        <Skeleton width="100%" height={RANK_ROW} />
       </Stack>
       <Skeleton width={GOAL_RING_SIZES.md} height={GOAL_RING_SIZES.md} borderRadius="pill" />
     </HStack>
