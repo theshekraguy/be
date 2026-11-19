@@ -207,6 +207,9 @@ export default function Home(): React.ReactElement {
       <Link href="/achievements" asChild>
         <Button variant="secondary" size="lg" label={t('home.achievements')} />
       </Link>
+      <Link href="/account" asChild>
+        <Button variant="plain" label={t('account.entry')} />
+      </Link>
     </HomeFrame>
   );
 }

@@ -201,6 +201,30 @@ export const bn = {
   'settings.deleteAccount': 'অ্যাকাউন্ট মুছে ফেলো',
   'settings.exportData': 'আমার ডেটা নামাও',
 
+  // ── account deletion & export (`03 ON-10`, T-058b) ──────────────────────────
+  'account.entry': 'অ্যাকাউন্ট ও ডেটা',
+  'account.title': 'অ্যাকাউন্ট ও ডেটা',
+  'account.exportTitle': 'আমার ডেটা নাও',
+  'account.exportLead': 'এই ফাইলে যা যা আছে',
+  'account.exportAction': 'আমার ডেটা নাও',
+  'account.section.progress': 'অগ্রগতি — XP, মুক্তা, স্ট্রিক, পাঠ, গাছ, অর্জন',
+  'account.section.cards': 'কার্ড — শেখা শব্দ আর রিভিউ',
+  'account.section.journal': 'শব্দের খাতা',
+  'account.section.notes': 'নোট',
+  'account.section.certificates': 'সার্টিফিকেট',
+  /** Byte length of the JSON the share sheet carries. Bangla digits via `learnerCopy`. */
+  'account.exportSize': 'আকার {{bytes}} বাইট',
+  'account.exportShareTitle': 'আমার ডেটা',
+  'account.deleteTitle': 'অ্যাকাউন্ট মুছে ফেলো',
+  'account.deleteBody':
+    'অ্যাকাউন্ট আর ব্যক্তিগত তথ্য মুছে যাবে। শেখার ইতিহাস থাকবে, কিন্তু তোমার পরিচয় ছাড়া। এটা আর ফেরানো যাবে না। এই ফোনটা নতুন অতিথি হয়ে শুরু করবে।',
+  /** `DELETE` is the API's literal (`DeletionRequest`), so it stays Latin in both languages. */
+  'account.confirmLabel': 'নিশ্চিত করতে ঠিক DELETE লিখো',
+  'account.reasonLabel': 'কারণ (না দিলেও চলবে)',
+  'account.reasonPlaceholder': 'চাইলে এক লাইনে বলো',
+  'account.reasonCount': '{{count}} / {{max}} অক্ষর',
+  'account.deleteAction': 'অ্যাকাউন্ট মুছে ফেলো',
+
   // ── a11y labels, which are learner-visible too (`04 §7`) ────────────────────
   'a11y.heartsRemaining': '{{count}}টা হার্ট বাকি আছে',
   'a11y.treeStage': 'গাছ {{stage}} নম্বর ধাপে',
