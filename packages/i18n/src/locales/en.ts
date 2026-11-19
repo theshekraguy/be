@@ -58,6 +58,16 @@ export const en: Record<BnKey, string> = {
   'lesson.gpEarned': 'You earned {{gp}} GP',
   'lesson.dailyGoal': "Today's goal: {{earned}} / {{target}} XP",
   'lesson.goHome': 'Go home',
+  /**
+   * TODO(copy): draft for the checkpoint block on the results screen (GQ25).
+   * The fail line must stay calm — it never says the learner failed.
+   */
+  'lesson.checkpointHeading': 'Unit checkpoint',
+  'lesson.checkpointScore': '{{n}}% right first time',
+  'lesson.checkpointPassed': 'Passed — on to the next unit',
+  'lesson.checkpointFirmUp': "Let's firm these up",
+  /** A repair lesson with no title in `translations`. `n` is that lesson's ordinal. */
+  'lesson.checkpointLesson': 'Lesson {{n}}',
   'lesson.unsupported': 'This question cannot be opened yet',
 
   // ── hearts ──────────────────────────────────────────────────────────────────

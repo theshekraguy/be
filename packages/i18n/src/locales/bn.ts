@@ -67,6 +67,16 @@ export const bn = {
   'lesson.dailyGoal': 'আজকের লক্ষ্য: {{earned}} / {{target}} XP',
   'lesson.goHome': 'বাড়িতে ফেরো',
   /**
+   * TODO(copy): draft for the checkpoint block on the results screen (GQ25).
+   * The fail line must stay calm — it never says the learner failed.
+   */
+  'lesson.checkpointHeading': 'ইউনিট চেকপয়েন্ট',
+  'lesson.checkpointScore': '{{n}}% প্রথম চেষ্টায় ঠিক',
+  'lesson.checkpointPassed': 'পাস! পরের ইউনিট তোমার',
+  'lesson.checkpointFirmUp': 'আরেকটু ঝালিয়ে নিই',
+  /** A repair lesson with no title in `translations`. `n` is that lesson's ordinal. */
+  'lesson.checkpointLesson': 'পাঠ {{n}}',
+  /**
    * A queued type this screen cannot draw. There is no skip: dropping it would
    * finish a lesson the server still counts as open (P37).
    */

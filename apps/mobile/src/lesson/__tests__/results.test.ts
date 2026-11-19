@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { feedbackKey, heartRowCount, nextStep, stageChanged } from '../results';
+import {
+  checkpointView,
+  feedbackKey,
+  heartRowCount,
+  nextStep,
+  stageChanged,
+  type CheckpointPath,
+} from '../results';
 
 const heartsOn = {
   hearts: 4,
@@ -61,5 +68,80 @@ describe('feedbackKey', () => {
     expect(feedbackKey(true, 'typo')).toBe('lesson.almost');
     expect(feedbackKey(true, 'spelling')).toBe('lesson.spellingNote');
     expect(feedbackKey(true, 'transliterated')).toBe('lesson.correct');
+  });
+});
+
+const path: CheckpointPath = {
+  units: [
+    {
+      lessons: [
+        { id: 'a', ordinal: 1, title: { bn: 'বাজার', en: 'The market' } },
+        { id: 'b', ordinal: 12, title: null },
+      ],
+    },
+    {
+      lessons: [{ id: 'c', ordinal: 3, title: { bn: 'নদী', en: 'The river' } }],
+    },
+  ],
+};
+
+describe('checkpointView', () => {
+  it('is absent for an ordinary lesson', () => {
+    expect(checkpointView(null, path, 'bn')).toBeNull();
+  });
+
+  it('shows the score and a pass, and offers no repair lessons', () => {
+    const view = checkpointView(
+      { scorePercent: 75, passed: true, repairLessonIds: ['a', 'b'] },
+      path,
+      'bn',
+    );
+    expect(view).toEqual({
+      heading: 'ইউনিট চেকপয়েন্ট',
+      scoreLabel: '৭৫% প্রথম চেষ্টায় ঠিক',
+      passed: true,
+      outcome: 'পাস! পরের ইউনিট তোমার',
+      repairs: [],
+    });
+  });
+
+  it('offers repair lessons in the given order, skipping an id the path lacks', () => {
+    const view = checkpointView(
+      { scorePercent: 50, passed: false, repairLessonIds: ['c', 'missing', 'a'] },
+      path,
+      'en',
+    );
+    expect(view).toEqual({
+      heading: 'Unit checkpoint',
+      scoreLabel: '50% right first time',
+      passed: false,
+      outcome: "Let's firm these up",
+      repairs: [
+        { lessonId: 'c', label: 'The river', href: '/lesson/c' },
+        { lessonId: 'a', label: 'The market', href: '/lesson/a' },
+      ],
+    });
+  });
+
+  it('falls back to the lesson ordinal when the title is null, in Bangla digits', () => {
+    const view = checkpointView(
+      { scorePercent: 0, passed: false, repairLessonIds: ['b', 'b'] },
+      path,
+      'bn',
+    );
+    expect(view?.scoreLabel).toBe('০% প্রথম চেষ্টায় ঠিক');
+    expect(view?.outcome).toBe('আরেকটু ঝালিয়ে নিই');
+    expect(view?.repairs).toEqual([{ lessonId: 'b', label: 'পাঠ ১২', href: '/lesson/b' }]);
+  });
+
+  it('shows the fail line with no buttons when the path has not loaded', () => {
+    const view = checkpointView(
+      { scorePercent: 40, passed: false, repairLessonIds: ['a'] },
+      null,
+      'en',
+    );
+    expect(view?.passed).toBe(false);
+    expect(view?.repairs).toEqual([]);
+    expect(view?.scoreLabel).toBe('40% right first time');
   });
 });

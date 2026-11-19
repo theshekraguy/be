@@ -16,7 +16,7 @@ import {
   Toast,
   useTheme,
 } from '@boro/ui';
-import { problemCodeKey, translate as t } from '@boro/i18n';
+import { DEFAULT_LOCALE, problemCodeKey, translate as t } from '@boro/i18n';
 import type {
   CompleteSessionRequest,
   CompleteSessionResponse,
@@ -31,6 +31,7 @@ import {
   completeSession,
   createSession,
   getAchievements,
+  getPath,
   newIdempotencyKey,
   submitAnswer,
 } from '../../src/api/client';
@@ -60,7 +61,14 @@ import {
   startQueue,
   type LessonQueue,
 } from '../../src/lesson/queue';
-import { feedbackKey, heartRowCount, nextStep, stageChanged } from '../../src/lesson/results';
+import {
+  checkpointView,
+  feedbackKey,
+  heartRowCount,
+  nextStep,
+  stageChanged,
+  type CheckpointView,
+} from '../../src/lesson/results';
 import { reviewErrorKey } from '../../src/review/session';
 
 /**
@@ -416,12 +424,28 @@ function AnswerFeedback({
 }
 
 function Results({ data }: { readonly data: CompleteSessionResponse }): React.ReactElement {
+  const checkpoint = data.checkpoint;
+  // Titles come from the same path query the map uses. Only a fail with repair
+  // ids needs them; a pass, or a lesson that is not a checkpoint, does not fetch.
+  // TODO(spec): GQ25 does not say what to show while that read is in flight or
+  // when it fails. The score and the calm line stay; a lesson is offered only
+  // once it can be named, so a failed read leaves no repair buttons.
+  const wantsRepairs =
+    checkpoint !== null && !checkpoint.passed && checkpoint.repairLessonIds.length > 0;
+  const path = useQuery({
+    queryKey: ['learn', 'path'],
+    queryFn: () => getPath(apiConfig()),
+    enabled: wantsRepairs,
+    retry: 1,
+  });
   const step = nextStep(data.nextSuggestion);
+  const view = checkpointView(checkpoint, path.data ?? null, DEFAULT_LOCALE);
   const tree = data.tree;
   return (
     <Card>
       <Stack gap={3}>
         <Text token="title-m">{t('lesson.complete')}</Text>
+        {view !== null ? <CheckpointBlock view={view} /> : null}
         <Text token="body-l">{learnerCopy('lesson.xpEarned', { xp: data.xp.total })}</Text>
         <Text token="body-l">{learnerCopy('lesson.pearlsEarned', { count: data.pearls })}</Text>
         <Text token="body-l">
@@ -449,6 +473,28 @@ function Results({ data }: { readonly data: CompleteSessionResponse }): React.Re
         </Link>
       </Stack>
     </Card>
+  );
+}
+
+/**
+ * Score and pass or fail, above the XP lines. Repair lessons are secondary;
+ * the next-step button below them stays the primary action (GQ25).
+ * A failed path read leaves this block without buttons — the path is not blocked.
+ */
+function CheckpointBlock({ view }: { readonly view: CheckpointView }): React.ReactElement {
+  return (
+    <Stack gap={3}>
+      <Text token="title-s" accessibilityRole="header">
+        {view.heading}
+      </Text>
+      <Text token="body-l">{view.scoreLabel}</Text>
+      <Text token="body-l">{view.outcome}</Text>
+      {view.repairs.map((item) => (
+        <Link key={item.lessonId} href={item.href as Href} asChild>
+          <Button variant="secondary" size="lg" label={item.label} />
+        </Link>
+      ))}
+    </Stack>
   );
 }
 
