@@ -23,6 +23,7 @@ import {
   MAX_TRUSTED_ELAPSED_MS,
   assertServerGraded,
   gradeItem,
+  mistakeWrite,
   parseOwnResponse,
   streakWrites,
   toEngineCard,
@@ -107,6 +108,7 @@ export class GradeService {
       localDate: today,
       tzOffsetMinutes: req.tzOffsetMinutes,
       idempotencyKey,
+      mistake: mistakeWrite(exercise, req, correct, graded.expected, atMs),
       newTreeSpecies: speciesForOrdinal(1),
       defaultGoalXp: dailyGoalXp('regular'),
       review: {

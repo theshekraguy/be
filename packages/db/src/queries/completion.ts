@@ -35,6 +35,7 @@ import {
 import { userProfiles, userSettings } from '../schema/identity.js';
 import { lessonProgress, lessonSessions, srsCards, srsReviews } from '../schema/learning.js';
 import { recordReview, type CardAfter, type ReviewToRecord } from './learn.js';
+import type { MistakeWrite } from './mistakes.js';
 
 export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -778,6 +779,8 @@ export interface GradeReviewArgs extends DayArgs {
   readonly idempotencyKey: string;
   readonly review: Omit<ReviewToRecord, 'cardId' | 'userId'>;
   readonly after: CardAfter;
+  /** `03 RV-2`: the Mistake Ledger write for this answer. */
+  readonly mistake?: MistakeWrite;
   /** Called inside the transaction with the day and whether a word joined a journal. */
   readonly decide: (day: DayState, newlyMatured: MaturedWord | null) => RewardWrites;
 }
@@ -806,6 +809,7 @@ export async function gradeReviewCard(
       tx as unknown as Database,
       { ...args.review, cardId: args.cardId, userId: args.userId },
       args.after,
+      args.mistake,
     );
 
     let newlyMatured: MaturedWord | null = null;

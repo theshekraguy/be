@@ -115,6 +115,13 @@ export { findLearnerCard, findLiveExercise } from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
 export { loadProgress } from './queries/progress.js';
+export { learnerMistakes, writeMistake } from './queries/mistakes.js';
+export type {
+  MistakeDecision,
+  MistakeRow,
+  MistakeRowState,
+  MistakeWrite,
+} from './queries/mistakes.js';
 export type { ForestTreeRow, JournalRow } from './queries/forest.js';
 export type { LearnerExport } from './queries/export.js';
 export {

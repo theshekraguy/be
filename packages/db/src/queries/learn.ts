@@ -12,6 +12,7 @@ import type { Database } from '../client.js';
 import { exercises, lessons, units } from '../schema/curriculum.js';
 import { heartsState } from '../schema/gamification.js';
 import { lessonSessions, srsCards, srsReviews } from '../schema/learning.js';
+import { writeMistake, type MistakeWrite } from './mistakes.js';
 
 export interface LessonRow {
   readonly id: string;
@@ -347,6 +348,8 @@ export async function recordReview(
   db: Database,
   review: ReviewToRecord,
   after: CardAfter,
+  /** `03 RV-2`: the ledger moves in the same transaction as the review it came from. */
+  mistake?: MistakeWrite,
 ): Promise<{ reviewId: string }> {
   return db.transaction(async (tx) => {
     const inserted = await tx
@@ -395,6 +398,9 @@ export async function recordReview(
         updatedAt: after.lastReviewAt,
       })
       .where(eq(srsCards.id, review.cardId));
+
+    if (mistake !== undefined)
+      await writeMistake(tx as unknown as Database, review.userId, mistake);
 
     return { reviewId };
   });

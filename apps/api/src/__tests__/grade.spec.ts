@@ -9,6 +9,7 @@ import {
   SEED_IDS,
   createDb,
   learnerCards,
+  learnerMistakes,
   learnerReviews,
   learnerRewardTotals,
   seedMvp,
@@ -223,6 +224,14 @@ describeDb('T-030b · POST /v1/review/cards/:id/grade', () => {
     expect(body.xpAwarded).toBe(0);
     expect(body.gpAwarded).toBe(1);
     expect(body.card.state).not.toBe('review');
+    // `03 RV-2`, I3: a review miss lands in the same Mistake Ledger as a lesson miss.
+    const ledger = await learnerMistakes(db, LEARNER);
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({
+      correctAnswer: 'a',
+      consecutiveCorrects: 0,
+      resolvedAt: null,
+    });
   });
 
   it('keeps every ledger equal to its rollup (11 §8.2)', async () => {

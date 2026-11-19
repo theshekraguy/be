@@ -1132,6 +1132,10 @@ CREATE INDEX mistakes_open_idx  ON mistakes (user_id, last_at DESC) WHERE resolv
 CREATE INDEX mistakes_skill_idx ON mistakes (user_id, skill_id)     WHERE resolved_at IS NULL;
 ```
 
+> **`mistakes.last_event_on date`** is added by `migrations/0012_mistake_last_event_on.sql`, not by the
+> SQL above (DBQ10, `§17`): the learner-local day of the last counted event, which the `03 RV-2` "≥ 1-day
+> spacing" needs.
+
 ### 7.4 Speech & pronunciation
 
 ```sql
@@ -2400,6 +2404,7 @@ found two things `§0` asserts that the DDL does not actually do.
 | **DBQ7** | **The Drizzle schema and the migration disagree on `skills.prerequisites`' default.** `0001_initial.sql` and `§4` above say `DEFAULT '{}'`; `packages/db/src/schema/curriculum.ts:197` says `.default([''])` — an array holding one empty string, which is not a uuid. Inserts through the migrated DB get the right default today, but anything that generates SQL from the Drizzle schema (a future `drizzle-kit generate`) would emit the wrong one. Found by T-030a's fixture, which now sets `prerequisites: []` explicitly. One-line fix; not made here (R3). | ✅ **Decided 2026-11-17 (founder):** fix it. **Done** — the Drizzle default is now `[]` |
 | **DBQ8** | **`streaks` has no column for the length a repair restores.** `07 §9.3` and `03 GM-4` restore `previousLengthForRepair + 1` within 48 h of a break, and the engine returns that value, but `§8` gave it nowhere to live — the first break would lose it and no repair could ever work. Found while building T-026's `complete`. | ✅ **Decided 2026-11-18 (founder): add it.** `0008_streak_repair_length.sql`, nullable `integer` with a `>= 0` CHECK. |
 | **DBQ9** | **A lesson session does not record its item queue.** Once `create` mixes due SRS cards into the lesson (`07 §5.2`), `answers` cannot check an item belongs to the session and `complete` cannot check every queued item was answered (P37). | ✅ **Decided 2026-11-18 — delegated to Claude (recommended default):** `0009_lesson_session_items.sql` adds `lesson_sessions.item_ids uuid[]`, written once at `create`. |
+| **DBQ10** | **The Mistake Ledger cannot check its exit spacing.** `03 RV-2`: an item leaves after "2 consecutive corrects at ≥ 1-day spacing"; `§7.3` stores the count but not when the last correct was. | ✅ **Decided 2026-11-19 — delegated to Claude (recommended default):** `0012_mistake_last_event_on.sql` adds `mistakes.last_event_on date`, the learner-local day of the last counted event (`24 §5` P58). |
 
 > **`uuidv7()` note, re-confirmed.** `§0`'s warning is correct: `select uuidv7()` still fails on
 > PostgreSQL 16.15 with `function uuidv7() does not exist`. The verification above was run on
