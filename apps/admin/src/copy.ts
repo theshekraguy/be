@@ -17,6 +17,8 @@ export const copy = {
   invalidInput: 'Enter a valid email and password.',
   /** TODO(spec): no copy is specified for any other failure. */
   unexpected: 'Something went wrong. Try again.',
+  /** TODO(spec): the brief says a generic failure offers a retry and does not name the button. */
+  retry: 'Try again',
   signOut: 'Sign out',
   /** TODO(spec): no loading copy is specified. */
   loading: 'Loading…',
@@ -30,6 +32,32 @@ export const copy = {
   learnersTitle: 'Learner support',
   contentTitle: 'Content status',
   auditTitle: 'Audit log',
+  auditActorId: 'Actor id',
+  auditAction: 'Action',
+  auditEntityType: 'Entity type',
+  auditEntityId: 'Entity id',
+  auditApply: 'Apply',
+  auditClear: 'Clear',
+  auditTime: 'Time',
+  /** TODO(spec): the column is entity type and id together; the header word is not given. */
+  auditEntity: 'Entity',
+  auditIp: 'IP',
+  auditLoadMore: 'Load more',
+  auditForbidden: "Your role can't read the audit log",
+  /** TODO(spec): the brief requires an empty-state line and does not give its words. */
+  auditEmpty: 'No audit entries.',
+  /** TODO(spec): the brief requires a field error for a non-UUID id and does not give its words. */
+  auditInvalidId: 'Enter a valid id.',
+  /** TODO(spec): the brief says a row expands and does not name the control. */
+  auditExpand: 'Show before and after',
+  auditCollapse: 'Hide before and after',
+  auditBefore: 'Before',
+  auditAfter: 'After',
+  /**
+   * TODO(spec): the brief uses this for a null before/after side. A null actor,
+   * entity or IP uses it too, so a blank cell is not mistaken for a missing render.
+   */
+  auditNone: '—',
   tasks: {
     words: 'T-071',
     quality: 'T-072',

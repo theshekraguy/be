@@ -48,7 +48,7 @@ describe('signed-in layout', () => {
     expect(await screen.findByText(copy.unexpected)).toBeTruthy();
   });
 
-  it('shows the signed-in roles and each placeholder', async () => {
+  it('shows the signed-in roles and each screen', async () => {
     stubMe(meResponse(['owner', 'content_editor']));
     const { router } = renderAdmin('/');
 
@@ -58,7 +58,13 @@ describe('signed-in layout', () => {
     for (const screenDef of SCREENS) {
       fireEvent.click(screen.getByRole('link', { name: new RegExp(screenDef.title) }));
       expect(await screen.findByRole('heading', { name: screenDef.title })).toBeTruthy();
-      expect(screen.getByText(builtBy(screenDef.task))).toBeTruthy();
+      // `/audit` is the real screen. The stub has no audit rows, so it shows the
+      // generic failure instead of the placeholder line.
+      if (screenDef.to === '/audit') {
+        expect(await screen.findByText(copy.unexpected)).toBeTruthy();
+      } else {
+        expect(screen.getByText(builtBy(screenDef.task))).toBeTruthy();
+      }
       await router.navigate({ to: '/' });
       expect(await screen.findByRole('heading', { name: copy.dashboardTitle })).toBeTruthy();
     }

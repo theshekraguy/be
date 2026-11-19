@@ -131,14 +131,17 @@ export function DashboardPage(): ReactNode {
       <Text token="title-l" accessibilityRole="header">
         {copy.dashboardTitle}
       </Text>
+      {/* `/audit` is built. The other cards still name the task that builds them. */}
       {SCREENS.map((screen) => (
         <Link key={screen.to} to={screen.to} style={{ textDecoration: 'none' }}>
           <Card>
             <Stack gap={2}>
               <Text token="title-s">{screen.title}</Text>
-              <Text token="body-s" color="text/secondary">
-                {builtBy(screen.task)}
-              </Text>
+              {screen.to === '/audit' ? null : (
+                <Text token="body-s" color="text/secondary">
+                  {builtBy(screen.task)}
+                </Text>
+              )}
             </Stack>
           </Card>
         </Link>

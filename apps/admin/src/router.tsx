@@ -6,6 +6,7 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router';
+import { AuditPage } from './AuditPage';
 import {
   DashboardPage,
   LoginPage,
@@ -40,15 +41,17 @@ const dashboardRoute = createRoute({
   component: DashboardPage,
 });
 
-const screenRoutes = SCREENS.map((screen) =>
-  createRoute({
+const screenRoutes = SCREENS.map((screen) => {
+  // The other four screens are still placeholders. `/audit` is this task.
+  const Placeholder = function ScreenPlaceholder() {
+    return <PlaceholderPage title={screen.title} task={screen.task} />;
+  };
+  return createRoute({
     getParentRoute: () => signedInRoute,
     path: screen.to,
-    component: function ScreenPlaceholder() {
-      return <PlaceholderPage title={screen.title} task={screen.task} />;
-    },
-  }),
-);
+    component: screen.to === '/audit' ? AuditPage : Placeholder,
+  });
+});
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
