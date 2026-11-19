@@ -1,5 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { duration, layout, moment, radius, spring, type SemanticToken } from '@boro/tokens';
+import {
+  duration,
+  layout,
+  moment,
+  opacity,
+  radius,
+  spring,
+  type SemanticToken,
+} from '@boro/tokens';
 import type { BnKey } from '@boro/i18n';
 import Animated, {
   useAnimatedStyle,
@@ -181,7 +189,7 @@ export function OptionChip({
             backgroundColor: theme.colors[skin.fill],
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: state === 'disabled' ? 0.5 : 1,
+            opacity: state === 'disabled' ? opacity.disabled : 1,
           },
           faceStyle,
         ]}

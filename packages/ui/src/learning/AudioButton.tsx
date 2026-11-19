@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { duration, layout, radius } from '@boro/tokens';
+import { duration, layout, opacity, radius } from '@boro/tokens';
 import type { BnKey } from '@boro/i18n';
 import Animated, {
   cancelAnimation,
@@ -207,7 +207,7 @@ export function AudioButton({
           borderWidth: 1,
           borderColor: theme.colors[border],
           backgroundColor: theme.colors[fill],
-          opacity: locked ? 0.5 : 1,
+          opacity: locked ? opacity.disabled : 1,
         }}
       >
         <Icon name={phase === 'error' ? 'close' : 'speaker'} size="sm" color={text} />

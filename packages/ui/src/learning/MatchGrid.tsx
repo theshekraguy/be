@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { layout, radius } from '@boro/tokens';
+import { layout, opacity, radius } from '@boro/tokens';
 import type { BnKey } from '@boro/i18n';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { spaceAt } from '../primitives/Box.js';
@@ -71,7 +71,7 @@ function MatchCell({
           borderWidth: 1,
           borderColor: theme.colors[state === 'idle' ? 'border/strong' : 'brand/text'],
           backgroundColor: theme.colors[state === 'idle' ? 'bg/surface' : 'brand/tint'],
-          opacity: disabled && state !== 'paired' ? 0.5 : 1,
+          opacity: disabled && state !== 'paired' ? opacity.disabled : 1,
         }}
       >
         <HStack gap={2} align="center">

@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { ActivityIndicator, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import {
   layout,
+  opacity,
   radius,
   spring,
   type HapticToken,
@@ -120,7 +121,7 @@ export function Button({
       borderRadius: variant === 'slab' || variant === 'primary' ? radius.pill : radius.md,
       ...(skin.fill !== null ? { backgroundColor: theme.colors[skin.fill] } : {}),
       ...(skin.border !== null ? { borderWidth: 1, borderColor: theme.colors[skin.border] } : {}),
-      opacity: inert ? 0.5 : 1,
+      opacity: inert ? opacity.disabled : 1,
     }),
     [dims.height, variant, skin.fill, skin.border, theme.colors, inert],
   );

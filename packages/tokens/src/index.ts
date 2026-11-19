@@ -23,6 +23,8 @@ export type { FontWeight, FontFamilyName } from './fontFaces.js';
 export { space, layout, radius, elevation, breakpoints } from './space.js';
 export type { SpaceStep, RadiusToken, ElevationToken, Breakpoint } from './space.js';
 
+export { opacity } from './opacity.js';
+
 export { LITE_MODE, PERF_BUDGET } from './perf.js';
 
 export { spring, duration, easing, moment, haptics } from './motion.js';

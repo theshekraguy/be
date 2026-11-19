@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { layout, radius } from '@boro/tokens';
+import { layout, opacity, radius } from '@boro/tokens';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { spaceAt } from '../primitives/Box.js';
 import { Pressable } from '../primitives/Pressable.js';
@@ -53,7 +53,7 @@ export function WordTile({
           backgroundColor: theme.colors[placed ? 'brand/tint' : 'bg/surface'],
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: disabled ? 0.5 : 1,
+          opacity: disabled ? opacity.disabled : 1,
         }}
       >
         <Text token="label-l" color={placed ? 'brand/text' : 'text/primary'}>

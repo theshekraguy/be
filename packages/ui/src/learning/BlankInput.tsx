@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
-import { layout, textStyle } from '@boro/tokens';
+import { layout, opacity, textStyle } from '@boro/tokens';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { spaceAt } from '../primitives/Box.js';
 import { Stack } from '../primitives/Stack.js';
@@ -100,7 +100,7 @@ export function BlankInput({
           flexDirection: 'row',
           flexWrap: 'wrap',
           alignItems: 'center',
-          opacity: disabled ? 0.5 : 1,
+          opacity: disabled ? opacity.disabled : 1,
         }}
       >
         <Part text={before} testID="blank-before" />

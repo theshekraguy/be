@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { layout, radius } from '@boro/tokens';
+import { layout, opacity, radius } from '@boro/tokens';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { spaceAt } from '../primitives/Box.js';
 import { Pressable } from '../primitives/Pressable.js';
@@ -178,7 +178,7 @@ export function SpanPicker({
         wrap
         align="center"
         testID="span-sentence"
-        style={{ opacity: disabled ? 0.5 : 1 }}
+        style={{ opacity: disabled ? opacity.disabled : 1 }}
       >
         {tokens.map((token, index) => {
           const selected = selection !== null && index >= selection.lo && index <= selection.hi;
