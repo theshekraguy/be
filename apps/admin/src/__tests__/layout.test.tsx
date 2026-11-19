@@ -58,9 +58,9 @@ describe('signed-in layout', () => {
     for (const screenDef of SCREENS) {
       fireEvent.click(screen.getByRole('link', { name: new RegExp(screenDef.title) }));
       expect(await screen.findByRole('heading', { name: screenDef.title })).toBeTruthy();
-      // `/audit` is the real screen. The stub has no audit rows, so it shows the
-      // generic failure instead of the placeholder line.
-      if (screenDef.to === '/audit') {
+      // `/audit` and `/content` are the real screens. The stub has no rows for
+      // them, so each shows the generic failure instead of the placeholder line.
+      if (screenDef.to === '/audit' || screenDef.to === '/content') {
         expect(await screen.findByText(copy.unexpected)).toBeTruthy();
       } else {
         expect(screen.getByText(builtBy(screenDef.task))).toBeTruthy();
