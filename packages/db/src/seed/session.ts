@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { exercises, lessons } from '../schema/curriculum.js';
-import { treeWordJournal, trees } from '../schema/gamification.js';
+import { streaks, treeWordJournal, trees } from '../schema/gamification.js';
 import { users } from '../schema/identity.js';
 import { seedReviewSense } from './review.js';
 
@@ -217,4 +217,27 @@ export async function seedJournal(
     });
   }
   return { treeId, wordIds };
+}
+
+/** Sets a learner's streak row directly — for streak display tests (P55). */
+export async function seedStreak(
+  db: Database,
+  userId: string,
+  s: {
+    readonly currentLength: number;
+    readonly longestLength: number;
+    readonly lastActiveDate: string;
+    readonly freezesHeld?: number;
+  },
+): Promise<void> {
+  const values = {
+    currentLength: s.currentLength,
+    longestLength: s.longestLength,
+    lastActiveDate: s.lastActiveDate,
+    freezesHeld: s.freezesHeld ?? 0,
+  };
+  await db
+    .insert(streaks)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: streaks.userId, set: values });
 }
