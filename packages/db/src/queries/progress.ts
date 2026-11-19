@@ -21,7 +21,12 @@ export async function loadProgress(
     .from(userXpDaily)
     .where(and(eq(userXpDaily.userId, userId), eq(userXpDaily.localDate, localDate)));
   const [profile] = await db
-    .select({ goalXp: userProfiles.dailyGoalXp })
+    .select({
+      goalXp: userProfiles.dailyGoalXp,
+      band: userProfiles.band,
+      subLevel: userProfiles.subLevel,
+      thetaOverall: userProfiles.thetaOverall,
+    })
     .from(userProfiles)
     .where(eq(userProfiles.userId, userId));
   const [streak] = await db.select().from(streaks).where(eq(streaks.userId, userId));
@@ -67,5 +72,9 @@ export async function loadProgress(
     totalXp: Number(totals?.total ?? 0),
     dueReviews: due?.n ?? 0,
     nextLessonId: await findNextLesson(db, userId),
+    level:
+      profile === undefined
+        ? null
+        : { band: profile.band, subLevel: profile.subLevel, thetaOverall: profile.thetaOverall },
   };
 }

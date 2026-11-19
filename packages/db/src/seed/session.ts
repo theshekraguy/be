@@ -9,7 +9,7 @@ import { desc, eq } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { exercises, lessons } from '../schema/curriculum.js';
 import { streaks, treeWordJournal, trees } from '../schema/gamification.js';
-import { users } from '../schema/identity.js';
+import { userProfiles, users } from '../schema/identity.js';
 import { lessonProgress } from '../schema/learning.js';
 import { translations } from '../schema/translations.js';
 import { seedReviewSense } from './review.js';
@@ -242,6 +242,18 @@ export async function seedStreak(
     .insert(streaks)
     .values({ userId, ...values })
     .onConflictDoUpdate({ target: streaks.userId, set: values });
+}
+
+/** Sets a learner's band and sub-level directly — for rank display tests (AQ17). */
+export async function seedLevel(
+  db: Database,
+  userId: string,
+  l: { readonly band: 'beginner' | 'medium' | 'advanced'; readonly subLevel: number },
+): Promise<void> {
+  await db
+    .update(userProfiles)
+    .set({ band: l.band, subLevel: l.subLevel })
+    .where(eq(userProfiles.userId, userId));
 }
 
 /** Marks a lesson finished once for a learner — for path tests. */

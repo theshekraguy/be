@@ -23,6 +23,7 @@ export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
 export {
   seedJournal,
   seedLessonCompleted,
+  seedLevel,
   seedLiveLesson,
   seedStreak,
   seedTitle,
