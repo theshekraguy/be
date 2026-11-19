@@ -7,6 +7,8 @@ import {
   AdminContentListResponse,
   AdminMeResponse,
   AuditListResponse,
+  LearnerDetail,
+  LearnerSearchResponse,
   AuthResponse,
   SetContentStatusResponse,
 } from '@boro/schemas';
@@ -31,6 +33,7 @@ import { hashPassword } from '../modules/auth/password.js';
 import { AdminAuditController } from '../modules/admin/admin-audit.controller.js';
 import { AdminAuthController } from '../modules/admin/admin-auth.controller.js';
 import { AdminContentController } from '../modules/admin/admin-content.controller.js';
+import { AdminLearnersController } from '../modules/admin/admin-learners.controller.js';
 import { AdminGuard, AdminRoles } from '../modules/admin/admin.guard.js';
 import { AdminService } from '../modules/admin/admin.service.js';
 import { ADMIN_SERVICE } from '../modules/admin/admin.tokens.js';
@@ -71,6 +74,7 @@ async function build(db: Database, secret: string | null): Promise<NestFastifyAp
       AdminAuthController,
       AdminAuditController,
       AdminContentController,
+      AdminLearnersController,
       ProbeController,
     ],
     providers: [
@@ -451,6 +455,98 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
       const rc = cookieOf(await login((await admin('readonly')).email));
       expect((await get('/v1/admin/content?kind=exam', rc)).statusCode).toBe(422);
       expect((await get('/v1/admin/content?kind=lesson', null)).statusCode).toBe(401);
+    });
+  });
+
+  describe('GET /v1/admin/learners (AQ25)', () => {
+    async function learner(): Promise<{ id: string; email: string }> {
+      const email = `Learner-${randomUUID()}@Example.com`;
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/auth/register',
+        remoteAddress: nextIp(),
+        headers: { 'content-type': 'application/json' },
+        payload: {
+          email,
+          password: 'a-good-password',
+          displayName: 'রহিম',
+          deviceInstallId: randomUUID(),
+        },
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      return { id: AuthResponse.parse(res.json()).user.id, email };
+    }
+
+    it('finds a learner by email or id, masks the email in results, and audits without the query', async () => {
+      const l = await learner();
+      const support = await admin('support');
+      const sc = cookieOf(await login(support.email));
+
+      const byEmail = LearnerSearchResponse.parse(
+        (await get(`/v1/admin/learners?q=${encodeURIComponent(l.email.toLowerCase())}`, sc)).json(),
+      );
+      expect(byEmail.data.map((h) => h.id)).toEqual([l.id]);
+      expect(byEmail.data[0]?.emailMasked).toBe('l***@example.com');
+      expect(JSON.stringify(byEmail)).not.toContain(l.email.toLowerCase());
+
+      const byId = LearnerSearchResponse.parse(
+        (await get(`/v1/admin/learners?q=${l.id}`, sc)).json(),
+      );
+      expect(byId.data.map((h) => h.displayName)).toEqual(['রহিম']);
+
+      const trail = await listAudit(db, support.userId);
+      expect(trail.map((e) => e.action).filter((a) => a === 'learner.search')).toHaveLength(2);
+      const rows = AuditListResponse.parse(
+        (
+          await get(
+            `/v1/admin/audit?actorId=${support.userId}&action=learner.search`,
+            cookieOf(await login((await admin('owner')).email)),
+          )
+        ).json(),
+      );
+      expect(rows.data.map((e) => e.after)).toEqual([
+        { match: 'id', results: 1 },
+        { match: 'email', results: 1 },
+      ]);
+      expect(JSON.stringify(rows)).not.toContain('example.com');
+    });
+
+    it('shows one learner, audited against them; 404 for nobody', async () => {
+      const l = await learner();
+      const support = await admin('support');
+      const sc = cookieOf(await login(support.email));
+      const detail = await get(`/v1/admin/learners/${l.id}`, sc);
+      expect(detail.statusCode, detail.body).toBe(200);
+      expect(LearnerDetail.parse(detail.json())).toMatchObject({
+        id: l.id,
+        email: l.email.toLowerCase(),
+        isGuest: false,
+        status: 'active',
+        level: { band: 'beginner', subLevel: 1 },
+        totals: { xp: 0, pearls: 0, lessonsCompleted: 0, openMistakes: 0 },
+        streak: { current: 0, longest: 0, lastActiveDate: null },
+        forest: { trees: 0, maturedWords: 0 },
+      });
+      const views = AuditListResponse.parse(
+        (
+          await get(
+            `/v1/admin/audit?entityId=${l.id}&action=learner.view`,
+            cookieOf(await login((await admin('owner')).email)),
+          )
+        ).json(),
+      );
+      expect(views.data.map((e) => e.actorId)).toEqual([support.userId]);
+      expect((await get(`/v1/admin/learners/${randomUUID()}`, sc)).statusCode).toBe(404);
+    });
+
+    it('is support and admin only, and refuses a one-letter search', async () => {
+      const ac = cookieOf(await login((await admin('analyst')).email));
+      const ec = cookieOf(await login((await admin('content_editor')).email));
+      expect((await get('/v1/admin/learners?q=ab', ac)).statusCode).toBe(403);
+      expect((await get('/v1/admin/learners?q=ab', ec)).statusCode).toBe(403);
+      const adm = cookieOf(await login((await admin('admin')).email));
+      expect((await get('/v1/admin/learners?q=ab', adm)).statusCode).toBe(200);
+      expect((await get('/v1/admin/learners?q=a', adm)).statusCode).toBe(422);
     });
   });
 

@@ -5,6 +5,9 @@ import {
   findAdminById,
   insertAudit,
   pageAudit,
+  findLearners,
+  loadLearnerSummary,
+  type LearnerMatch,
   listContent as listContentRows,
   setContentStatus as setContentStatusRow,
   type AdminRole,
@@ -19,6 +22,8 @@ import {
   type AdminContentListQuery,
   type AuditQuery,
   type SetContentStatusRequest,
+  LearnerDetail,
+  LearnerSearchResponse,
 } from '@boro/schemas';
 import {
   AppError,
@@ -152,6 +157,87 @@ export class AdminService {
     });
   }
 
+  /**
+   * Finds learners for support (AQ25): a UUID matches the id, an `@` the email (exact,
+   * case-insensitive), anything else a username prefix. At most 20. The search is
+   * audited by KIND and match count — the query itself is never stored, so the log
+   * holds no email or name someone typed.
+   */
+  async searchLearners(
+    admin: AuthenticatedAdmin,
+    q: string,
+    meta: RequestMeta,
+  ): Promise<LearnerSearchResponse> {
+    this.secret();
+    const match: LearnerMatch = Uuid.safeParse(q).success
+      ? 'id'
+      : q.includes('@')
+        ? 'email'
+        : 'username';
+    const rows = await findLearners(this.db, { match, value: q, limit: 20 });
+    await insertAudit(this.db, {
+      actorId: admin.userId,
+      action: 'learner.search',
+      after: { match, results: rows.length },
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+    });
+    return LearnerSearchResponse.parse({
+      data: rows.map((r) => ({
+        id: r.id,
+        displayName: r.displayName,
+        username: r.username,
+        emailMasked: maskEmail(r.email),
+        isGuest: r.isGuest,
+        status: r.status,
+        createdAt: new Date(r.createdAt).toISOString(),
+        lastActiveAt: r.lastActiveAt === null ? null : new Date(r.lastActiveAt).toISOString(),
+      })),
+    });
+  }
+
+  /** One learner's standing (AQ25). Every view is audited against that learner. */
+  async learnerDetail(
+    admin: AuthenticatedAdmin,
+    userId: string,
+    meta: RequestMeta,
+  ): Promise<LearnerDetail> {
+    this.secret();
+    const s = await loadLearnerSummary(this.db, userId);
+    if (s === null) throw new NotFoundError('NOT_FOUND', { meta: { userId } });
+    await insertAudit(this.db, {
+      actorId: admin.userId,
+      action: 'learner.view',
+      entityType: 'user',
+      entityId: userId,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+    });
+    return LearnerDetail.parse({
+      id: s.id,
+      displayName: s.displayName,
+      username: s.username,
+      email: s.email,
+      isGuest: s.isGuest,
+      status: s.status,
+      createdAt: new Date(s.createdAt).toISOString(),
+      lastActiveAt: s.lastActiveAt === null ? null : new Date(s.lastActiveAt).toISOString(),
+      level: { band: s.band, subLevel: s.subLevel },
+      totals: {
+        xp: s.xp,
+        pearls: s.pearls,
+        lessonsCompleted: s.lessonsCompleted,
+        openMistakes: s.openMistakes,
+      },
+      streak: {
+        current: s.streakCurrent,
+        longest: s.streakLongest,
+        lastActiveDate: s.streakLastActiveDate,
+      },
+      forest: { trees: s.trees, maturedWords: s.maturedWords },
+    });
+  }
+
   async audit(q: AuditQuery): Promise<AuditListResponse> {
     this.secret();
     const after = q.cursor === undefined ? null : decodeKeysetCursor(q.cursor);
@@ -273,4 +359,15 @@ function decodeKeysetCursor(raw: string): { at: string; id: string } {
     // fall through
   }
   throw new AppError('VALIDATION_FAILED', { detail: 'cursor is not a keyset cursor' });
+}
+
+/**
+ * `a***@example.com` (AQ25): the first character and the domain — enough for "is this
+ * your address?", not enough to read it off a list.
+ */
+export function maskEmail(email: string | null): string | null {
+  if (email === null) return null;
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return '***';
+  return `${email.slice(0, 1)}***${email.slice(at)}`;
 }
