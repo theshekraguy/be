@@ -20,7 +20,12 @@ export {
   setLearnerReviewContext,
 } from './seed/review.js';
 export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
-export { seedLiveLesson, seedTypedLesson, setAccountCreatedAt } from './seed/session.js';
+export {
+  seedJournal,
+  seedLiveLesson,
+  seedTypedLesson,
+  setAccountCreatedAt,
+} from './seed/session.js';
 export {
   bumpSessionCounters,
   cardTargets,
@@ -107,6 +112,8 @@ export type {
 } from './queries/completion.js';
 export { findLearnerCard, findLiveExercise } from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
+export { listJournal, loadForest } from './queries/forest.js';
+export type { ForestTreeRow, JournalRow } from './queries/forest.js';
 export type { LearnerExport } from './queries/export.js';
 export {
   achievementSnapshot,
