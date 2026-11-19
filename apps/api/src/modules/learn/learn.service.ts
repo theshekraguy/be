@@ -16,6 +16,7 @@ import {
   deriveRating,
   heartsEnabled,
   localDate,
+  mistakeStep,
   nextRefillAt,
   newCard,
   reviewSlotCount,
@@ -69,6 +70,7 @@ import {
   type ExerciseRow,
   type HeartsRow,
   type LessonRow,
+  type MistakeWrite,
   type SessionRow,
   type StreakRow,
 } from '@boro/db';
@@ -263,6 +265,7 @@ export class LearnService {
         learningSteps: result.card.learningSteps,
         maturedNow: result.maturedNow,
       },
+      mistakeWrite(row, req, correct, graded.expected, reviewedAtMs),
     );
 
     let heartsState = hearts.state;
@@ -817,6 +820,31 @@ const SESSION_TTL_MS = 6 * 60 * 60 * 1000;
  * item is already far past any real answer, and an uncapped value feeds the rating.
  */
 export const MAX_TRUSTED_ELAPSED_MS = 600_000;
+
+/**
+ * `03 RV-2` (P58): what one graded answer writes to the Mistake Ledger — the one path
+ * for a lesson answer and a review grade (I3). The day is the learner's, from the
+ * offset sent with this answer (CLAUDE.md §5); the rule is the engine's.
+ */
+export function mistakeWrite(
+  item: { readonly id: string; readonly skillId: string | null; readonly wordId: string | null },
+  req: { readonly answer: unknown; readonly tzOffsetMinutes: number },
+  correct: boolean,
+  expected: string | readonly string[],
+  atMs: number,
+): MistakeWrite {
+  const today = localDate(atMs, req.tzOffsetMinutes);
+  return {
+    exerciseId: item.id,
+    skillId: item.skillId,
+    wordId: item.wordId,
+    givenAnswer: req.answer,
+    correctAnswer: expected,
+    localDate: today,
+    at: new Date(atMs).toISOString(),
+    decide: (prev) => mistakeStep(prev, correct, today),
+  };
+}
 
 /** Refuses, before any write, a type `gradeAnswer` does not grade (T-027 / T-028 add more). */
 export function assertServerGraded(type: string, itemId: string): void {

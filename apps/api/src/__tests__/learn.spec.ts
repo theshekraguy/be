@@ -18,6 +18,7 @@ import {
   createLessonSession,
   findOpenSession,
   learnerCards,
+  learnerMistakes,
   learnerRewardTotals,
   learnerReviews,
   saveHeartsState,
@@ -352,6 +353,59 @@ describeDb('T-008 · one exercise end to end', () => {
       const body = SubmitAnswerResponse.parse(res.json());
       expect(body.correct).toBe(false);
       expect(body.expected).toBe('a');
+    });
+
+    it('collects a miss in the Mistake Ledger once, even when the answer is replayed (RV-2)', async () => {
+      const session = await createSession();
+      const url = `/v1/learn/lesson-sessions/${session.sessionId}/answers`;
+      const key = '2a2a2a2a-2a2a-4a2a-8a2a-2a2a2a2a2a2a';
+      const payload = answerBody('b');
+      await app.inject({ method: 'POST', url, headers: headers(key), payload });
+      await app.inject({ method: 'POST', url, headers: headers(key), payload });
+
+      const rows = await learnerMistakes(db, LEARNER);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        exerciseId: SEED_IDS.exercise,
+        givenAnswer: { kind: 'option', optionId: 'b' },
+        correctAnswer: 'a',
+        occurrences: 1,
+        consecutiveCorrects: 0,
+        resolvedAt: null,
+      });
+      expect(rows[0]?.lastEventOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('does not count the same-day re-ask toward leaving the ledger (P58)', async () => {
+      const session = await createSession();
+      const url = `/v1/learn/lesson-sessions/${session.sessionId}/answers`;
+      await app.inject({
+        method: 'POST',
+        url,
+        headers: headers('2b2b2b2b-2b2b-4b2b-8b2b-2b2b2b2b2b2b'),
+        payload: answerBody('b'),
+      });
+      await app.inject({
+        method: 'POST',
+        url,
+        headers: headers('2c2c2c2c-2c2c-4c2c-8c2c-2c2c2c2c2c2c'),
+        payload: { ...answerBody('a'), attemptNo: 2 },
+      });
+
+      const rows = await learnerMistakes(db, LEARNER);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ consecutiveCorrects: 0, resolvedAt: null });
+    });
+
+    it('writes nothing to the ledger for a correct first answer', async () => {
+      const session = await createSession();
+      await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${session.sessionId}/answers`,
+        headers: headers('2d2d2d2d-2d2d-4d2d-8d2d-2d2d2d2d2d2d'),
+        payload: answerBody('a'),
+      });
+      expect(await learnerMistakes(db, LEARNER)).toEqual([]);
     });
 
     it('appends the review and derives the card, in that order (CLAUDE.md §5)', async () => {

@@ -51,6 +51,7 @@ export interface GradableExercise {
   readonly answerKey: unknown;
   readonly senseId: string | null;
   readonly skillId: string | null;
+  readonly wordId: string | null;
   readonly medianElapsedMs: number | null;
 }
 
@@ -67,6 +68,7 @@ export async function findLiveExercise(
       answerKey: exercises.answerKey,
       senseId: exercises.senseId,
       skillId: exercises.skillId,
+      wordId: exercises.wordId,
       medianElapsedMs: exercises.medianElapsedMs,
     })
     .from(exercises)

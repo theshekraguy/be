@@ -491,6 +491,8 @@ export const mistakes = pgTable(
     firstAt: timestamp('first_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     lastAt: timestamp('last_at', { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true, mode: 'string' }),
+    /** `0012`, DBQ10: the learner-local day of the last counted event (`03 RV-2` spacing). */
+    lastEventOn: date('last_event_on', { mode: 'string' }),
   },
   (table) => [
     index('mistakes_skill_id_fk_idx').using(

@@ -252,3 +252,12 @@ export const REVIEW_TYPES_MATURE = [
   'write_sentence',
   'speak_answer',
 ] as const;
+
+/**
+ * `03 RV-2`: an item leaves the Mistake Ledger after 2 consecutive corrects at
+ * ≥ 1-day spacing. Spacing is in the learner's local days (`24 §5` P58).
+ */
+export const MISTAKE_LEDGER = {
+  resolveAfterCorrects: 2,
+  minDaysBetween: 1,
+} as const;

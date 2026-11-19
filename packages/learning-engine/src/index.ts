@@ -19,6 +19,7 @@ export {
   C,
   FOREST_SCORE,
   GP_WEIGHTS,
+  MISTAKE_LEDGER,
   PEARL_COSTS,
   PEARLS,
   QUEST_METRICS,
@@ -66,6 +67,7 @@ export type {
 export { defaultMedian, deriveRating, ratingFor, thresholds } from './srs/rating.js';
 export type { ResponseThresholds } from './srs/rating.js';
 export { MATURITY_INTERVAL_DAYS, checkMaturity, l1ScaffoldingWithdrawn } from './srs/maturity.js';
+export { mistakeStep, type MistakeState, type MistakeStep } from './srs/mistakes.js';
 export {
   DIRECTION_ORDER,
   DIRECTION_TYPES,
