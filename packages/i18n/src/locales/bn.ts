@@ -193,6 +193,11 @@ export const bn = {
   'onboarding.goal.regular': 'নিয়মিত — ১০ মিনিট',
   'onboarding.goal.serious': 'সিরিয়াস — ২০ মিনিট',
   'onboarding.goal.intense': 'জোরেশোরে — ৩০ মিনিট',
+  /** Same word as `lesson.next`. */
+  'onboarding.next': 'পরবর্তী',
+  'onboarding.done': 'হয়ে গেছে',
+  /** TODO(spec): the brief asks for a back affordance and does not name its label. */
+  'onboarding.back': 'ফিরে যাও',
 
   // ── placement (`20 §6.2`: honest about the Beginner ceiling) ─────────────────
   'placement.title': 'তোমার লেভেল দেখে নিই',

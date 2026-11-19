@@ -161,6 +161,10 @@ export const en: Record<BnKey, string> = {
   'onboarding.goal.regular': 'Regular — 10 minutes',
   'onboarding.goal.serious': 'Serious — 20 minutes',
   'onboarding.goal.intense': 'Intense — 30 minutes',
+  'onboarding.next': 'Next',
+  'onboarding.done': 'Done',
+  /** TODO(spec): the brief asks for a back affordance and does not name its label. */
+  'onboarding.back': 'Back',
 
   // ── placement ───────────────────────────────────────────────────────────────
   'placement.title': "Let's find your level",

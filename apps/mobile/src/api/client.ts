@@ -30,6 +30,7 @@ import {
   Problem,
   ProgressResponse,
   ReviewQueueResponse,
+  SessionUser,
   SubmitAnswerResponse,
   TokenPair,
   type ClaimChestRequest,
@@ -38,6 +39,7 @@ import {
   type DeletionRequest,
   type GradeCardRequest,
   type GuestStartRequest,
+  type OnboardingRequest,
   type RefreshRequest,
   type SubmitAnswerRequest,
 } from '@boro/schemas';
@@ -338,6 +340,28 @@ export function completeSession(
     body,
     parse: (v) => CompleteSessionResponse.parse(v),
     idempotencyKey,
+  });
+}
+
+/** `GET /v1/me`. The signed-in learner, including whether onboarding is done. */
+export function getMe(cfg: ApiConfig): Promise<SessionUser> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/me',
+    parse: (value) => SessionUser.parse(value),
+  });
+}
+
+/**
+ * `POST /v1/me/onboarding`. No idempotency key: nothing is awarded, and sending
+ * it again overwrites both answers (AQ18). Online-only in v0.1 — a guest start
+ * already needs the network — so there is no outbox entry (I2).
+ */
+export function postOnboarding(cfg: ApiConfig, body: OnboardingRequest): Promise<SessionUser> {
+  return asLearner(cfg, {
+    path: '/v1/me/onboarding',
+    body,
+    parse: (value) => SessionUser.parse(value),
   });
 }
 

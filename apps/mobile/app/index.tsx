@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Link, useFocusEffect, type Href } from 'expo-router';
+import { Link, Redirect, useFocusEffect, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { typography } from '@boro/tokens';
 import {
@@ -30,6 +30,7 @@ import { apiConfig } from '../src/api/config';
 import {
   claimChest,
   getForest,
+  getMe,
   getProgress,
   getQuestsToday,
   newIdempotencyKey,
@@ -48,6 +49,7 @@ import {
   showStreakHint,
   streakFlame,
 } from '../src/home/state';
+import { onboardingGate } from '../src/onboarding/gate';
 import { reviewErrorKey } from '../src/review/session';
 
 const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
@@ -63,9 +65,22 @@ const PERCENT = 100;
  *
  * The chest claim mints one idempotency key when the tap happens and holds it
  * with that body across retries. The key is never minted inside the mutation.
+ *
+ * A learner who has not finished onboarding is sent there before this paints.
+ * A failed `/v1/me` is not: they can onboard later, and lessons stay reachable.
  */
 export default function Home(): React.ReactElement {
   const tzOffsetMinutes = -new Date().getTimezoneOffset();
+
+  const me = useQuery({
+    queryKey: ['me'],
+    queryFn: () => getMe(apiConfig()),
+    retry: 1,
+  });
+  const gate = onboardingGate({
+    status: me.status,
+    onboardingComplete: me.data?.onboardingComplete,
+  });
 
   const progress = useQuery({
     queryKey: ['me', 'progress', tzOffsetMinutes],
@@ -132,6 +147,12 @@ export default function Home(): React.ReactElement {
     if (isPending || claimBodyRef.current === null || claimKeyRef.current === null) return;
     mutate();
   }, [isPending, mutate]);
+
+  // TODO(spec): the achievement and account links are omitted while this read is
+  // in flight, so a tap cannot skip onboarding. The brief only says to show the
+  // existing skeleton. A failed read falls through to home.
+  if (gate === 'onboard') return <Redirect href="/onboarding" />;
+  if (gate === 'loading') return <HomeSkeleton />;
 
   return (
     <HomeFrame>
@@ -477,6 +498,19 @@ function ProblemCard({
         <Button label={t('error.retry')} onPress={onRetry} />
       </Stack>
     </Card>
+  );
+}
+
+/** The same blocks home shows while its reads are still pending. No links. */
+function HomeSkeleton(): React.ReactElement {
+  return (
+    <HomeFrame>
+      <HeaderSkeleton />
+      <ContinueSkeleton />
+      <CardSkeleton lines={2} />
+      <TreeSkeleton />
+      <CardSkeleton lines={3} />
+    </HomeFrame>
   );
 }
 
