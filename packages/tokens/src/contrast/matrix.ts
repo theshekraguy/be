@@ -103,6 +103,47 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     bg: semantic.light['bg/surface'],
     min: WCAG.AA_NORMAL,
   },
+  // Badge rings. Bronze and silver are non-text UI (the tier), so 3:1 against
+  // the surface they are drawn on and the page beside the stroke. Gold is the
+  // reward gold: light text on it stays below AA, dark text clears it.
+  {
+    name: 'badge bronze vs surface, light',
+    fg: semantic.light['badge/bronze'],
+    bg: semantic.light['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'badge bronze vs page, light',
+    fg: semantic.light['badge/bronze'],
+    bg: semantic.light['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'badge silver vs surface, light',
+    fg: semantic.light['badge/silver'],
+    bg: semantic.light['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'badge silver vs page, light',
+    fg: semantic.light['badge/silver'],
+    bg: semantic.light['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'dark text on badge gold, light',
+    fg: semantic.light['text/on-gold'],
+    bg: semantic.light['badge/gold'],
+    min: WCAG.AA_NORMAL,
+  },
+  {
+    name: 'white on badge gold, light',
+    fg: palette.silver[0],
+    bg: semantic.light['badge/gold'],
+    min: WCAG.AA_NORMAL,
+    expectFail: true,
+    note: 'gold ring is a stroke; text sits beside it (04 §3.4)',
+  },
 
   // Success / danger
   {
@@ -236,6 +277,52 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     fg: semantic.dark['reward/text'],
     bg: semantic.dark['bg/surface'],
     min: WCAG.AA_NORMAL,
+  },
+  {
+    name: 'badge bronze vs surface, dark',
+    fg: semantic.dark['badge/bronze'],
+    bg: semantic.dark['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'badge bronze vs page, dark',
+    fg: semantic.dark['badge/bronze'],
+    bg: semantic.dark['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'badge silver vs surface, dark',
+    fg: semantic.dark['badge/silver'],
+    bg: semantic.dark['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'badge silver vs page, dark',
+    fg: semantic.dark['badge/silver'],
+    bg: semantic.dark['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'dark text on badge gold, dark',
+    fg: semantic.dark['text/on-gold'],
+    bg: semantic.dark['badge/gold'],
+    min: WCAG.AA_NORMAL,
+  },
+  {
+    name: 'white on badge gold, dark',
+    fg: palette.silver[0],
+    bg: semantic.dark['badge/gold'],
+    min: WCAG.AA_NORMAL,
+    expectFail: true,
+    note: 'gold ring is a stroke; text sits beside it (04 §3.4)',
+  },
+  {
+    name: 'body text on badge gold, dark',
+    fg: semantic.dark['text/primary'],
+    bg: semantic.dark['badge/gold'],
+    min: WCAG.AA_NORMAL,
+    expectFail: true,
+    note: 'the dark theme body colour is also too light to sit on the gold ring',
   },
   {
     name: 'premium text on surface, dark',

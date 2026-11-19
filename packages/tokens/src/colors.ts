@@ -122,6 +122,21 @@ export const semantic = {
     'brand/vivid': palette.teal[500],
     'reward/fill': palette.gold[500],
     'reward/text': palette.gold[700],
+    /**
+     * Medal rings (`03 GM-10` generic frames). A stroke around the badge; the
+     * label sits beside it, on `bg/surface`.
+     *
+     * Bronze is `gold.800` (8.23:1 on white) and silver is `silver.500` (3.54:1
+     * on white, 3.37:1 on `bg/page`). Both clear the 3:1 non-text floor
+     * (WCAG 1.4.11) against the surface and the page, so the tier reads with
+     * no glyph on the ring. Gold reuses `reward/fill` (`gold.500`). White on
+     * that step is 1.79:1, under AA (`04 §3.4`), so the ring carries no text.
+     * `text/on-gold` is 9.48:1 and is the colour for anything that does sit
+     * on the gold.
+     */
+    'badge/bronze': palette.gold[800],
+    'badge/silver': palette.silver[500],
+    'badge/gold': palette.gold[500],
     /** DSQ4: white text on success. kelp.600 is 4.43:1 and is not a white-text step. */
     'success/fill': palette.kelp[700],
     'success/text': palette.kelp[700],
@@ -154,6 +169,17 @@ export const semantic = {
     'brand/vivid': palette.teal[300],
     'reward/fill': palette.gold[400],
     'reward/text': palette.gold[300],
+    /**
+     * Medal rings on Meghna. Bronze is `gold.600` (6.15:1 on `bg/surface`,
+     * 6.79:1 on `bg/page`): the light-theme bronze, `gold.800`, is 2.07:1 on
+     * this surface and drops out. Silver is `silver.300` (10.70:1 on
+     * `bg/surface`). Gold reuses `reward/fill` (`gold.400`). White on it is
+     * 1.70:1 and `text/primary` is 1.50:1, so the ring stays glyph-free.
+     * `text/on-gold` is 10.03:1.
+     */
+    'badge/bronze': palette.gold[600],
+    'badge/silver': palette.silver[300],
+    'badge/gold': palette.gold[400],
     'success/fill': palette.kelp[400],
     'success/text': palette.kelp[300],
     'success/tint': 'rgba(40,199,111,0.14)',

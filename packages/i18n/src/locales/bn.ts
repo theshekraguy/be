@@ -132,6 +132,7 @@ export const bn = {
   'home.questDone': 'হয়ে গেছে',
   'home.claimChest': 'সিন্দুক খোলো',
   'home.chestOpened': 'সিন্দুক খোলা হয়েছে',
+  'home.achievements': 'অর্জন',
 
   // ── ranks (`04 §1.2.2`) ─────────────────────────────────────────────────────
   'rank.jatka': 'জাটকা',
@@ -206,6 +207,11 @@ export const bn = {
   'a11y.playAudio': 'শব্দটা শোনো',
   'a11y.recordAnswer': 'উত্তর বলো',
   // `03 GM-10` — the 20 v0.1 achievements (T-039). bn descriptions await the I6 read.
+  'achievement.locked': 'এখনো লক',
+  'achievement.unlocked': 'অর্জন খুলেছে',
+  /** Spoken with the title, on the toast and on the badge. */
+  'achievement.unlockedNamed': 'অর্জন খুলেছে, {{title}}',
+  'achievement.badgeLabel': '{{title}} এবং {{status}}',
   'achievement.first-catch.title': 'প্রথম ধরা',
   'achievement.first-catch.desc': 'প্রথম পাঠ শেষ করো',
   'achievement.net-full.title': 'জাল ভরা',

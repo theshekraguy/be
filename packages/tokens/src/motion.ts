@@ -26,6 +26,14 @@ export const duration = {
   slow: 400,
   /** Forest sway loop period. */
   ambient: 2400,
+  /**
+   * How long a toast stays before it dismisses itself (`04 §6` Toast).
+   * The steps above are animation lengths — `slow` is 400 ms, too short to
+   * read a title — and `ambient` is a loop period. Four seconds is long
+   * enough for "Achievement unlocked" plus a Bangla title, then it gets out
+   * of the way. A tap dismisses it sooner.
+   */
+  toastDismiss: 4000,
 } as const;
 export type DurationToken = keyof typeof duration;
 

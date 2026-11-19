@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { learnerCopy } from '../copy';
+import { learnerCopy, learnerDate } from '../copy';
 
 describe('learnerCopy', () => {
   it('uses Bangla digits for the default locale', () => {
@@ -7,5 +7,11 @@ describe('learnerCopy', () => {
     expect(learnerCopy('lesson.dailyGoal', { earned: 8, target: 20 })).toBe(
       'আজকের লক্ষ্য: ৮ / ২০ XP',
     );
+  });
+});
+
+describe('learnerDate', () => {
+  it('uses the Bangla calendar and Bangla digits', () => {
+    expect(learnerDate('2026-11-11T18:30:00.000Z')).toBe('১১ নভেম্বর ২০২৬');
   });
 });

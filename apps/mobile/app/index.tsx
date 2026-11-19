@@ -58,8 +58,8 @@ const PERCENT = 100;
 
 /**
  * Home (`01 §5`): streak, the daily goal, the next lesson, what is due, the
- * growing tree, and today's three quests. Each read stands alone, so one failure
- * does not blank the others.
+ * growing tree, and today's three quests, then a link to achievements. Each
+ * read stands alone, so one failure does not blank the others.
  *
  * The chest claim mints one idempotency key when the tap happens and holds it
  * with that body across retries. The key is never minted inside the mutation.
@@ -203,6 +203,10 @@ export default function Home(): React.ReactElement {
           />
         )}
       </QuerySlot>
+
+      <Link href="/achievements" asChild>
+        <Button variant="secondary" size="lg" label={t('home.achievements')} />
+      </Link>
     </HomeFrame>
   );
 }
