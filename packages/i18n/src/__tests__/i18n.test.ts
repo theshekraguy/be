@@ -187,6 +187,7 @@ describe('problem code localisation — the client half of I1', () => {
   it('gives the codes a learner actually meets their own copy', () => {
     for (const code of [
       'OUT_OF_HEARTS',
+      'MISTAKE_NOT_FOUND',
       'LESSON_LOCKED',
       'CREDENTIALS_INVALID',
       'RATE_LIMITED',

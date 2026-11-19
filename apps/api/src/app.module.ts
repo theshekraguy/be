@@ -7,8 +7,10 @@ import { LearnService } from './modules/learn/learn.service.js';
 import { LEARN_SERVICE } from './modules/learn/learn.tokens.js';
 import { ReviewController } from './modules/review/review.controller.js';
 import { ReviewService } from './modules/review/review.service.js';
-import { GRADE_SERVICE, REVIEW_SERVICE } from './modules/review/review.tokens.js';
+import { GRADE_SERVICE, MISTAKES_SERVICE, REVIEW_SERVICE } from './modules/review/review.tokens.js';
 import { GradeService } from './modules/review/grade.service.js';
+import { MistakesController } from './modules/review/mistakes.controller.js';
+import { MistakesService } from './modules/review/mistakes.service.js';
 import { QuestsController } from './modules/quests/quests.controller.js';
 import { AchievementsController } from './modules/achievements/achievements.controller.js';
 import { BillingController } from './modules/billing/billing.controller.js';
@@ -59,6 +61,7 @@ export class AppModule {
         MeController,
         LearnController,
         ReviewController,
+        MistakesController,
         QuestsController,
         AchievementsController,
         BillingController,
@@ -140,6 +143,15 @@ export class AppModule {
               achievements,
             ),
           inject: [DATABASE, ACHIEVEMENTS_SERVICE],
+        },
+        {
+          provide: MISTAKES_SERVICE,
+          useFactory: (db: Database): MistakesService =>
+            new MistakesService(
+              db,
+              systemClock(() => Date.now()),
+            ),
+          inject: [DATABASE],
         },
         {
           provide: REVIEW_SERVICE,

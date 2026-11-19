@@ -260,4 +260,6 @@ export const REVIEW_TYPES_MATURE = [
 export const MISTAKE_LEDGER = {
   resolveAfterCorrects: 2,
   minDaysBetween: 1,
+  /** `02 §8.2`: a user-initiated retry quiz is 10 of the learner's own errors. */
+  retryQuizSize: 10,
 } as const;

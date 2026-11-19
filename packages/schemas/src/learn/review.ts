@@ -6,9 +6,10 @@ import {
   LocalisedText,
   SkillKey,
   Uuid,
+  paginated,
 } from '../common/primitives.js';
 import { Exercise } from '../content/exercise.js';
-import { MatchKind, SrsUpdate, SubmitAnswerRequest } from './session.js';
+import { MatchKind, QueueItem, SrsUpdate, SubmitAnswerRequest } from './session.js';
 
 /** SRS review queue and the Mistake Ledger — `05 §4.4`, `07 §2.6`, `03 RV-2`. */
 
@@ -105,6 +106,34 @@ export const MistakeGroup = z.object({
   count: z.number().int().positive(),
   mistakes: z.array(Mistake),
 });
+
+/** `GET /v1/review/mistakes` — open rows, newest first (`03 RV-2`). */
+export const MistakeListResponse = paginated(Mistake);
+export type MistakeListResponse = z.infer<typeof MistakeListResponse>;
+
+/**
+ * `GET /v1/review/mistakes/retry` — up to 10 open mistakes as a queue (`02 §8.2`).
+ * The answer key is not on `QueueItem`.
+ */
+export const MistakeRetryResponse = z.object({
+  items: z.array(QueueItem),
+});
+export type MistakeRetryResponse = z.infer<typeof MistakeRetryResponse>;
+
+/**
+ * `POST /v1/review/mistakes/{exerciseId}/answer`. No XP, GP, pearls, hearts or
+ * streak in v0.1 — the answer is still a review of the card (I3). `expected` is
+ * present only when the answer was wrong, as on `SubmitAnswerResponse`.
+ */
+export const MistakeAnswerResponse = z.object({
+  correct: z.boolean(),
+  matchKind: MatchKind,
+  expected: z.union([z.string(), z.array(z.string())]).optional(),
+  srsUpdate: SrsUpdate,
+  consecutiveCorrects: z.number().int().min(0),
+  resolved: z.boolean(),
+});
+export type MistakeAnswerResponse = z.infer<typeof MistakeAnswerResponse>;
 
 /** `02 §6.6` / `20 §3.2`: typed, pasted and tap-to-gloss capture only in v0.1. */
 export const CaptureWordRequest = z.object({
