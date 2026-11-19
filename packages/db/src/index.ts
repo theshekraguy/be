@@ -106,6 +106,8 @@ export type {
   StreakRow,
 } from './queries/completion.js';
 export { findLearnerCard, findLiveExercise } from './queries/grade.js';
+export { exportLearnerData } from './queries/export.js';
+export type { LearnerExport } from './queries/export.js';
 export {
   achievementSnapshot,
   listAchievements,

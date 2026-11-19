@@ -7,6 +7,7 @@ import { systemClock, C } from '@boro/learning-engine';
 import {
   AuthResponse,
   CompleteSessionResponse,
+  ExportBundle,
   CreateSessionResponse,
   SubmitAnswerResponse,
 } from '@boro/schemas';
@@ -36,7 +37,7 @@ import { MemoryIdempotencyStore } from '../common/interceptors/memory-idempotenc
 import { LearnController } from '../modules/learn/learn.controller.js';
 import { LearnService } from '../modules/learn/learn.service.js';
 import { LEARN_SERVICE } from '../modules/learn/learn.tokens.js';
-import { AuthController } from '../modules/auth/auth.controller.js';
+import { AuthController, MeController } from '../modules/auth/auth.controller.js';
 import { AuthGuard, OptionalAuthGuard } from '../modules/auth/auth.guard.js';
 import { AuthService } from '../modules/auth/auth.service.js';
 import { AUTH_SERVICE } from '../modules/auth/auth.tokens.js';
@@ -83,7 +84,7 @@ if (DATABASE_URL === undefined) {
 
 async function buildApp(db: Database): Promise<NestFastifyApplication> {
   @Module({
-    controllers: [AuthController, LearnController],
+    controllers: [AuthController, MeController, LearnController],
     providers: [
       {
         provide: AUTH_SERVICE,
@@ -1139,6 +1140,71 @@ describeDb('T-008 · one exercise end to end', () => {
       expect(done.statusCode, done.body).toBe(200);
       // Five items right, five mistakes along the way: no perfect bonus.
       expect(CompleteSessionResponse.parse(done.json()).xp.perfect).toBe(0);
+    });
+  });
+
+  describe('GET /v1/me/export (T-058)', () => {
+    it("exports the learner's own progress as the ExportBundle contract", async () => {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/v1/learn/lesson-sessions',
+        headers: headers(randomUUID()),
+        payload: {
+          lessonId: SEED_IDS.completableLesson,
+          mode: 'normal',
+          clientStartedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+        },
+      });
+      const { sessionId } = CreateSessionResponse.parse(created.json());
+      await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/answers`,
+        headers: headers(randomUUID()),
+        payload: { ...answerBody('a'), itemId: SEED_IDS.completableExercise },
+      });
+      await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/complete`,
+        headers: headers(randomUUID()),
+        payload: {
+          clientCompletedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+          answers: [
+            {
+              itemId: SEED_IDS.completableExercise,
+              correct: true,
+              attempts: 1,
+              elapsedMs: 2400,
+              skillKey: 'vocabulary',
+            },
+          ],
+        },
+      });
+
+      const res = await app.inject({ method: 'GET', url: '/v1/me/export', headers: headers() });
+      expect(res.statusCode, res.body).toBe(200);
+      const bundle = ExportBundle.parse(res.json());
+      expect(bundle.account).toMatchObject({ id: LEARNER, isGuest: true, email: null });
+      expect(bundle.progress.totalXp).toBe(27);
+      expect(bundle.progress.lessons).toHaveLength(1);
+      expect(bundle.progress.trees).toHaveLength(1);
+      expect(bundle.srsCards[0]?.lemma).toBe('hilsa');
+      expect(bundle.notes).toEqual([]);
+    });
+
+    it('refuses a format v0.1 does not export', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/v1/me/export?format=csv',
+        headers: headers(),
+      });
+      expect(res.statusCode).toBe(422);
+    });
+
+    it('is 401 with no token', async () => {
+      const res = await app.inject({ method: 'GET', url: '/v1/me/export' });
+      expect(res.statusCode).toBe(401);
     });
   });
 });
