@@ -1,7 +1,6 @@
 import {
   DEFAULT_SRS,
   MISTAKE_LEDGER,
-  SERVER_GRADED_TYPES,
   deriveRating,
   scheduleCard,
   thresholds,
@@ -27,6 +26,7 @@ import {
   type Database,
 } from '@boro/db';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
+import { CLIENT_RENDERED_TYPES } from '../learn/clientTypes.js';
 import {
   MAX_TRUSTED_ELAPSED_MS,
   assertServerGraded,
@@ -85,7 +85,7 @@ export class MistakesService {
     const rows = await listRetryMistakes(this.db, {
       userId,
       limit: MISTAKE_LEDGER.retryQuizSize,
-      types: SERVER_GRADED_TYPES,
+      types: CLIENT_RENDERED_TYPES,
     });
     return parseOwnResponse(MistakeRetryResponse, {
       items: rows.map((row, position) => ({

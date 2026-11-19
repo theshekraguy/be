@@ -1,6 +1,5 @@
 import {
   DEFAULT_SRS,
-  SERVER_GRADED_TYPES,
   expectedOf,
   gradeAnswer,
   isProductionAnswer,
@@ -79,13 +78,14 @@ import { ZodError, type ZodType } from 'zod';
 import { loadServableDue } from '../review/servable-due.js';
 import type { AchievementsService } from '../achievements/achievements.service.js';
 import { unlockAfterReward } from '../achievements/unlock.js';
+import { CLIENT_RENDERED_TYPES } from './clientTypes.js';
 
 /**
- * Exercise types `answers` can grade today. A due card whose chosen exercise is
- * not in this list is left out of the queue: an item the server cannot score
- * would block `complete`. T-027 and T-028 extend the list.
+ * Exercise types a lesson may serve: graded by the engine AND rendered by the app. A
+ * due card whose chosen exercise is not in this list is left out of the queue — an
+ * item the phone cannot draw or the server cannot score would block `complete`.
  */
-const LESSON_GRADABLE_TYPES: readonly string[] = SERVER_GRADED_TYPES;
+const LESSON_GRADABLE_TYPES: readonly string[] = CLIENT_RENDERED_TYPES;
 
 /**
  * The lesson session — ring 2.

@@ -134,6 +134,12 @@ export const C = {
      * `in`/`on`), so 1- and 2-code-point targets must match exactly.
      */
     shortAnswerMinChars: 3,
+    /**
+     * `07 §3.2` `error_correct`: the tapped span must overlap the mistake's span by at
+     * least this much — measured as intersection over union (GQ24), so tapping the
+     * whole sentence does not "find" a one-word mistake.
+     */
+    errorSpanMinOverlap: 0.6,
   },
 } as const;
 

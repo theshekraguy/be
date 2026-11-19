@@ -1,4 +1,5 @@
-import { exactMatch } from './fuzzy.js';
+import { C } from '../constants.js';
+import { exactMatch, fuzzyMatch } from './fuzzy.js';
 import type { MatchResult } from './types.js';
 
 /**
@@ -9,13 +10,22 @@ import type { MatchResult } from './types.js';
  * depend on `@boro/schemas`, and ring 2 passes its parsed DTOs straight in.
  */
 
-/** What the app can render AND this function can grade. T-028 extends it. */
+/**
+ * Every type this function grades: the ten v0.1 types (`20 §6.1`) minus the
+ * speaking/writing ones v0.1 does not author. Which of these a CLIENT can render is a
+ * separate list in ring 2 — grading a type is not the same as serving it.
+ */
 export const SERVER_GRADED_TYPES = [
   'mcq_text',
   'mcq_audio',
   'match_pairs',
   'tap_build',
   'fill_blank',
+  'type_translate_en',
+  'dictation',
+  'word_form',
+  'error_correct',
+  'mnemonic_recall',
 ] as const;
 export type ServerGradedType = (typeof SERVER_GRADED_TYPES)[number];
 
@@ -28,12 +38,21 @@ export type GradableAnswer =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'sequence'; readonly tokenIds: readonly string[] }
   | { readonly kind: 'pairs'; readonly pairs: Readonly<Record<string, string>> }
+  | { readonly kind: 'span_and_text'; readonly span: Span; readonly text: string }
   | { readonly kind: string };
+
+/** A half-open character range `[start, end)` in the exercise's sentence. */
+export interface Span {
+  readonly start: number;
+  readonly end: number;
+}
 
 export interface GradableKey {
   readonly correct: string | readonly string[];
   readonly alternates?: readonly (string | readonly string[])[];
   readonly pairs?: Readonly<Record<string, string>>;
+  /** `error_correct`: where the mistake is. */
+  readonly span?: Span;
 }
 
 export interface GradableItem {
@@ -89,6 +108,30 @@ export function gradeAnswer(
       if (text === undefined) return WRONG;
       return exactMatch(text, strings(key));
     }
+    case 'word_form': {
+      // Normalised exact: the FORM is the skill, so "goed" for "went" is not a typo.
+      if (answer.kind !== 'text' || !('text' in answer)) return WRONG;
+      return exactMatch(answer.text, strings(key));
+    }
+    case 'type_translate_en':
+    case 'dictation':
+    case 'mnemonic_recall': {
+      // Fuzzy (`07 §3.3`): a typo is correct, maps to HARD and costs no heart.
+      // `normalizeEn` already drops terminal punctuation, which is what makes
+      // dictation "punctuation-lenient" (`02 §5.2`).
+      if (answer.kind !== 'text' || !('text' in answer)) return WRONG;
+      return fuzzyMatch(answer.text, strings(key));
+    }
+    case 'error_correct': {
+      // Find the mistake AND fix it (`07 §3.2`): the tapped span must overlap the
+      // key's, and the typed replacement must fuzzy-match the correction.
+      if (answer.kind !== 'span_and_text' || !('span' in answer) || key.span === undefined) {
+        return WRONG;
+      }
+      if (spanOverlap(answer.span, key.span) < C.scoring.errorSpanMinOverlap) return WRONG;
+      const fixed = fuzzyMatch(answer.text, strings(key));
+      return fixed.ok ? fixed : WRONG;
+    }
     default:
       return null;
   }
@@ -103,7 +146,22 @@ export function isProductionAnswer(
   answer: GradableAnswer,
   productionTypes: readonly string[],
 ): boolean {
-  return productionTypes.includes(item.type) && answer.kind === 'text';
+  return (
+    productionTypes.includes(item.type) &&
+    (answer.kind === 'text' || answer.kind === 'span_and_text')
+  );
+}
+
+/**
+ * Intersection over union of two half-open spans, 0..1 (GQ24). An empty or inverted
+ * span overlaps nothing.
+ */
+export function spanOverlap(a: Span, b: Span): number {
+  const lenA = Math.max(0, a.end - a.start);
+  const lenB = Math.max(0, b.end - b.start);
+  if (lenA === 0 || lenB === 0) return 0;
+  const inter = Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
+  return inter / (lenA + lenB - inter);
 }
 
 /** What to reveal after a miss (`05 §4.4`): the key's primary answer. */

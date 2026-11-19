@@ -6,7 +6,9 @@ import {
   gradeAnswer,
   isProductionAnswer,
   isServerGraded,
+  spanOverlap,
 } from '../grade.js';
+import { C } from '../../constants.js';
 
 const PROD = ['fill_blank', 'type_translate_en'];
 
@@ -83,9 +85,67 @@ describe('gradeAnswer — 07 §3.2', () => {
     );
   });
 
+  it('word_form: normalised exact — a wrong form is wrong, not a typo', () => {
+    const key = { correct: 'went', alternates: [] };
+    const item = { type: 'word_form' };
+    expect(gradeAnswer(item, { kind: 'text', text: ' Went.' }, key)).toMatchObject({
+      ok: true,
+      kind: 'exact',
+    });
+    expect(gradeAnswer(item, { kind: 'text', text: 'wenr' }, key)?.ok).toBe(false);
+    expect(gradeAnswer(item, { kind: 'text', text: 'goed' }, key)?.ok).toBe(false);
+    expect(gradeAnswer(item, { kind: 'option', optionId: 'went' }, key)?.ok).toBe(false);
+  });
+
+  it('type_translate_en, dictation, mnemonic_recall: fuzzy — a slip is a correct typo', () => {
+    for (const type of ['type_translate_en', 'dictation', 'mnemonic_recall']) {
+      const key = { correct: 'I am going to the market', alternates: ["I'm going to the market"] };
+      expect(
+        gradeAnswer({ type }, { kind: 'text', text: "I'm going to the market." }, key),
+      ).toMatchObject({ ok: true, kind: 'exact' });
+      expect(
+        gradeAnswer({ type }, { kind: 'text', text: 'I am going to the markte' }, key),
+      ).toMatchObject({ ok: true, kind: 'typo', corrected: 'I am going to the market' });
+      expect(gradeAnswer({ type }, { kind: 'text', text: 'I went home' }, key)?.ok).toBe(false);
+      expect(gradeAnswer({ type }, { kind: 'option', optionId: 'x' }, key)?.ok).toBe(false);
+    }
+  });
+
+  it('dictation is punctuation-lenient', () => {
+    const key = { correct: 'Where is the bus stop?' };
+    expect(
+      gradeAnswer({ type: 'dictation' }, { kind: 'text', text: 'where is the bus stop' }, key),
+    ).toMatchObject({ ok: true, kind: 'exact' });
+  });
+
+  it('error_correct: the right span (≥ 60% overlap) AND a matching fix', () => {
+    // "He go to school." — the mistake is "go" at [3, 5).
+    const key = { correct: 'goes', alternates: [], span: { start: 3, end: 5 } };
+    const item = { type: 'error_correct' };
+    const answer = (start: number, end: number, text: string) => ({
+      kind: 'span_and_text' as const,
+      span: { start, end },
+      text,
+    });
+    expect(gradeAnswer(item, answer(3, 5, 'goes'), key)).toMatchObject({ ok: true, kind: 'exact' });
+    // A slightly wide tap still finds it: [3, 6) over [3, 5) is 2/3.
+    expect(gradeAnswer(item, answer(3, 6, 'goes'), key)?.ok).toBe(true);
+    // Tapping the whole sentence does not.
+    expect(gradeAnswer(item, answer(0, 16, 'goes'), key)?.ok).toBe(false);
+    // The right place with the wrong fix is wrong; a typo in the fix is a typo.
+    expect(gradeAnswer(item, answer(3, 5, 'went'), key)?.ok).toBe(false);
+    expect(gradeAnswer(item, answer(3, 5, 'goess'), key)).toMatchObject({ ok: true, kind: 'typo' });
+    // The wrong place, however good the fix.
+    expect(gradeAnswer(item, answer(6, 8, 'goes'), key)?.ok).toBe(false);
+    // No span in the key, or a plain text answer: wrong, never a throw.
+    expect(gradeAnswer(item, answer(3, 5, 'goes'), { correct: 'goes' })?.ok).toBe(false);
+    expect(gradeAnswer(item, { kind: 'text', text: 'goes' }, key)?.ok).toBe(false);
+  });
+
   it('refuses a type it does not grade, rather than guessing', () => {
     expect(gradeAnswer({ type: 'speak_repeat' }, { kind: 'skipped' }, { correct: 'x' })).toBeNull();
-    expect(isServerGraded('dictation')).toBe(false);
+    expect(isServerGraded('sentence_transform')).toBe(false);
+    expect(isServerGraded('dictation')).toBe(true);
     expect(SERVER_GRADED_TYPES.every(isServerGraded)).toBe(true);
   });
 
@@ -103,7 +163,46 @@ describe('gradeAnswer — 07 §3.2', () => {
   });
 });
 
+describe('spanOverlap — GQ24 (intersection over union)', () => {
+  const span = fc
+    .tuple(fc.nat({ max: 200 }), fc.nat({ max: 200 }))
+    .map(([a, b]) => ({ start: Math.min(a, b), end: Math.max(a, b) }));
+
+  it('is symmetric, within 0..1, and 1 only for the same non-empty span', () => {
+    fc.assert(
+      fc.property(span, span, (a, b) => {
+        const o = spanOverlap(a, b);
+        expect(o).toBe(spanOverlap(b, a));
+        expect(o).toBeGreaterThanOrEqual(0);
+        expect(o).toBeLessThanOrEqual(1);
+        if (o === 1) expect(a).toEqual(b);
+      }),
+    );
+  });
+
+  it('gives an empty, inverted or disjoint span no overlap', () => {
+    expect(spanOverlap({ start: 3, end: 3 }, { start: 3, end: 5 })).toBe(0);
+    expect(spanOverlap({ start: 5, end: 3 }, { start: 3, end: 5 })).toBe(0);
+    expect(spanOverlap({ start: 0, end: 2 }, { start: 2, end: 4 })).toBe(0);
+  });
+
+  it('a span that swallows the mistake plus more than its own length falls under the bar', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 20 }), fc.integer({ min: 0, max: 100 }), (len, at) => {
+        const key = { start: at, end: at + len };
+        const wide = { start: at, end: at + len * 2 };
+        expect(spanOverlap(wide, key)).toBeLessThan(C.scoring.errorSpanMinOverlap);
+      }),
+    );
+  });
+});
+
 describe('isProductionAnswer — 07 §2.2', () => {
+  it('counts an error_correct fix as production', () => {
+    const answer = { kind: 'span_and_text', span: { start: 0, end: 1 }, text: 'x' };
+    expect(isProductionAnswer({ type: 'error_correct' }, answer, ['error_correct'])).toBe(true);
+  });
+
   it('counts a typed fill_blank as production and a tapped chip as not', () => {
     expect(isProductionAnswer({ type: 'fill_blank' }, { kind: 'text', text: 'x' }, PROD)).toBe(
       true,

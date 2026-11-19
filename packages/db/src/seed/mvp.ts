@@ -23,8 +23,8 @@ export const SEED_IDS = {
   unit: '01932000-0000-7000-8000-000000000002',
   lesson: '01932000-0000-7000-8000-000000000003',
   exercise: '01932000-0000-7000-8000-000000000004',
-  /** A second item, deliberately NOT mcq_text, so the unsupported-type path is
-   *  reachable in tests until T-027 adds the other exercise components. */
+  /** A second item of a type the engine does NOT grade (`sentence_transform`), so the
+   *  unsupported-type path stays reachable in tests. */
   unsupportedExercise: '01932000-0000-7000-8000-000000000007',
   /**
    * A second lesson whose only item is `mcq_text`, so a session on it can be
@@ -202,17 +202,18 @@ export async function seedMvp(db: Database): Promise<SeedResult> {
     .values({
       id: SEED_IDS.unsupportedExercise,
       lessonId: SEED_IDS.lesson,
-      type: 'type_translate_en',
+      type: 'sentence_transform',
       ordinal: 2,
       payload: {
-        skillKey: 'vocabulary',
-        prompt: { bn: 'ইংরেজিতে লেখো', en: 'Write it in English' },
-        sourceBn: 'ইলিশ',
+        skillKey: 'grammar',
+        prompt: { bn: 'প্রশ্ন বানাও', en: 'Make it a question' },
+        sentence: 'Hilsa is a fish.',
+        transform: 'statement_to_question',
       },
       answerKey: {
         exerciseId: SEED_IDS.unsupportedExercise,
-        type: 'type_translate_en',
-        correct: 'hilsa',
+        type: 'sentence_transform',
+        correct: 'Is hilsa a fish?',
         alternates: [],
       },
       wordId: SEED_IDS.word,
@@ -227,16 +228,20 @@ export async function seedMvp(db: Database): Promise<SeedResult> {
       // violation three layers away.
       set: {
         payload: {
-          skillKey: 'vocabulary',
-          prompt: { bn: 'ইংরেজিতে লেখো', en: 'Write it in English' },
-          sourceBn: 'ইলিশ',
+          skillKey: 'grammar',
+          prompt: { bn: 'প্রশ্ন বানাও', en: 'Make it a question' },
+          sentence: 'Hilsa is a fish.',
+          transform: 'statement_to_question',
         },
         answerKey: {
           exerciseId: SEED_IDS.unsupportedExercise,
-          type: 'type_translate_en',
-          correct: 'hilsa',
+          type: 'sentence_transform',
+          correct: 'Is hilsa a fish?',
           alternates: [],
         },
+        // The type changed once (T-028 began grading `type_translate_en`); a re-seed
+        // must carry it, or an old database keeps a graded "unsupported" item.
+        type: 'sentence_transform',
         wordId: SEED_IDS.word,
         senseId: SEED_IDS.sense,
         ordinal: 2,

@@ -196,6 +196,7 @@ export type {
   GradableItem,
   GradableKey,
   ServerGradedType,
+  Span,
 } from './scoring/grade.js';
 export { chestReward } from './gamify/chest.js';
 export { ACHIEVEMENT_METRICS, isAchievementMetric, newlyUnlocked } from './gamify/achievements.js';
