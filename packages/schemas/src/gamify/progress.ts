@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StreakState } from '../learn/session.js';
 import {
   Band,
   IsoDateTime,
@@ -32,6 +33,30 @@ export const XpEventKind = z.enum([
 export type XpEventKind = z.infer<typeof XpEventKind>;
 
 export const DailyGoal = z.enum(['casual', 'regular', 'serious', 'intense']);
+
+/** `GET /v1/me/progress` — the learner's day, for the home screen (T-036, P55). */
+export const ProgressQuery = z.object({
+  tzOffsetMinutes: z.coerce.number().pipe(TzOffsetMinutes),
+});
+
+export const ProgressResponse = z.object({
+  date: LocalDate,
+  today: z.object({
+    xp: z.number().int().min(0),
+    goalXp: z.number().int().positive(),
+    goalMet: z.boolean(),
+    lessons: z.number().int().min(0),
+    reviews: z.number().int().min(0),
+  }),
+  /** `currentLength` is the length to SHOW today (`liveStreakLength`, P55). */
+  streak: StreakState,
+  pearls: z.number().int().min(0),
+  totalXp: z.number().int().min(0),
+  dueReviews: z.number().int().min(0),
+  /** The next lesson on the path, or null when every live lesson is done. */
+  nextLessonId: Uuid.nullable(),
+});
+export type ProgressResponse = z.infer<typeof ProgressResponse>;
 export type DailyGoal = z.infer<typeof DailyGoal>;
 
 export const Wallet = z.object({

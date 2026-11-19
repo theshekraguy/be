@@ -172,3 +172,19 @@ export function atRisk(state: StreakState, todayLocal: LocalDate, localHour: num
 }
 
 export { addDays };
+
+/**
+ * The streak length to SHOW on `today` — `24 §5` P55. The stored length only moves on
+ * the next qualifying action (`resolveStreak`), so a learner away for a week would
+ * otherwise still see their old number. Active today or yesterday → the stored
+ * length; one missed day with a freeze held → still the stored length, because the
+ * freeze will cover it (`07 §9.3`); anything longer → 0. Nothing is written: the
+ * break is recorded when the learner next acts, and I4 keeps `longestLength`.
+ */
+export function liveStreakLength(state: StreakState, todayLocal: LocalDate): number {
+  if (state.lastActiveDate === null) return 0;
+  const gap = daysBetween(state.lastActiveDate, todayLocal);
+  if (gap <= 1) return state.currentLength;
+  if (gap === 2 && state.freezesHeld > 0) return state.currentLength;
+  return 0;
+}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Clock } from '@boro/learning-engine';
+import { dailyGoalXp, liveStreakLength, localDate, type Clock } from '@boro/learning-engine';
 import type {
   Platform,
   AuthResponse,
@@ -12,13 +12,14 @@ import type {
   SessionUser,
   TokenPair,
 } from '@boro/schemas';
-import { ExportBundle } from '@boro/schemas';
+import { ExportBundle, ProgressResponse } from '@boro/schemas';
 import {
   createAccount,
   findRefreshToken,
   findSessionUser,
   anonymiseUser,
   exportLearnerData,
+  loadProgress,
   findUserByEmail,
   linkIdentity,
   findUserById,
@@ -419,6 +420,56 @@ export class AuthService {
     });
   }
 
+  /** `GET /v1/me/progress` (T-036): the learner day. The streak shown is as of today (P55). */
+  async progress(
+    learner: AuthenticatedLearner,
+    tzOffsetMinutes: number,
+  ): Promise<ProgressResponse> {
+    const nowMs = this.clock.now();
+    const today = localDate(nowMs, tzOffsetMinutes);
+    const p = await loadProgress(this.db, {
+      userId: learner.userId,
+      localDate: today,
+      nowIso: new Date(nowMs).toISOString(),
+    });
+    const s = p.streak;
+    const live =
+      s === null
+        ? 0
+        : liveStreakLength(
+            {
+              currentLength: s.currentLength,
+              longestLength: s.longestLength,
+              lastActiveDate: s.lastActiveDate,
+              freezesHeld: s.freezesHeld,
+              frozeYesterday: false,
+              brokenAt: null,
+              repairAvailableUntilMs: null,
+              previousLengthForRepair: s.previousLengthForRepair,
+              lastFreeRepairDate: null,
+            },
+            today,
+          );
+    return parseProgress({
+      date: today,
+      today: { ...p.today, goalXp: p.today.goalXp ?? dailyGoalXp('regular') },
+      streak: {
+        currentLength: live,
+        longestLength: s?.longestLength ?? 0,
+        lastActiveDate: s?.lastActiveDate ?? null,
+        freezesHeld: s?.freezesHeld ?? 0,
+        frozeYesterday: false,
+        repairAvailableUntil: s?.repairAvailableUntil ?? null,
+        previousLengthForRepair: s?.previousLengthForRepair ?? null,
+        extendedToday: s?.lastActiveDate === today,
+      },
+      pearls: p.pearls,
+      totalXp: p.totalXp,
+      dueReviews: p.dueReviews,
+      nextLessonId: p.nextLessonId,
+    });
+  }
+
   async me(learner: AuthenticatedLearner): Promise<SessionUser> {
     return toSessionUser(await this.sessionUserRow(learner.userId));
   }
@@ -573,6 +624,18 @@ function parseExport(value: unknown): ExportBundle {
   if (!parsed.success) {
     throw new AppError('INTERNAL', {
       detail: 'The export does not match its own contract',
+      meta: { issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`) },
+    });
+  }
+  return parsed.data;
+}
+
+/** The server-built progress must match the contract; a mismatch is our bug (P16). */
+function parseProgress(value: unknown): ProgressResponse {
+  const parsed = ProgressResponse.safeParse(value);
+  if (!parsed.success) {
+    throw new AppError('INTERNAL', {
+      detail: 'Progress does not match its own contract',
       meta: { issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`) },
     });
   }

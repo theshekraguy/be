@@ -149,6 +149,7 @@ export {
 } from './gamify/xp.js';
 export type { SessionSummary, XpBreakdown } from './gamify/xp.js';
 export {
+  liveStreakLength,
   EMPTY_STREAK,
   MIN_REVIEWS_TO_QUALIFY,
   applyRepair,

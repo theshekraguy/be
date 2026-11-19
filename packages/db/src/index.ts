@@ -23,6 +23,7 @@ export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
 export {
   seedJournal,
   seedLiveLesson,
+  seedStreak,
   seedTypedLesson,
   setAccountCreatedAt,
 } from './seed/session.js';
@@ -113,6 +114,7 @@ export type {
 export { findLearnerCard, findLiveExercise } from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
+export { loadProgress } from './queries/progress.js';
 export type { ForestTreeRow, JournalRow } from './queries/forest.js';
 export type { LearnerExport } from './queries/export.js';
 export {

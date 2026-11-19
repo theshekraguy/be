@@ -14,6 +14,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   DeletionRequest,
   ExportRequest,
+  ProgressQuery,
+  type ProgressResponse,
   type ExportBundle,
   GoogleSignInRequest,
   GuestStartRequest,
@@ -135,6 +137,20 @@ export class MeController {
    * `03 ON-10`, `05 §10`, T-058: the learner's own data as JSON. Read-only, so no
    * `Idempotency-Key`. `format` is `json` only in v0.1.
    */
+  /** T-036: the learner day for the home screen. Read-only; local day from the offset. */
+  @Get('progress')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Today XP and goal, the streak as of today, pearls, due reviews, next lesson',
+  })
+  async progress(
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Query(new ZodValidationPipe(ProgressQuery)) query: z.infer<typeof ProgressQuery>,
+  ): Promise<ProgressResponse> {
+    return this.auth.progress(learner, query.tzOffsetMinutes);
+  }
+
   @Get('export')
   @UseGuards(AuthGuard)
   @ApiBearerAuth()

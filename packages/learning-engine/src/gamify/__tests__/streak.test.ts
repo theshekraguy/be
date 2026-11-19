@@ -3,6 +3,7 @@ import { C } from '../../constants.js';
 import {
   EMPTY_STREAK,
   applyRepair,
+  liveStreakLength,
   atRisk,
   repairEligibility,
   resolveStreak,
@@ -122,5 +123,24 @@ describe('atRisk — the 20:30 local push (07 §14)', () => {
     expect(atRisk(pending, DAY, 19)).toBe(false);
     expect(atRisk(pending, DAY, C.streak.atRiskHourLocal)).toBe(true);
     expect(atRisk(pending, DAY, 23)).toBe(true);
+  });
+});
+
+describe('liveStreakLength — P55', () => {
+  it('shows the stored length when active today or yesterday', () => {
+    expect(liveStreakLength(streak(), DAY)).toBe(10);
+    expect(liveStreakLength(streak(), addDays(DAY, 1))).toBe(10);
+  });
+
+  it('shows it after one missed day only while a freeze will cover it', () => {
+    expect(liveStreakLength(streak({ freezesHeld: 1 }), addDays(DAY, 2))).toBe(10);
+    expect(liveStreakLength(streak({ freezesHeld: 0 }), addDays(DAY, 2))).toBe(0);
+  });
+
+  it('shows 0 after a longer absence or before any activity, and never touches longest', () => {
+    const s = streak();
+    expect(liveStreakLength(s, addDays(DAY, 5))).toBe(0);
+    expect(s.longestLength).toBe(10);
+    expect(liveStreakLength({ ...s, lastActiveDate: null }, DAY)).toBe(0);
   });
 });

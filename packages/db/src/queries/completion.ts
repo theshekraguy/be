@@ -684,7 +684,7 @@ async function persist(
  * The next lesson on the path: the first live lesson, in unit then lesson order,
  * that this learner has never completed. Null when they have done them all.
  */
-async function findNextLesson(tx: Tx, userId: string): Promise<string | null> {
+export async function findNextLesson(tx: Database | Tx, userId: string): Promise<string | null> {
   const [row] = await tx
     .select({ id: lessons.id })
     .from(lessons)
