@@ -20,6 +20,7 @@ import {
   CompleteSessionResponse,
   CreateSessionResponse,
   DailyQuestsResponse,
+  ExportBundle,
   ForestResponse,
   GradeCardResponse,
   Problem,
@@ -30,11 +31,13 @@ import {
   type ClaimChestRequest,
   type CompleteSessionRequest,
   type CreateSessionRequest,
+  type DeletionRequest,
   type GradeCardRequest,
   type GuestStartRequest,
   type RefreshRequest,
   type SubmitAnswerRequest,
 } from '@boro/schemas';
+import { deleteAlreadyGone } from '../account/state';
 import { ApiError, isAuthRejection } from './errors';
 import { buildLearnerRequest } from './request';
 import type { AuthTransport } from '../auth/session';
@@ -274,6 +277,44 @@ export function completeSession(
     parse: (v) => CompleteSessionResponse.parse(v),
     idempotencyKey,
   });
+}
+
+/**
+ * `GET /v1/me/export`. The JSON bundle. The caller shares it; this function
+ * does not log it (`05 §10` — the bundle holds the email when there is one).
+ */
+export function getExport(cfg: ApiConfig): Promise<ExportBundle> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/me/export',
+    parse: (value) => ExportBundle.parse(value),
+  });
+}
+
+/**
+ * `POST /v1/me/delete`. Single-shot: no idempotency key. A 204 anonymises the
+ * account. A 401 from this call means the token is already dead (the first
+ * call killed it) and is the same outcome.
+ *
+ * This does not use `asLearner`. That path refreshes and retries on a 401, and
+ * the refresh family was deleted in the same transaction — the retry would
+ * start a guest and then delete that guest.
+ */
+export async function deleteAccount(cfg: ApiConfig, body: DeletionRequest): Promise<void> {
+  const timeoutMs = cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  // Outside the try: a 401 here is "signed out", not "this delete already landed".
+  const accessToken = await cfg.auth.accessToken();
+  try {
+    await send(cfg.baseUrl, timeoutMs, {
+      path: '/v1/me/delete',
+      body,
+      accessToken,
+      parse: () => undefined,
+    });
+  } catch (err: unknown) {
+    if (deleteAlreadyGone(err)) return;
+    throw err;
+  }
 }
 
 export function submitAnswer(

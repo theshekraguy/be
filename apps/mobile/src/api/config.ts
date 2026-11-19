@@ -30,3 +30,11 @@ const session = createSessionManager({
 export function apiConfig(): ApiConfig {
   return { baseUrl: baseUrl(), auth: session };
 }
+
+/**
+ * After `POST /v1/me/delete`. Drops the stored session and the signed-out flag
+ * so the next call starts a fresh guest on this install.
+ */
+export function forgetAccount(): Promise<void> {
+  return session.forgetAccount();
+}

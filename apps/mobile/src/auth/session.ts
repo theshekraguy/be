@@ -45,6 +45,12 @@ export interface SessionManager {
   invalidate(): void;
   /** The stable id of this install. Minted once, on first use. */
   installId(): Promise<string>;
+  /**
+   * The account is gone (`POST /v1/me/delete`). Drop the session AND the
+   * signed-out flag, unlike `signOut`, so the next call starts a fresh guest
+   * instead of staying signed out (P34).
+   */
+  forgetAccount(): Promise<void>;
 }
 
 /** Storage keys. Prefixed, because secure storage is shared with every Expo module. */
@@ -71,6 +77,12 @@ export function createSessionManager(deps: SessionDeps): SessionManager {
   let cached: StoredSession | null | undefined;
   let forceRefresh = false;
   /**
+   * Bumped when the session is dropped. A refresh already in flight must not
+   * write its tokens back afterwards: the account they belong to is gone, and
+   * putting them back would skip the fresh guest the deletion promised.
+   */
+  let epoch = 0;
+  /**
    * One token operation at a time. Two screens asking at once must not both refresh:
    * the second would present a refresh token the first just rotated, the server
    * would read that as theft (`05 §7.2` reuse detection), and revoke the family.
@@ -92,14 +104,30 @@ export function createSessionManager(deps: SessionDeps): SessionManager {
     return cached;
   }
 
-  async function save(session: StoredSession): Promise<void> {
-    cached = session;
+  async function save(session: StoredSession, seen: number): Promise<void> {
+    // `seen` is the epoch at the start of the refresh or guest start, not at
+    // the write. A forget that lands while the network call is in flight has
+    // already moved `epoch`, and this write belongs to the account that is gone.
+    if (seen !== epoch) return;
     await deps.store.set(STORAGE_KEYS.session, JSON.stringify(session));
+    if (seen !== epoch) {
+      await deps.store.delete(STORAGE_KEYS.session);
+      return;
+    }
+    cached = session;
   }
 
   async function clear(): Promise<void> {
+    epoch += 1;
     cached = null;
     await deps.store.delete(STORAGE_KEYS.session);
+  }
+
+  /** Clears the session and the signed-out flag. The install id stays. */
+  async function forgetAccount(): Promise<void> {
+    forceRefresh = false;
+    await clear();
+    await deps.store.delete(STORAGE_KEYS.signedOut);
   }
 
   /**
@@ -116,6 +144,7 @@ export function createSessionManager(deps: SessionDeps): SessionManager {
   }
 
   async function startGuest(): Promise<string> {
+    const seen = epoch;
     // Idempotent on the install id (`03 ON-6`): a guest whose tokens were lost
     // resumes the same guest and the same progress, not a fresh one.
     const res = await deps.transport.startGuest({
@@ -123,18 +152,19 @@ export function createSessionManager(deps: SessionDeps): SessionManager {
       locale: 'bn',
       platform: PLATFORM,
     });
-    await save({ tokens: res.tokens, isGuest: res.user.isGuest });
+    await save({ tokens: res.tokens, isGuest: res.user.isGuest }, seen);
     return res.tokens.accessToken;
   }
 
   async function refresh(session: StoredSession): Promise<string> {
+    const seen = epoch;
     try {
       const tokens = await deps.transport.refresh({
         refreshToken: session.tokens.refreshToken,
         deviceInstallId: await installId(),
         platform: PLATFORM,
       });
-      await save({ tokens, isGuest: session.isGuest });
+      await save({ tokens, isGuest: session.isGuest }, seen);
       return tokens.accessToken;
     } catch (err: unknown) {
       // Offline, or a 5xx: keep the tokens. Losing them on a dead network would
@@ -185,6 +215,7 @@ export function createSessionManager(deps: SessionDeps): SessionManager {
         inFlight = null;
       }
     },
+    forgetAccount,
   };
 }
 

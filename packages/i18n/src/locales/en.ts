@@ -178,6 +178,30 @@ export const en: Record<BnKey, string> = {
   'settings.deleteAccount': 'Delete my account',
   'settings.exportData': 'Download my data',
 
+  // ── account deletion & export (`03 ON-10`, T-058b) ──────────────────────────
+  'account.entry': 'Account & data',
+  'account.title': 'Account & data',
+  'account.exportTitle': 'Export my data',
+  'account.exportLead': 'What is in this file',
+  'account.exportAction': 'Export my data',
+  'account.section.progress': 'Progress — XP, pearls, streak, lessons, trees, achievements',
+  'account.section.cards': 'Cards — words and reviews',
+  'account.section.journal': 'Word journal',
+  'account.section.notes': 'Notes',
+  'account.section.certificates': 'Certificates',
+  /** Byte length of the JSON the share sheet carries. */
+  'account.exportSize': 'Size {{bytes}} bytes',
+  'account.exportShareTitle': 'My data',
+  'account.deleteTitle': 'Delete my account',
+  'account.deleteBody':
+    'Your account and personal details are removed. Your learning history is kept, without your identity. This cannot be undone. This device starts fresh as a new guest.',
+  /** `DELETE` is the API's literal (`DeletionRequest`), so it stays Latin in both languages. */
+  'account.confirmLabel': 'Type DELETE to confirm',
+  'account.reasonLabel': 'Reason (optional)',
+  'account.reasonPlaceholder': 'You can say why, in one line',
+  'account.reasonCount': '{{count}} / {{max}} characters',
+  'account.deleteAction': 'Delete my account',
+
   // ── a11y ────────────────────────────────────────────────────────────────────
   'a11y.heartsRemaining': '{{count}} hearts remaining',
   'a11y.treeStage': 'Tree at stage {{stage}}',

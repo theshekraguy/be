@@ -296,3 +296,109 @@ describe('when the refresh fails', () => {
     expect(await session.accessToken()).toBe('access-9');
   });
 });
+
+describe('forgetAccount', () => {
+  it('clears the session and the signed-out flag, then the next call starts a guest', async () => {
+    const store = memoryStore({
+      [STORAGE_KEYS.installId]: INSTALL,
+      [STORAGE_KEYS.session]: stored(pair(7), false),
+      [STORAGE_KEYS.signedOut]: '1',
+    });
+    const t = transport();
+    const session = manager(store, t);
+
+    await session.forgetAccount();
+
+    expect(store.data.has(STORAGE_KEYS.session)).toBe(false);
+    expect(store.data.has(STORAGE_KEYS.signedOut)).toBe(false);
+    // The install id stays, so the new guest is still this device.
+    expect(store.data.get(STORAGE_KEYS.installId)).toBe(INSTALL);
+    expect(await session.accessToken()).toBe('access-1');
+    expect(t.calls.guest).toEqual([
+      { deviceInstallId: INSTALL, locale: 'bn', platform: 'android' },
+    ]);
+    expect(t.calls.refresh).toHaveLength(0);
+  });
+
+  it('drops a live cached token, so the next call does not reuse it', async () => {
+    const store = memoryStore({
+      [STORAGE_KEYS.installId]: INSTALL,
+      [STORAGE_KEYS.session]: stored(pair(7), false),
+    });
+    const t = transport();
+    const session = manager(store, t);
+    expect(await session.accessToken()).toBe('access-7');
+
+    await session.forgetAccount();
+
+    expect(await session.accessToken()).toBe('access-1');
+    expect(t.calls.guest).toHaveLength(1);
+    expect(t.calls.refresh).toHaveLength(0);
+  });
+
+  it('does not keep a refresh that finishes after the account was forgotten', async () => {
+    const store = memoryStore({
+      [STORAGE_KEYS.installId]: INSTALL,
+      [STORAGE_KEYS.session]: stored(pair(7, -MIN)),
+    });
+    let release: (tokens: TokenPair) => void = () => undefined;
+    let started: () => void = () => undefined;
+    const startedPromise = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const t = transport({
+      refresh: () => {
+        started();
+        return new Promise<TokenPair>((resolve) => {
+          release = resolve;
+        });
+      },
+    });
+    const session = manager(store, t);
+    const first = session.accessToken();
+    await startedPromise;
+    await session.forgetAccount();
+    release(pair(1));
+    await first;
+
+    expect(store.data.has(STORAGE_KEYS.session)).toBe(false);
+    expect(store.data.has(STORAGE_KEYS.signedOut)).toBe(false);
+    expect(await session.accessToken()).toBe('access-2');
+    expect(t.calls.guest).toEqual([
+      { deviceInstallId: INSTALL, locale: 'bn', platform: 'android' },
+    ]);
+  });
+
+  it('deletes a token write that was already in flight when the account was forgotten', async () => {
+    const store = memoryStore({
+      [STORAGE_KEYS.installId]: INSTALL,
+      [STORAGE_KEYS.session]: stored(pair(7, 30_000)),
+    });
+    let releaseWrite: () => void = () => undefined;
+    let entered: () => void = () => undefined;
+    const enteredPromise = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const rawSet = store.set.bind(store);
+    store.set = async (key, value) => {
+      // The rotated token. The install id was already stored, so this is the save.
+      if (key === STORAGE_KEYS.session && value.includes('access-1')) {
+        entered();
+        await new Promise<void>((resolve) => {
+          releaseWrite = resolve;
+        });
+      }
+      await rawSet(key, value);
+    };
+    const t = transport();
+    const session = manager(store, t);
+    const first = session.accessToken();
+    await enteredPromise;
+    await session.forgetAccount();
+    releaseWrite();
+    await first;
+
+    expect(store.data.has(STORAGE_KEYS.session)).toBe(false);
+    expect(store.data.has(STORAGE_KEYS.signedOut)).toBe(false);
+  });
+});
