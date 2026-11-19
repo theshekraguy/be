@@ -5,6 +5,8 @@ export default defineConfig({
     environment: 'node',
     // Nest's DI needs the decorator metadata polyfill before any module loads.
     setupFiles: ['./src/__tests__/setup.ts'],
+    // Seeds once before the parallel spec files race to (see the file).
+    globalSetup: ['./src/__tests__/globalSetup.ts'],
     coverage: {
       provider: 'v8',
       // CLAUDE.md §9: apps/api floor is 80%, plus an integration test per endpoint.
