@@ -238,7 +238,7 @@ implementation follow-ups (**FU**), each small and each one PR:
 | FU-3 | Tokens: DSQ1–DSQ5 | `04 §3.4`, `§11.1` | ✅ Grok — gate 99/99, 0 known issues; tokens 70, ui 60, mobile 38 tests |
 | FU-4 | Auth: link Google after a password sign-in (AQ8), per-IP limits (AQ10), password min 8 (AQ11, contract), optional `platform` (AQ12, contract) | `05 §16` | ✅ supervisor — API 204 tests on PG 18.4, 94.4%; link-guard mutation caught |
 | FU-5 | Migrations: FK indexes groups 1+2 (DBQ1), `quests.metric` CHECK + Zod enum (GQ10) | `06 §17`, `07 §15` | ✅ supervisor — `0006`, `0007`; `verify --strict` 14/14 on PG 18 (shimmed); db 74, api 173 tests |
-| FU-6 | Entitlements contract rewritten to `08 §6` (MQ10), then `T-056` | `08 §6` | supervisor (money) |
+| FU-6 | Entitlements contract rewritten to `08 §6` (MQ10), then `T-056` | `08 §6` | ✅ supervisor — 15 features + `06` source enum; engine `ENTITLEMENTS` + `entitlementsFor` (grace 3 days, recompute); parity test; engine 486 tests |
 
 Then, in order:
 

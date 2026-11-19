@@ -179,23 +179,54 @@ export const PlacementResult = z.object({
 export type PlacementResult = z.infer<typeof PlacementResult>;
 
 /**
- * `GET /v1/billing/entitlements` — the ONLY source of truth for premium (I8).
- * v0.1 always returns the free tier, but clients read it from day one so adding
- * Super later changes one server function, not every screen (`20 §4`).
+ * `08 §6` is canonical (MQ10, founder 2026-11-17): fifteen features, camelCase in JSON
+ * (`05 §4.3`). Numeric quotas are per day unless named otherwise; 9999 means unlimited,
+ * as `08 §6`'s Super table writes it. The VALUES per tier live in the engine
+ * (`ENTITLEMENTS` in `learning-engine`), which decides what a learner gets (I8).
+ */
+export const EntitlementFeatures = z.object({
+  adsFree: z.boolean(),
+  unlimitedHearts: z.boolean(),
+  speechQuotaPerDay: z.number().int().min(0),
+  writingQuotaPerDay: z.number().int().min(0),
+  addaQuotaPerDay: z.number().int().min(0),
+  ieltsMocksUnlimited: z.boolean(),
+  ieltsPracticePerDay: z.number().int().min(0),
+  activeJourneys: z.number().int().min(0),
+  /** AD-FREE hosts in a rolling 7-day window (`07 §12.7`). */
+  tournamentHostPerWeek: z.number().int().min(0),
+  /** Extra hosts funded by rewarded ads, per rolling 7 days. */
+  tournamentHostAdGrantsPerWeek: z.number().int().min(0),
+  offlinePacks: z.number().int().min(0),
+  fullHistory: z.boolean(),
+  vacationMode: z.boolean(),
+  exclusiveCosmetics: z.boolean(),
+  monthlyFreezes: z.number().int().min(0),
+});
+export type EntitlementFeatures = z.infer<typeof EntitlementFeatures>;
+
+/** `06` `entitlements.source`. */
+export const EntitlementSource = z.enum([
+  'none',
+  'subscription',
+  'promo',
+  'comp',
+  'family',
+  'trial',
+]);
+export type EntitlementSource = z.infer<typeof EntitlementSource>;
+
+/**
+ * `GET /v1/billing/entitlements` — the ONLY source of truth for premium (`08 §6`, I8).
+ * v0.1 always returns the free tier (`20 §4`), but clients read it from day one so
+ * adding Super later changes one server function, not every screen.
  */
 export const Entitlements = z.object({
   tier: z.enum(['free', 'super']),
-  features: z.object({
-    unlimitedHearts: z.boolean(),
-    adFree: z.boolean(),
-    offlineDownloads: z.boolean(),
-    speechDailyQuota: z.number().int().min(0),
-    writingDailyQuota: z.number().int().min(0),
-    vacationMode: z.boolean(),
-    personalisedRetention: z.boolean(),
-  }),
+  features: EntitlementFeatures,
   expiresAt: IsoDateTime.nullable(),
-  source: z.enum(['none', 'play', 'appstore', 'web', 'comp']),
+  source: EntitlementSource,
+  /** `08 §6` rule 4: three days of full access after a failed renewal. */
   graceUntil: IsoDateTime.nullable(),
 });
 export type Entitlements = z.infer<typeof Entitlements>;
