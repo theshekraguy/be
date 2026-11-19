@@ -1,7 +1,8 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readSheet } from 'read-excel-file/node';
 import { joinLexicon, type JoinReport } from './join.js';
+import { parsePack, selectMvpWords, type SelectReport } from './select.js';
 import { readJsonlFile, writeJsonFile, writeParsedJsonl } from './io.js';
 import { normaliseCmudict } from './normalise/cmudict.js';
 import { normaliseCefrj } from './normalise/cefrj.js';
@@ -15,14 +16,16 @@ import {
   canonicalNgslDefRow,
   canonicalNgslRow,
   canonicalNgslSuppRow,
+  canonicalSelectedWord,
   cefrjRowSchema,
   cmudictRowSchema,
   lexiconRowSchema,
   ngslDefRowSchema,
   ngslRowSchema,
   ngslSuppRowSchema,
+  selectedWordSchema,
 } from './schema.js';
-import { FETCH_REPORT, JOIN_REPORT, RAW, STAGE_BASE } from './sources.js';
+import { FETCH_REPORT, JOIN_REPORT, RAW, SELECT_REPORT, STAGE_BASE } from './sources.js';
 import type { StageReport } from './report.js';
 
 export async function runNormalise(
@@ -118,6 +121,37 @@ export async function runJoin(
   await writeJsonFile(join(stageDir, JOIN_REPORT), report);
   const rate = report.ngslToCefrj.rate;
   log(`join: rows=${report.total} ngslToCefrj=${rate} warning=${report.warning ?? 'none'}`);
+  return report;
+}
+
+/**
+ * Stage 3 (`21 §5`): reads the joined lexicon and every `NN-*.txt` pack in `packsDir`,
+ * writes `mvp-words.jsonl` and `select.report.json`.
+ */
+export async function runSelect(
+  stageDir: string,
+  packsDir: string,
+  log: (message: string) => void = console.log,
+): Promise<SelectReport> {
+  const rows = lexiconRowSchema
+    .array()
+    .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.lexicon}.jsonl`)));
+  const files = (await readdir(packsDir)).filter((f) => /^\d{2}-.+\.txt$/.test(f)).sort();
+  const packs = await Promise.all(
+    files.map(async (f) => parsePack(f.slice(0, 2), await readFile(join(packsDir, f), 'utf8'))),
+  );
+  const { words, report } = selectMvpWords(rows, packs);
+  await writeParsedJsonl(
+    join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`),
+    words,
+    selectedWordSchema,
+    canonicalSelectedWord,
+  );
+  await writeJsonFile(join(stageDir, SELECT_REPORT), report);
+  log(
+    `select: total=${report.total} a1=${report.spine.a1} a2=${report.spine.a2} ` +
+      `bd=${report.bd.selected} needsDefinition=${report.bd.needsDefinition} overCap=${report.bd.overCap.length}`,
+  );
   return report;
 }
 

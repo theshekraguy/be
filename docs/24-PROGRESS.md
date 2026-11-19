@@ -73,7 +73,8 @@ Task ids are `22-MVP-TASKS.md`'s. "Verified by" is literal — if it is not list
 | **T-027a learning components** | ✅ built (this PR) | `ExerciseShell`, `HeartRow`, `OptionChip`, `WordTile`/`TileTray`, `BlankInput`, `MatchGrid`, `AudioButton` + injected `AudioProvider` / `LocaleProvider`; ui 93 tests (96.5% / 92.5%), stories for every state in both themes, `build-storybook` passes; mutation caught (MatchGrid reporting pairs reversed). Implemented by Cursor Agent (grok-4.7-high), reviewed by Claude | native rendering and 60 fps on a device; T-027b wires them into the lesson screen |
 | **Forest read API** | ✅ done (#122) | `GET /v1/forest` (engine `forestScore`, `treeVisual`) and `GET /v1/forest/trees/{id}/journal` (keyset-paginated, newest first, `forgotten` per P54); 4 API + 4 db tests on PG 18.4; mutation caught (keyset boundary skipping rows) | wilt (P54); the forest scene (T-042) and journal UI (T-043); device |
 | **Progress read API** (T-036 prerequisite) | ✅ done (this PR) | `GET /v1/me/progress` (AQ14): today's XP, goal, lessons and reviews from `user_xp_daily`; streak as of today (P55, engine `liveStreakLength`, 3 unit tests); pearls; total XP; due reviews; next lesson. 4 API + 2 db tests on PG 18.4; mutation caught (serving the stored streak length) | the home screen itself (T-036); device |
-| T-012→T-018 content pipeline | ⬜ not started | — | — |
+| **T-012** `03-select` | 🟡 code done (this PR); packs in draft (#121) | `selectMvpWords` per `21 §5` (A1→A2 by frequency, definition required, 1,100 + 400), BD packs read from `tools/content/bd-packs/NN-*.txt`, priority packs first (P56); writes `mvp-words.jsonl` + `select.report.json`, byte-identical on rerun; 8 tests, select.ts 92% branches; 2 mutations caught (priority order, spine dedupe) | not run on the real lexicon (no `.cache` here); 15 of 18 packs not drafted; the 3 drafted need the founder's I6 read (#121) |
+| T-013→T-018 content pipeline | ⬜ not started | — | — |
 | T-070→T-074 admin CMS | ⬜ not started | — | — |
 
 ---
@@ -180,6 +181,7 @@ Each of these was forced by something real. If one is wrong, change it — but r
 | P53 | The learning components' edge behaviours (T-027a): a chip answer is `{ kind: 'chip', id }`; re-tapping the chosen chip clears it; only the first `___` is the gap; `chips: []` is a text field; the prompt shows the current locale; a right-column tap with nothing armed does nothing; an unknown tile id stays removable; `HeartRow` does not cap at 5; only `lite` picks low-quality audio; a press while playing stops | Raised by the worker as `TODO(spec)`; accepted as recommended defaults under the founder's 2026-11-18 instruction | `packages/ui/src/learning/` |
 | P54 | A journal word is `forgotten` when its card is back in `relearning`; `vigour` is served as stored | `03 §7.5`'s "words I've forgotten" needs a rule; relearning is the honest lapse signal. The wilt job (`07 §13.3`) is not wired: the spec leaves open how wilt and recovery combine over time, and nothing reads vigour until the forest scene (T-042) — it lands there. Delegated to Claude | `forest.service.ts` |
 | P55 | The home screen shows the streak **as of today**: the stored length when last active today or yesterday, or two days ago with a freeze held (it will cover the gap, `07 §9.3`); otherwise 0. Nothing is written — the break is recorded on the next qualifying action, and `longestLength` is kept (I4) | The stored length only moves when the learner acts (`resolveStreak`), so a learner back after a week would see their old streak as if it were alive. Delegated to Claude | engine `liveStreakLength`; `GET /v1/me/progress` (AQ14) |
+| P56 | `03-select`: the three priority packs (01, 02, 18) are read first so the 400 cap never cuts them; a pack lemma already in the spine is kept once, as spine, and every word carries the packs that list it; a pack lemma the lexicon knows but cannot define keeps its IPA/level and is marked `needsDefinition` | `21 §5`'s sketch slices the BD list in input order, which with all 18 packs would cut Interview (18) — a priority pack. Pack membership is what T-071's editor and pack screens show. Delegated to Claude | `tools/content/src/select.ts` |
 | P32 | IPA writes `R` as `r`, not `ɹ` | Part of CSQ5's "standard conversion": `21 §4` already wrote `ER` as `ɜr`, so `ɹ` put two symbols for one sound in one word. Learner dictionaries use `r` | `tools/content/src/arpabet.ts` |
 
 ---
@@ -256,7 +258,7 @@ Then, in order:
    assignment + chest claim on top of them. Founder's order, 2026-11-18: each award is built once.
 4. **T-058** account deletion by anonymisation (DBQ5).
 5. **T-039** achievements — the 20 are approved in `03 GM-10`; ready to build.
-6. **T-012→T-018** — the rest of the content pipeline (`03-select` next). Licensing is I5 territory; read `21 §2` before fetching
+6. **T-013→T-018** — the rest of the content pipeline (`04-enrich-ai` next; `03-select` is done). Licensing is I5 territory; read `21 §2` before fetching
    anything.
 
 Before starting any of them: `PLAN.md`, then `20-MVP-SCOPE.md`, then your task's **Read** column in

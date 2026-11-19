@@ -24,6 +24,19 @@ export const lexiconRowSchema = z.object({
 });
 export type LexiconRow = z.infer<typeof lexiconRowSchema>;
 
+/**
+ * One word of the v0.1 set — `21 §5`. The lexicon row as joined (a BD-pack lemma
+ * outside the lexicon has nulls and `pos: []`), plus where it came from.
+ * `needsDefinition`: no `defSimpleEn`, so `04-enrich-ai` must supply one.
+ */
+export const selectedWordSchema = lexiconRowSchema.extend({
+  source: z.enum(['spine', 'bd']),
+  /** Every BD pack (`13 §3`) that lists this lemma, spine words included. */
+  packs: z.array(z.string().min(1)),
+  needsDefinition: z.boolean(),
+});
+export type SelectedWord = z.infer<typeof selectedWordSchema>;
+
 export const ngslRowSchema = z.object({
   lemma: z.string().min(1),
   sfiRank: z.number().int().positive(),
@@ -88,4 +101,13 @@ export function canonicalCefrjRow(row: CefrjRow): CefrjRow {
 
 export function canonicalCmudictRow(row: CmudictRow): CmudictRow {
   return { lemma: row.lemma, ipaUs: row.ipaUs, stressPattern: row.stressPattern };
+}
+
+export function canonicalSelectedWord(word: SelectedWord): SelectedWord {
+  return {
+    ...canonicalLexiconRow(word),
+    source: word.source,
+    packs: word.packs,
+    needsDefinition: word.needsDefinition,
+  };
 }
