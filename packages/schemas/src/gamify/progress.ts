@@ -34,6 +34,42 @@ export type XpEventKind = z.infer<typeof XpEventKind>;
 
 export const DailyGoal = z.enum(['casual', 'regular', 'serious', 'intense']);
 
+/**
+ * The hilsha rank insignia — `04 §1.2.2`, `07 §4.7`.
+ *
+ * Derived, never stored, so it cannot drift out of sync with the band. D18: it tracks
+ * `band`, not XP — XP is grindable, and the whole value of "বড় ইলিশ" is that it
+ * cannot be farmed.
+ */
+export const HilshaRank = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+export type HilshaRank = z.infer<typeof HilshaRank>;
+
+export const RankBadge = z.object({
+  rank: HilshaRank,
+  /** `rank.jatka` | `rank.kishor` | `rank.purno` | `rank.boro` — the client localises. */
+  nameKey: z.enum(['rank.jatka', 'rank.kishor', 'rank.purno', 'rank.boro']),
+  /** The sub-level, so the badge moves 15 times rather than 4 (D18). */
+  pips: SubLevel,
+  pipsOf: z.literal(5),
+});
+export type RankBadge = z.infer<typeof RankBadge>;
+
+export const AbilityEstimate = z.object({
+  skillKey: SkillKey,
+  theta: Theta,
+  standardError: z.number().min(0),
+  observations: z.number().int().min(0),
+  updatedAt: IsoDateTime,
+});
+
+export const LearnerLevel = z.object({
+  band: Band,
+  subLevel: SubLevel,
+  thetaOverall: Theta,
+  rank: RankBadge,
+});
+export type LearnerLevel = z.infer<typeof LearnerLevel>;
+
 /** `GET /v1/me/progress` — the learner's day, for the home screen (T-036, P55). */
 export const ProgressQuery = z.object({
   tzOffsetMinutes: z.coerce.number().pipe(TzOffsetMinutes),
@@ -55,6 +91,8 @@ export const ProgressResponse = z.object({
   dueReviews: z.number().int().min(0),
   /** The next lesson on the path, or null when every live lesson is done. */
   nextLessonId: Uuid.nullable(),
+  /** Band, sub-level and the rank insignia derived from them (AQ17, `04 §1.2.2`). */
+  level: LearnerLevel,
 });
 export type ProgressResponse = z.infer<typeof ProgressResponse>;
 export type DailyGoal = z.infer<typeof DailyGoal>;
@@ -152,42 +190,6 @@ export type Achievement = z.infer<typeof Achievement>;
 /** `GET /v1/achievements`: every live achievement, unlocked or not, in display order. */
 export const AchievementsResponse = z.object({ achievements: z.array(Achievement) });
 export type AchievementsResponse = z.infer<typeof AchievementsResponse>;
-
-/**
- * The hilsha rank insignia — `04 §1.2.2`, `07 §4.7`.
- *
- * Derived, never stored, so it cannot drift out of sync with the band. D18: it tracks
- * `band`, not XP — XP is grindable, and the whole value of "বড় ইলিশ" is that it
- * cannot be farmed.
- */
-export const HilshaRank = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
-export type HilshaRank = z.infer<typeof HilshaRank>;
-
-export const RankBadge = z.object({
-  rank: HilshaRank,
-  /** `rank.jatka` | `rank.kishor` | `rank.purno` | `rank.boro` — the client localises. */
-  nameKey: z.enum(['rank.jatka', 'rank.kishor', 'rank.purno', 'rank.boro']),
-  /** The sub-level, so the badge moves 15 times rather than 4 (D18). */
-  pips: SubLevel,
-  pipsOf: z.literal(5),
-});
-export type RankBadge = z.infer<typeof RankBadge>;
-
-export const AbilityEstimate = z.object({
-  skillKey: SkillKey,
-  theta: Theta,
-  standardError: z.number().min(0),
-  observations: z.number().int().min(0),
-  updatedAt: IsoDateTime,
-});
-
-export const LearnerLevel = z.object({
-  band: Band,
-  subLevel: SubLevel,
-  thetaOverall: Theta,
-  rank: RankBadge,
-});
-export type LearnerLevel = z.infer<typeof LearnerLevel>;
 
 /** `20 §6.2`: fixed 15 items, no adaptive IRT, and a Beginner ceiling in v0.1. */
 export const PlacementResult = z.object({

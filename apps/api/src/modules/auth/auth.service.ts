@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { dailyGoalXp, liveStreakLength, localDate, type Clock } from '@boro/learning-engine';
+import {
+  dailyGoalXp,
+  liveStreakLength,
+  localDate,
+  rankBadge,
+  type Clock,
+} from '@boro/learning-engine';
 import type {
   Platform,
   AuthResponse,
@@ -467,6 +473,10 @@ export class AuthService {
       totalXp: p.totalXp,
       dueReviews: p.dueReviews,
       nextLessonId: p.nextLessonId,
+      // Every learner gets a profile row at sign-up, so a missing one fails the contract
+      // check below as our bug (P16). The rank is derived, never stored (`04 §1.2.2`, AQ17).
+      level:
+        p.level === null ? null : { ...p.level, rank: rankBadge(p.level.band, p.level.subLevel) },
     });
   }
 

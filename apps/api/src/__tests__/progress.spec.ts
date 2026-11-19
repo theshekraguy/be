@@ -4,7 +4,7 @@ import { Module, VersioningType } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { fixedClock } from '@boro/learning-engine';
 import { AuthResponse, ProgressResponse } from '@boro/schemas';
-import { createDb, seedMvp, seedStreak, type Database } from '@boro/db';
+import { createDb, seedLevel, seedMvp, seedStreak, type Database } from '@boro/db';
 import { randomUUID } from 'node:crypto';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
 import { AuthController, MeController } from '../modules/auth/auth.controller.js';
@@ -92,6 +92,28 @@ describeDb('T-036 · GET /v1/me/progress', () => {
     expect(p.streak).toMatchObject({ currentLength: 0, longestLength: 0, extendedToday: false });
     expect(p).toMatchObject({ pearls: 0, totalXp: 0, dueReviews: 0 });
     expect(p.nextLessonId).not.toBeNull();
+    expect(p.level).toEqual({
+      band: 'beginner',
+      subLevel: 1,
+      thetaOverall: expect.any(Number) as number,
+      rank: { rank: 1, nameKey: 'rank.jatka', pips: 1, pipsOf: 5 },
+    });
+  });
+
+  it('derives the rank from the stored band and sub-level (AQ17, 04 §1.2.2)', async () => {
+    const { token, userId } = await guest();
+    await seedLevel(db, userId, { band: 'beginner', subLevel: 4 });
+    const beginner = ProgressResponse.parse(
+      (await get('/v1/me/progress?tzOffsetMinutes=360', token)).json(),
+    );
+    expect(beginner.level.rank).toEqual({ rank: 2, nameKey: 'rank.kishor', pips: 4, pipsOf: 5 });
+
+    await seedLevel(db, userId, { band: 'advanced', subLevel: 2 });
+    const advanced = ProgressResponse.parse(
+      (await get('/v1/me/progress?tzOffsetMinutes=360', token)).json(),
+    );
+    expect(advanced.level).toMatchObject({ band: 'advanced', subLevel: 2 });
+    expect(advanced.level.rank).toEqual({ rank: 4, nameKey: 'rank.boro', pips: 2, pipsOf: 5 });
   });
 
   it('shows a streak as of today: kept from yesterday, 0 after a week away, longest untouched', async () => {
