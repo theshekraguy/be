@@ -18,15 +18,42 @@ describe('playableCards', () => {
     { id: 'e', exercise: { type: 'match_pairs' } },
     { id: 'f', exercise: { type: 'fill_blank' } },
     { id: 'g', exercise: { type: 'dictation' } },
+    { id: 'h', exercise: { type: 'type_translate_en' } },
+    { id: 'i', exercise: { type: 'word_form' } },
+    { id: 'j', exercise: { type: 'error_correct' } },
+    { id: 'k', exercise: { type: 'mnemonic_recall' } },
   ];
 
-  it('keeps the five server-graded types in order and drops the rest', () => {
-    expect(playableCards(cards).map((card) => card.id)).toEqual(['a', 'b', 'd', 'e', 'f']);
+  it('keeps every type the lesson can draw, in order, and drops the rest', () => {
+    expect(playableCards(cards).map((card) => card.id)).toEqual([
+      'a',
+      'b',
+      'd',
+      'e',
+      'f',
+      'g',
+      'h',
+      'i',
+      'j',
+      'k',
+    ]);
   });
 
   it('does not mutate the queue it was given', () => {
     playableCards(cards);
-    expect(cards.map((card) => card.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    expect(cards.map((card) => card.id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+      'g',
+      'h',
+      'i',
+      'j',
+      'k',
+    ]);
   });
 
   it('is finished immediately when nothing is playable', () => {

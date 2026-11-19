@@ -36,6 +36,13 @@ export interface AudioButtonProps {
    * Stories pin it so playing and error are on screen without a gesture.
    */
   readonly phase?: AudioPhase;
+  /**
+   * Refuses a new play. A clip that is already playing can still be stopped:
+   * the replay cap locks the next play, not the one in flight (P53).
+   */
+  readonly disabled?: boolean;
+  /** Called when a play starts. Not called for a stop, and not when disabled. */
+  readonly onPlay?: () => void;
   readonly testID?: string;
 }
 
@@ -88,6 +95,8 @@ export function AudioButton({
   uri,
   lowQualityUri,
   phase: pinned,
+  disabled = false,
+  onPlay,
   testID,
 }: AudioButtonProps): ReactNode {
   const audio = useAudio();
@@ -143,11 +152,17 @@ export function AudioButton({
       commit('idle');
       return;
     }
+    if (disabled) return;
     const mine = ticket.current + 1;
     ticket.current = mine;
     commit('playing');
+    onPlay?.();
     void run(mine);
   };
+
+  // Locked only while idle. A playing button stays pressable so the learner can
+  // stop the clip that used the last replay.
+  const locked = disabled && phase !== 'playing';
 
   async function run(mine: number): Promise<void> {
     try {
@@ -176,6 +191,7 @@ export function AudioButton({
     <Pressable
       accessibilityLabel={label}
       accessibilityState={phase === 'playing' ? { busy: true } : {}}
+      disabled={locked}
       haptic="buttonPress"
       onPress={onPress}
       {...(testID !== undefined ? { testID } : {})}
@@ -191,6 +207,7 @@ export function AudioButton({
           borderWidth: 1,
           borderColor: theme.colors[border],
           backgroundColor: theme.colors[fill],
+          opacity: locked ? 0.5 : 1,
         }}
       >
         <Icon name={phase === 'error' ? 'close' : 'speaker'} size="sm" color={text} />

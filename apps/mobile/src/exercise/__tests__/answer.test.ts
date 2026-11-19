@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { CompleteSessionRequest, SubmittedAnswer } from '@boro/schemas';
+import type { Exercise } from '@boro/schemas';
 import {
   MAX_ELAPSED_MS,
   answerRequest,
   completionBody,
   elapsedMs,
   expectedLabel,
+  initialDraft,
+  noteDictationPlay,
   optionChipState,
   optionLabel,
+  replayOpen,
   toSubmittedAnswer,
+  wordFormTemplate,
 } from '../answer';
+
+function exercise(partial: Record<string, unknown>): Exercise {
+  return partial as Exercise;
+}
 
 describe('toSubmittedAnswer', () => {
   it('maps an option chip for both multiple-choice types, and holds an empty choice', () => {
@@ -61,6 +70,39 @@ describe('toSubmittedAnswer', () => {
     expect(toSubmittedAnswer({ type: 'unsupported' })).toBeNull();
   });
 
+  it('maps typed text for translate, word form and mnemonic, and holds empty text', () => {
+    for (const type of ['type_translate_en', 'word_form', 'mnemonic_recall'] as const) {
+      expect(toSubmittedAnswer({ type, text: ' went ' })).toEqual({ kind: 'text', text: ' went ' });
+      expect(toSubmittedAnswer({ type, text: '' })).toBeNull();
+      expect(toSubmittedAnswer({ type, text: '   ' })).toBeNull();
+    }
+  });
+
+  it('maps dictation text and ignores how many times the clip was played', () => {
+    expect(toSubmittedAnswer({ type: 'dictation', text: 'hilsa', plays: 2 })).toEqual({
+      kind: 'text',
+      text: 'hilsa',
+    });
+    expect(toSubmittedAnswer({ type: 'dictation', text: ' \n ', plays: 1 })).toBeNull();
+  });
+
+  it('maps a span and a replacement together, and holds either half alone', () => {
+    expect(
+      toSubmittedAnswer({
+        type: 'error_correct',
+        span: { start: 2, end: 6 },
+        text: 'went',
+      }),
+    ).toEqual({ kind: 'span_and_text', span: { start: 2, end: 6 }, text: 'went' });
+    expect(toSubmittedAnswer({ type: 'error_correct', span: null, text: 'went' })).toBeNull();
+    expect(
+      toSubmittedAnswer({ type: 'error_correct', span: { start: 2, end: 6 }, text: '  ' }),
+    ).toBeNull();
+    expect(
+      toSubmittedAnswer({ type: 'error_correct', span: { start: 4, end: 4 }, text: 'went' }),
+    ).toBeNull();
+  });
+
   it('produces a value the answer contract accepts', () => {
     const cases = [
       toSubmittedAnswer({ type: 'mcq_text', optionId: 'a' }),
@@ -68,6 +110,15 @@ describe('toSubmittedAnswer', () => {
       toSubmittedAnswer({ type: 'match_pairs', pairs: { l1: 'r1' }, leftCount: 1 }),
       toSubmittedAnswer({ type: 'fill_blank', value: { kind: 'text', text: 'went' } }),
       toSubmittedAnswer({ type: 'fill_blank', value: { kind: 'chip', id: 'c1' } }),
+      toSubmittedAnswer({ type: 'type_translate_en', text: 'I went' }),
+      toSubmittedAnswer({ type: 'word_form', text: 'went' }),
+      toSubmittedAnswer({ type: 'mnemonic_recall', text: 'river' }),
+      toSubmittedAnswer({ type: 'dictation', text: 'hilsa', plays: 1 }),
+      toSubmittedAnswer({
+        type: 'error_correct',
+        span: { start: 0, end: 4 },
+        text: 'went',
+      }),
     ];
     for (const answer of cases) {
       expect(SubmittedAnswer.parse(answer)).toEqual(answer);
@@ -127,6 +178,85 @@ describe('expectedLabel', () => {
 
   it('shows nothing when the server omitted the answer', () => {
     expect(expectedLabel(mcq, undefined)).toBeNull();
+  });
+
+  it('shows a typed answer, and an error_correct replacement, as the server sent it', () => {
+    expect(expectedLabel({ type: 'type_translate_en' }, 'I went home')).toBe('I went home');
+    expect(expectedLabel({ type: 'dictation' }, 'hilsa')).toBe('hilsa');
+    expect(expectedLabel({ type: 'word_form' }, 'went')).toBe('went');
+    expect(expectedLabel({ type: 'mnemonic_recall' }, 'river')).toBe('river');
+    expect(expectedLabel({ type: 'error_correct' }, 'went')).toBe('went');
+  });
+});
+
+describe('initialDraft', () => {
+  it('starts each drawn type empty', () => {
+    expect(initialDraft(exercise({ type: 'mcq_text' }))).toEqual({
+      type: 'mcq_text',
+      optionId: null,
+    });
+    expect(initialDraft(exercise({ type: 'mcq_audio' }))).toEqual({
+      type: 'mcq_audio',
+      optionId: null,
+    });
+    expect(initialDraft(exercise({ type: 'tap_build' }))).toEqual({
+      type: 'tap_build',
+      tokenIds: [],
+    });
+    expect(initialDraft(exercise({ type: 'match_pairs', left: [{}, {}, {}] }))).toEqual({
+      type: 'match_pairs',
+      pairs: {},
+      leftCount: 3,
+    });
+    expect(initialDraft(exercise({ type: 'fill_blank' }))).toEqual({
+      type: 'fill_blank',
+      value: null,
+    });
+    expect(initialDraft(exercise({ type: 'type_translate_en' }))).toEqual({
+      type: 'type_translate_en',
+      text: '',
+    });
+    expect(initialDraft(exercise({ type: 'word_form' }))).toEqual({ type: 'word_form', text: '' });
+    expect(initialDraft(exercise({ type: 'mnemonic_recall' }))).toEqual({
+      type: 'mnemonic_recall',
+      text: '',
+    });
+    expect(initialDraft(exercise({ type: 'dictation' }))).toEqual({
+      type: 'dictation',
+      text: '',
+      plays: 0,
+    });
+    expect(initialDraft(exercise({ type: 'error_correct' }))).toEqual({
+      type: 'error_correct',
+      span: null,
+      text: '',
+    });
+    expect(initialDraft(exercise({ type: 'speak_repeat' }))).toEqual({ type: 'unsupported' });
+  });
+});
+
+describe('wordFormTemplate', () => {
+  it('puts the lemma in brackets beside the first gap', () => {
+    expect(wordFormTemplate('She ___ home.', 'go')).toBe('She ___ (go) home.');
+    expect(wordFormTemplate('___ now', 'be')).toBe('___ (be) now');
+    expect(wordFormTemplate('___ and ___', 'go')).toBe('___ (go) and ___');
+    expect(wordFormTemplate('hello', 'go')).toBe('hello (go)');
+  });
+});
+
+describe('dictation replays', () => {
+  const draft = { type: 'dictation' as const, text: 'hilsa', plays: 0 };
+
+  it('counts a play until the cap, then refuses another', () => {
+    expect(replayOpen(0, 2)).toBe(true);
+    expect(replayOpen(1, 2)).toBe(true);
+    expect(replayOpen(2, 2)).toBe(false);
+    const once = noteDictationPlay(draft, 2);
+    expect(once).toEqual({ type: 'dictation', text: 'hilsa', plays: 1 });
+    const twice = noteDictationPlay(once ?? draft, 2);
+    expect(twice).toEqual({ type: 'dictation', text: 'hilsa', plays: 2 });
+    expect(noteDictationPlay(twice ?? draft, 2)).toBeNull();
+    expect(draft.plays).toBe(0);
   });
 });
 

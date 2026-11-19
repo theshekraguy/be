@@ -22,6 +22,7 @@ export const States: Story = {
           <AudioButton uri="https://example.com/word.mp3" phase="idle" />
           <AudioButton uri="https://example.com/word.mp3" phase="playing" />
           <AudioButton uri="https://example.com/word.mp3" phase="error" />
+          <AudioButton uri="https://example.com/word.mp3" phase="idle" disabled />
         </Stack>
       )}
     />

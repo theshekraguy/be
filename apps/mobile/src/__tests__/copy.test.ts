@@ -7,6 +7,7 @@ describe('learnerCopy', () => {
     expect(learnerCopy('lesson.dailyGoal', { earned: 8, target: 20 })).toBe(
       'আজকের লক্ষ্য: ৮ / ২০ XP',
     );
+    expect(learnerCopy('lesson.replays', { n: 1, max: 3 })).toBe('১ / ৩ বার');
   });
 });
 

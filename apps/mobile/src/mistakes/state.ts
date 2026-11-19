@@ -51,9 +51,8 @@ export function ledgerRows<T>(pages: readonly { readonly data: readonly T[] }[])
 }
 
 /**
- * Items this quiz can draw. The retry endpoint already limits itself to the
- * five server-graded types; anything else would sit on screen with Check
- * disabled, because `ExerciseBody` cannot compose an answer for it.
+ * Items this quiz can draw: whatever `isServerGraded` names. The retry endpoint
+ * serves the same list. Anything else would sit on screen with Check disabled.
  */
 export function playableRetries<T extends { readonly exercise: { readonly type: string } }>(
   items: readonly T[],

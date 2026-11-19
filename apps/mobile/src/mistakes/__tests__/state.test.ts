@@ -66,15 +66,16 @@ describe('playableRetries', () => {
     { itemId: 'a', exercise: { type: 'mcq_text' } },
     { itemId: 'b', exercise: { type: 'speak_repeat' } },
     { itemId: 'c', exercise: { type: 'fill_blank' } },
+    { itemId: 'd', exercise: { type: 'dictation' } },
   ];
 
-  it('keeps the five server-graded types, in order', () => {
-    expect(playableRetries(items).map((item) => item.itemId)).toEqual(['a', 'c']);
-    expect(items.map((item) => item.itemId)).toEqual(['a', 'b', 'c']);
+  it('keeps the types this screen can draw, in order', () => {
+    expect(playableRetries(items).map((item) => item.itemId)).toEqual(['a', 'c', 'd']);
+    expect(items.map((item) => item.itemId)).toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('is empty when nothing can be drawn', () => {
-    expect(playableRetries([{ itemId: 'b', exercise: { type: 'dictation' } }])).toEqual([]);
+    expect(playableRetries([{ itemId: 'b', exercise: { type: 'speak_repeat' } }])).toEqual([]);
   });
 });
 

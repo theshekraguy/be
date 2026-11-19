@@ -3,10 +3,11 @@
  * it, and what to show them when they miss.
  *
  * Component state stays in the screen. This file imports no React and no device
- * module, so the five mappings can be tested in Node.
+ * module, so the mappings can be tested in Node.
  */
 import type {
   CompleteSessionRequest,
+  Exercise,
   SkillKey,
   SubmitAnswerRequest,
   SubmittedAnswer,
@@ -35,15 +36,85 @@ export type AnswerDraft =
       readonly leftCount: number;
     }
   | { readonly type: 'fill_blank'; readonly value: BlankDraft | null }
+  | { readonly type: 'type_translate_en' | 'word_form' | 'mnemonic_recall'; readonly text: string }
+  | { readonly type: 'dictation'; readonly text: string; readonly plays: number }
+  | {
+      readonly type: 'error_correct';
+      readonly span: { readonly start: number; readonly end: number } | null;
+      readonly text: string;
+    }
   | { readonly type: 'unsupported' };
+
+/**
+ * An empty draft for one exercise. The parent remounts per attempt, so this is
+ * the only reset. A type this screen cannot draw stays `unsupported`.
+ */
+export function initialDraft(exercise: Exercise): AnswerDraft {
+  switch (exercise.type) {
+    case 'mcq_text':
+    case 'mcq_audio':
+      return { type: exercise.type, optionId: null };
+    case 'tap_build':
+      return { type: 'tap_build', tokenIds: [] };
+    case 'match_pairs':
+      return { type: 'match_pairs', pairs: {}, leftCount: exercise.left.length };
+    case 'fill_blank':
+      return { type: 'fill_blank', value: null };
+    case 'type_translate_en':
+      return { type: 'type_translate_en', text: '' };
+    case 'word_form':
+      return { type: 'word_form', text: '' };
+    case 'mnemonic_recall':
+      return { type: 'mnemonic_recall', text: '' };
+    case 'dictation':
+      return { type: 'dictation', text: '', plays: 0 };
+    case 'error_correct':
+      return { type: 'error_correct', span: null, text: '' };
+    default:
+      return { type: 'unsupported' };
+  }
+}
+
+/** The lemma in brackets, beside the gap: `She ___ (go) home.` */
+export function wordFormTemplate(template: string, lemma: string): string {
+  const gap = '___';
+  const at = template.indexOf(gap);
+  const beside = ` (${lemma})`;
+  if (at === -1) return `${template}${beside}`;
+  const insertAt = at + gap.length;
+  return `${template.slice(0, insertAt)}${beside}${template.slice(insertAt)}`;
+}
+
+/** A dictation clip may start while the learner is still under `maxReplays`. */
+export function replayOpen(plays: number, maxReplays: number): boolean {
+  return plays < maxReplays;
+}
+
+/**
+ * One play, counted when it starts. Returns null once the cap is reached so a
+ * late press cannot push the draft past `maxReplays`. The typed text is kept.
+ */
+export function noteDictationPlay(
+  draft: Extract<AnswerDraft, { readonly type: 'dictation' }>,
+  maxReplays: number,
+): Extract<AnswerDraft, { readonly type: 'dictation' }> | null {
+  if (!replayOpen(draft.plays, maxReplays)) return null;
+  return { type: 'dictation', text: draft.text, plays: draft.plays + 1 };
+}
+
+function textAnswer(text: string): { readonly kind: 'text'; readonly text: string } | null {
+  if (text.trim().length === 0) return null;
+  return { kind: 'text', text };
+}
 
 /**
  * Component state → `SubmittedAnswer`.
  *
  * Option chip → `{ kind: 'option' }`. Tile ids → `{ kind: 'sequence' }`.
- * A finished grid → `{ kind: 'pairs' }`. Typed gap → `{ kind: 'text' }`.
+ * A finished grid → `{ kind: 'pairs' }`. Typed text → `{ kind: 'text' }`.
  * A gap chip → `{ kind: 'option' }` because the server resolves chip ids (P50).
- * Returns null while the draft cannot be checked yet.
+ * `error_correct` → `{ kind: 'span_and_text' }` once both a span and text exist.
+ * Returns null while the draft cannot be checked yet. Whitespace-only text is empty.
  */
 export function toSubmittedAnswer(draft: AnswerDraft): SubmittedAnswer | null {
   switch (draft.type) {
@@ -64,8 +135,19 @@ export function toSubmittedAnswer(draft: AnswerDraft): SubmittedAnswer | null {
       const value = draft.value;
       if (value === null) return null;
       if (value.kind === 'chip') return { kind: 'option', optionId: value.id };
-      if (value.text.trim().length === 0) return null;
-      return { kind: 'text', text: value.text };
+      return textAnswer(value.text);
+    }
+    case 'type_translate_en':
+    case 'word_form':
+    case 'mnemonic_recall':
+    case 'dictation':
+      return textAnswer(draft.text);
+    case 'error_correct': {
+      const span = draft.span;
+      if (span === null || span.end <= span.start) return null;
+      const text = textAnswer(draft.text);
+      if (text === null) return null;
+      return { kind: 'span_and_text', span: { start: span.start, end: span.end }, text: text.text };
     }
     case 'unsupported':
       return null;
@@ -106,6 +188,9 @@ export interface ExpectedSource {
  *
  * `match_pairs` often arrives as `[]`: the pairs live on the key, and `expected`
  * is only `key.correct` (P50). An empty list has nothing to show.
+ *
+ * A typed answer, and an `error_correct` replacement, arrive as text. A string
+ * that is not an id is shown as the server sent it.
  */
 export function expectedLabel(
   source: ExpectedSource,

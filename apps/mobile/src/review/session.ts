@@ -18,9 +18,9 @@ export interface ReviewExerciseRef {
 }
 
 /**
- * Cards this screen can grade: the five server-graded types. Anything else is
- * skipped — not graded, and not surfaced as an error — until a later task
- * renders it (T-028).
+ * Cards this screen can draw: whatever `isServerGraded` names. Anything else is
+ * skipped — not graded, and not surfaced as an error. T-028 added the five typed
+ * types to that list; this screen still filters with it and draws `ExerciseBody`.
  */
 export function playableCards<T extends ReviewExerciseRef>(cards: readonly T[]): T[] {
   return cards.filter((card) => isServerGraded(card.exercise.type));

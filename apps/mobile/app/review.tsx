@@ -19,7 +19,7 @@ import {
 } from '../src/review/session';
 
 /**
- * Today's due cards, one at a time, in the five server-graded types.
+ * Today's due cards, one at a time, in the types this screen can draw.
  *
  * A card this screen cannot draw is skipped, not graded. Hearts stay off
  * (`02 §5.4`) and a miss is not asked again — that requeue belongs to the lesson.

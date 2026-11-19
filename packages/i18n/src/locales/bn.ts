@@ -53,6 +53,8 @@ export const bn = {
   'lesson.audioPlaying': 'অডিও চলছে',
   'lesson.stopAudio': 'অডিও বন্ধ করো',
   'lesson.audioError': 'অডিও চালানো গেল না। আবার চেষ্টা করো',
+  /** Dictation plays used, against the item's cap. Counts, so Bangla digits apply (P48). */
+  'lesson.replays': '{{n}} / {{max}} বার',
   'lesson.tapWordsInOrder': 'শব্দগুলো ঠিক ক্রমে চাপো',
   'lesson.blank': 'ফাঁকা জায়গা',
   'lesson.typeHere': 'এখানে লেখো',

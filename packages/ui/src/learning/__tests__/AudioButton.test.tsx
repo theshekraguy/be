@@ -133,6 +133,49 @@ describe('AudioButton', () => {
     });
   });
 
+  it('does not start a play while disabled, and a playing clip can still be stopped', () => {
+    const play = vi.fn(() => Promise.resolve());
+    const onPlay = vi.fn();
+    const locked = renderWithTheme(
+      <AudioProvider play={play} stop={() => undefined}>
+        <AudioButton uri={FULL} disabled onPlay={onPlay} />
+      </AudioProvider>,
+    );
+    fireEvent.click(locked.getByRole('button'));
+    expect(play).not.toHaveBeenCalled();
+    expect(onPlay).not.toHaveBeenCalled();
+    expect(locked.getByRole('button').getAttribute('aria-disabled')).toBe('true');
+
+    const pending = deferred();
+    const stop = vi.fn();
+    const playing = renderWithTheme(
+      <AudioProvider play={() => pending.promise} stop={stop}>
+        <AudioButton uri={FULL} phase="playing" disabled onPlay={onPlay} />
+      </AudioProvider>,
+    );
+    fireEvent.click(playing.getByRole('button'));
+    expect(stop).toHaveBeenCalled();
+    expect(onPlay).not.toHaveBeenCalled();
+  });
+
+  it('reports a play when one starts, and not when it is stopped', async () => {
+    const pending = deferred();
+    const onPlay = vi.fn();
+    const { getByRole } = renderWithTheme(
+      <AudioProvider play={() => pending.promise} stop={() => undefined}>
+        <AudioButton uri={FULL} onPlay={onPlay} />
+      </AudioProvider>,
+    );
+    fireEvent.click(getByRole('button'));
+    expect(onPlay).toHaveBeenCalledTimes(1);
+    fireEvent.click(getByRole('button'));
+    expect(onPlay).toHaveBeenCalledTimes(1);
+    pending.resolve();
+    await waitFor(() => {
+      expect(getByRole('button').getAttribute('aria-label')).toBe(bn['lesson.playAudio']);
+    });
+  });
+
   it('stops playback when the button unmounts', () => {
     const stop = vi.fn();
     const { unmount } = renderWithTheme(

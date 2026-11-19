@@ -64,7 +64,7 @@ import { feedbackKey, heartRowCount, nextStep, stageChanged } from '../../src/le
 import { reviewErrorKey } from '../../src/review/session';
 
 /**
- * A whole lesson: every queued item, in the five server-graded types, then
+ * A whole lesson: every queued item, in the ten graded types, then
  * `complete` and the results. A wrong answer is shown and asked again at the
  * end of the queue; the lesson ends only when nothing remains (P37).
  *

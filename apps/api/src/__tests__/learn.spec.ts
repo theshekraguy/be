@@ -894,9 +894,10 @@ describeDb('T-008 · one exercise end to end', () => {
       expect(session.items.every((item) => item.source === 'new')).toBe(true);
     });
 
-    it('does not inject a due card whose exercise is not mcq_text', async () => {
+    it('does not inject a due card whose exercise the app cannot render', async () => {
       const { senseId } = await seedReviewSense(db);
-      await seedReviewExercise(db, { type: 'type_translate_en', senseId, payload: {} });
+      // `speak_repeat` is not in CLIENT_RENDERED_TYPES (speaking is v0.2, `20 §4`).
+      await seedReviewExercise(db, { type: 'speak_repeat', senseId, payload: {} });
       await seedReviewCard(db, {
         userId: LEARNER,
         wordSenseId: senseId,

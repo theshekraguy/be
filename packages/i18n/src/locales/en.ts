@@ -46,6 +46,8 @@ export const en: Record<BnKey, string> = {
   'lesson.audioPlaying': 'Playing audio',
   'lesson.stopAudio': 'Stop audio',
   'lesson.audioError': 'Audio did not play. Try again',
+  /** Dictation plays used, against the item's cap. */
+  'lesson.replays': '{{n}} of {{max}}',
   'lesson.tapWordsInOrder': 'Tap the words in order',
   'lesson.blank': 'Blank',
   'lesson.typeHere': 'Type here',
