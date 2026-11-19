@@ -43,7 +43,12 @@ describe('I1 — every learner-visible string exists in bn AND en', () => {
     // `01 §9` encourages code-switching for loanwords Bangladeshis actually use in
     // English (streak, XP, level, quiz, exam) and forbids forcing pure Bangla. So the
     // check is that the string contains SOME Bangla, not that it contains no Latin.
-    const ALLOWED_LATIN_ONLY: readonly Key[] = ['app.name'];
+    const ALLOWED_LATIN_ONLY: readonly Key[] = [
+      'app.name',
+      // `{{current}}/{{total}}` only. Bangla digits are applied when it is
+      // rendered, so the catalogue line has no letters of its own.
+      'placement.progress',
+    ];
     const bengali = /[ঀ-৿]/;
     for (const key of KEYS) {
       if (ALLOWED_LATIN_ONLY.includes(key)) continue;

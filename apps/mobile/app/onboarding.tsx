@@ -52,7 +52,9 @@ export default function OnboardingScreen(): React.ReactElement {
       analytics.emit('onboarding.flow_completed', {
         elapsedMs: flowElapsedMs(startedAt.current, performance.now()),
       });
-      router.replace('/');
+      // Placement is next. Skip and the result both leave for home, and nothing
+      // sends the learner back into an unfinished test (see placement.tsx).
+      router.replace('/placement');
     },
   });
   const { mutate, reset, isPending, isError, error } = submit;

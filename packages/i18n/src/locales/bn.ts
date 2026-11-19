@@ -203,7 +203,15 @@ export const bn = {
 
   // ── placement (`20 §6.2`: honest about the Beginner ceiling) ─────────────────
   'placement.title': 'তোমার লেভেল দেখে নিই',
-  'placement.result': 'তুমি {{band}}-এ আছ',
+  /** TODO(spec): the brief asks for a short line under the title and does not give its words. */
+  'placement.intro': 'কয়েকটা প্রশ্ন। না চাইলে শুরুর ধাপ থেকেই শুরু।',
+  'placement.start': 'শুরু করি',
+  'placement.skip': 'আমি একদম নতুন',
+  /** Current item and the form length. Digits follow the numeral setting. */
+  'placement.progress': '{{current}}/{{total}}',
+  /** `03 ON-4`. */
+  'placement.resultHeading': 'তোমার শুরু এখান থেকে',
+  'placement.result': 'তুমি {{band}} {{subLevel}}-এ আছ',
   'placement.hitCeiling': 'তুমি এই কোর্সের জন্য তৈরি — Medium লেভেল শীঘ্রই আসছে',
 
   // ── errors (`01 §9`: what happened + what to do next, always) ───────────────

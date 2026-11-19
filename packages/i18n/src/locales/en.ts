@@ -170,7 +170,14 @@ export const en: Record<BnKey, string> = {
 
   // ── placement ───────────────────────────────────────────────────────────────
   'placement.title': "Let's find your level",
-  'placement.result': 'You are at {{band}}',
+  /** TODO(spec): the brief asks for a short line under the title and does not give its words. */
+  'placement.intro': 'A few questions. Or start at Beginner.',
+  'placement.start': "Let's start",
+  'placement.skip': "I'm completely new",
+  'placement.progress': '{{current}}/{{total}}',
+  /** `03 ON-4`. */
+  'placement.resultHeading': 'This is where you start',
+  'placement.result': 'You are at {{band}} {{subLevel}}',
   'placement.hitCeiling': 'You are ready for this course — Medium is coming soon',
 
   // ── errors ──────────────────────────────────────────────────────────────────

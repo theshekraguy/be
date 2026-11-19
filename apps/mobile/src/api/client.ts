@@ -27,6 +27,8 @@ import {
   MistakeListResponse,
   MistakeRetryResponse,
   PathResponse,
+  PlacementAnswerResponse,
+  PlacementStartResponse,
   Problem,
   ProgressResponse,
   ReviewQueueResponse,
@@ -40,6 +42,7 @@ import {
   type GradeCardRequest,
   type GuestStartRequest,
   type OnboardingRequest,
+  type PlacementAnswerRequest,
   type RefreshRequest,
   type SubmitAnswerRequest,
 } from '@boro/schemas';
@@ -362,6 +365,39 @@ export function postOnboarding(cfg: ApiConfig, body: OnboardingRequest): Promise
     path: '/v1/me/onboarding',
     body,
     parse: (value) => SessionUser.parse(value),
+  });
+}
+
+/**
+ * `POST /v1/assess/placement`. Starts a placement, or resumes the unfinished one.
+ * No idempotency key: nothing is awarded, and calling it again returns the open
+ * attempt (AQ19). Online-only in v0.1, so there is no outbox entry (I2).
+ *
+ * The route takes no fields. `{}` is sent so this POST still has a JSON body:
+ * `content-type: application/json` with an empty body is rejected by the parser.
+ */
+export function startPlacement(cfg: ApiConfig): Promise<PlacementStartResponse> {
+  return asLearner(cfg, {
+    path: '/v1/assess/placement',
+    body: {},
+    parse: (value) => PlacementStartResponse.parse(value),
+  });
+}
+
+/**
+ * `POST /v1/assess/placement/{attemptId}/answers`. No idempotency key (AQ19).
+ * A replayed answer changes nothing, so a retry after a dropped response is safe
+ * and does not need an outbox entry (I2).
+ */
+export function answerPlacement(
+  cfg: ApiConfig,
+  attemptId: string,
+  body: PlacementAnswerRequest,
+): Promise<PlacementAnswerResponse> {
+  return asLearner(cfg, {
+    path: `/v1/assess/placement/${encodeURIComponent(attemptId)}/answers`,
+    body,
+    parse: (value) => PlacementAnswerResponse.parse(value),
   });
 }
 
