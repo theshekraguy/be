@@ -135,6 +135,9 @@ importers:
       '@boro/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@boro/learning-engine':
+        specifier: workspace:*
+        version: link:../../packages/learning-engine
       '@boro/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas

@@ -102,6 +102,21 @@ export const en: Record<BnKey, string> = {
   'review.mistakeLedger': 'Mistake ledger',
   'review.mistakeGroup': '{{label}} — {{count}}',
 
+  // ── mistake ledger (`03 RV-2`, P58) ─────────────────────────────────────────
+  'mistakes.entry': 'My mistakes',
+  'mistakes.practise': 'Practise my mistakes',
+  'mistakes.yourAnswer': 'Your answer: {{answer}}',
+  'mistakes.correctAnswer': 'Correct: {{answer}}',
+  'mistakes.progress': '{{done}} / {{total}} days',
+  'mistakes.empty':
+    'Mistakes collect here. They leave after {{count}} correct answers on different days.',
+  'mistakes.cleared': 'Cleared from your ledger',
+  'mistakes.anotherDay': 'Get it right on another day to clear it',
+  'mistakes.answered': 'Answered {{count}}',
+  'mistakes.correctCount': '{{count}} correct',
+  'mistakes.clearedCount': '{{count}} cleared',
+  'mistakes.back': 'Back to my mistakes',
+
   'home.allLessonsDone': 'All lessons are done for now',
   'home.nothingDue': 'Nothing is due right now',
   'home.dueCount': '{{count}} reviews due',

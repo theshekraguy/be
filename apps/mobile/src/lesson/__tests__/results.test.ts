@@ -29,7 +29,10 @@ describe('nextStep', () => {
   });
 
   it('sends a mistake-ledger suggestion home — that screen does not exist yet', () => {
-    expect(nextStep({ kind: 'mistake_ledger', lessonId: null }).href).toBe('/');
+    expect(nextStep({ kind: 'mistake_ledger', lessonId: null })).toEqual({
+      href: '/mistakes',
+      labelKey: 'mistakes.entry',
+    });
   });
 });
 

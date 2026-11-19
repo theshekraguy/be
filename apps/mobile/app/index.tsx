@@ -330,6 +330,10 @@ function DueCard({ count }: { readonly count: number }): React.ReactElement {
             </Link>
           </>
         )}
+        {/* Always, including an empty ledger: the ledger has its own empty state. */}
+        <Link href="/mistakes" asChild>
+          <Button variant="secondary" size="lg" label={t('mistakes.entry')} />
+        </Link>
       </Stack>
     </Card>
   );

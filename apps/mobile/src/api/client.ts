@@ -23,6 +23,9 @@ import {
   ExportBundle,
   ForestResponse,
   GradeCardResponse,
+  MistakeAnswerResponse,
+  MistakeListResponse,
+  MistakeRetryResponse,
   PathResponse,
   Problem,
   ProgressResponse,
@@ -253,6 +256,51 @@ export function gradeCard(
     path: `/v1/review/cards/${encodeURIComponent(cardId)}/grade`,
     body,
     parse: (value) => GradeCardResponse.parse(value),
+    idempotencyKey,
+  });
+}
+
+/**
+ * `GET /v1/review/mistakes`. Open rows, newest first. The cursor is the previous
+ * page's `nextCursor`; the first page omits it and takes the server's page size.
+ */
+export function getMistakes(cfg: ApiConfig, cursor?: string): Promise<MistakeListResponse> {
+  const path =
+    cursor === undefined
+      ? '/v1/review/mistakes'
+      : `/v1/review/mistakes?${new URLSearchParams({ cursor }).toString()}`;
+  return asLearner(cfg, {
+    method: 'GET',
+    path,
+    parse: (value) => MistakeListResponse.parse(value),
+  });
+}
+
+/** `GET /v1/review/mistakes/retry`. Up to 10 open mistakes, oldest first (`02 §8.2`). */
+export function getMistakeRetry(cfg: ApiConfig): Promise<MistakeRetryResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/review/mistakes/retry',
+    parse: (value) => MistakeRetryResponse.parse(value),
+  });
+}
+
+/**
+ * `POST /v1/review/mistakes/{exerciseId}/answer`. The key is the caller's, held
+ * with the body across retries. Minting it here would make a retry look like a
+ * second answer (`05 §4.3`). A retry awards nothing (P59); the review row must
+ * still be written once.
+ */
+export function answerMistake(
+  cfg: ApiConfig,
+  exerciseId: string,
+  body: SubmitAnswerRequest,
+  idempotencyKey: string,
+): Promise<MistakeAnswerResponse> {
+  return asLearner(cfg, {
+    path: `/v1/review/mistakes/${encodeURIComponent(exerciseId)}/answer`,
+    body,
+    parse: (value) => MistakeAnswerResponse.parse(value),
     idempotencyKey,
   });
 }
