@@ -119,12 +119,21 @@ export { listJournal, loadForest } from './queries/forest.js';
 export { loadProgress } from './queries/progress.js';
 export { loadPath } from './queries/path.js';
 export type { PathLessonRow, PathUnitRow, Titles } from './queries/path.js';
-export { learnerMistakes, writeMistake } from './queries/mistakes.js';
+export {
+  findLearnerMistake,
+  learnerMistakes,
+  listOpenMistakes,
+  listRetryMistakes,
+  writeMistake,
+} from './queries/mistakes.js';
 export type {
   MistakeDecision,
+  MistakeOutcome,
   MistakeRow,
   MistakeRowState,
   MistakeWrite,
+  OpenMistakeRow,
+  RetryMistakeRow,
 } from './queries/mistakes.js';
 export type { ForestTreeRow, JournalRow } from './queries/forest.js';
 export type { LearnerExport } from './queries/export.js';

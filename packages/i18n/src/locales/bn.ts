@@ -174,6 +174,7 @@ export const bn = {
   'error.questNotComplete': 'সিন্দুক খুলতে আজকের তিনটা কোয়েস্টই শেষ করো',
   'error.sessionIncomplete': 'পাঠের সব প্রশ্ন এখনো শেষ হয়নি। বাকিগুলো করে নাও',
   'error.outOfHearts': 'হার্ট শেষ। অপেক্ষা করো, বা রিভিউ করে ফিরিয়ে নাও',
+  'error.mistakeNotFound': 'এই ভুলটা খাতায় খোলা নেই। অন্য একটা বেছে নাও',
   'error.credentialsInvalid': 'ইমেইল বা পাসওয়ার্ড মিলছে না',
   'error.emailAlreadyRegistered': 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগইন করো',
   /** Speech/writing scoring failed. `20 §4`: never costs a heart, never blocks. */

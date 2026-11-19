@@ -32,6 +32,7 @@ const LEARNER_FACING: Partial<Record<ProblemCode, BnKey>> = {
   SESSION_INCOMPLETE: 'error.sessionIncomplete',
   QUEST_NOT_COMPLETE: 'error.questNotComplete',
   OUT_OF_HEARTS: 'error.outOfHearts',
+  MISTAKE_NOT_FOUND: 'error.mistakeNotFound',
 
   // `20 §4`: a failed speech or writing score never costs a heart and never blocks.
   AD_REWARD_UNVERIFIED: 'error.generic',
