@@ -137,6 +137,28 @@ export const semantic = {
     'badge/bronze': palette.gold[800],
     'badge/silver': palette.silver[500],
     'badge/gold': palette.gold[500],
+    /**
+     * Hilsha rank silhouettes (`04 §1.2.2`). A 16 px fill, so each step is the
+     * lowest on its ramp that clears 3:1 (WCAG 1.4.11) against both `bg/page`
+     * — the canvas; there is no `bg/canvas` token — and `bg/surface`.
+     *
+     * Beginner (stages 1–2) is `silver.500`: 3.37:1 on `bg/page`, 3.54:1 on
+     * `bg/surface`. `silver.400` is 2.18:1 / 2.29:1 and drops out.
+     * Medium (stage 3) is `teal.600`: 4.56:1 / 4.78:1. `teal.500` is 2.52:1 /
+     * 2.64:1, the same miss as `brand/vivid`.
+     * Advanced (stage 4) is `gold.700`: 4.60:1 / 4.82:1. `gold.500` is 1.71:1 /
+     * 1.79:1 and `gold.600` is 2.64:1 / 2.77:1, so the reward golds miss the
+     * floor. `gold.700` is `reward/text` and still reads as gold; `gold.800` is
+     * the bronze badge. The gill rim stays `reward/fill` and carries no text
+     * (`04 §3.4`).
+     * Empty pips are the same `silver.500` as the beginner fill: it is the
+     * lowest silver that clears the floor. They are drawn as rings, so the
+     * state is the hole rather than a second grey.
+     */
+    'rank/beginner': palette.silver[500],
+    'rank/medium': palette.teal[600],
+    'rank/advanced': palette.gold[700],
+    'rank/pip-empty': palette.silver[500],
     /** DSQ4: white text on success. kelp.600 is 4.43:1 and is not a white-text step. */
     'success/fill': palette.kelp[700],
     'success/text': palette.kelp[700],
@@ -180,6 +202,21 @@ export const semantic = {
     'badge/bronze': palette.gold[600],
     'badge/silver': palette.silver[300],
     'badge/gold': palette.gold[400],
+    /**
+     * Same steps as light. Each also clears 3:1 on Meghna, measured on
+     * `bg/surface` / `bg/page`: beginner and the empty pip `silver.500`
+     * 4.82:1 / 5.32:1, medium `teal.600` 3.56:1 / 3.94:1, advanced `gold.700`
+     * 3.53:1 / 3.90:1. The lowest index that merely passes on this dark ground
+     * is step 50, near-white, which does not read as silver, teal, or gold at
+     * 16 px. These are the light-theme steps — the lowest that clear the floor
+     * where that floor is binding — and they still clear it here. `gold.800`
+     * is 2.07:1 / 2.29:1 and drops out. The gill rim is `reward/fill`
+     * (`gold.400`). No text sits on it.
+     */
+    'rank/beginner': palette.silver[500],
+    'rank/medium': palette.teal[600],
+    'rank/advanced': palette.gold[700],
+    'rank/pip-empty': palette.silver[500],
     'success/fill': palette.kelp[400],
     'success/text': palette.kelp[300],
     'success/tint': 'rgba(40,199,111,0.14)',

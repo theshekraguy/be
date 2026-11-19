@@ -61,6 +61,13 @@ export type {
   BadgeCategory,
   BadgeTier,
 } from './learning/AchievementBadge.js';
+export { RankInsignia, RANK_INSIGNIA_SIZES, RANK_PIPS_OF } from './learning/RankInsignia.js';
+export type {
+  RankInsigniaProps,
+  RankInsigniaSize,
+  HilshaRank,
+  RankPips,
+} from './learning/RankInsignia.js';
 export { OptionChip } from './learning/OptionChip.js';
 export type { OptionChipProps, OptionChipState } from './learning/OptionChip.js';
 export { WordTile, TileTray } from './learning/WordTile.js';

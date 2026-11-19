@@ -144,6 +144,57 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     expectFail: true,
     note: 'gold ring is a stroke; text sits beside it (04 §3.4)',
   },
+  // Rank silhouettes (`04 §1.2.2`). Non-text UI at 16 px, so 3:1 against the
+  // surface they are drawn on and the page beside them. Ratios are in the
+  // `rank/*` comments in colors.ts.
+  {
+    name: 'rank beginner vs surface, light',
+    fg: semantic.light['rank/beginner'],
+    bg: semantic.light['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank beginner vs page, light',
+    fg: semantic.light['rank/beginner'],
+    bg: semantic.light['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank medium vs surface, light',
+    fg: semantic.light['rank/medium'],
+    bg: semantic.light['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank medium vs page, light',
+    fg: semantic.light['rank/medium'],
+    bg: semantic.light['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank advanced vs surface, light',
+    fg: semantic.light['rank/advanced'],
+    bg: semantic.light['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank advanced vs page, light',
+    fg: semantic.light['rank/advanced'],
+    bg: semantic.light['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank empty pip vs surface, light',
+    fg: semantic.light['rank/pip-empty'],
+    bg: semantic.light['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank empty pip vs page, light',
+    fg: semantic.light['rank/pip-empty'],
+    bg: semantic.light['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
 
   // Success / danger
   {
@@ -323,6 +374,54 @@ export const CONTRAST_MATRIX: readonly ContrastPair[] = [
     min: WCAG.AA_NORMAL,
     expectFail: true,
     note: 'the dark theme body colour is also too light to sit on the gold ring',
+  },
+  {
+    name: 'rank beginner vs surface, dark',
+    fg: semantic.dark['rank/beginner'],
+    bg: semantic.dark['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank beginner vs page, dark',
+    fg: semantic.dark['rank/beginner'],
+    bg: semantic.dark['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank medium vs surface, dark',
+    fg: semantic.dark['rank/medium'],
+    bg: semantic.dark['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank medium vs page, dark',
+    fg: semantic.dark['rank/medium'],
+    bg: semantic.dark['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank advanced vs surface, dark',
+    fg: semantic.dark['rank/advanced'],
+    bg: semantic.dark['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank advanced vs page, dark',
+    fg: semantic.dark['rank/advanced'],
+    bg: semantic.dark['bg/page'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank empty pip vs surface, dark',
+    fg: semantic.dark['rank/pip-empty'],
+    bg: semantic.dark['bg/surface'],
+    min: WCAG.AA_NON_TEXT,
+  },
+  {
+    name: 'rank empty pip vs page, dark',
+    fg: semantic.dark['rank/pip-empty'],
+    bg: semantic.dark['bg/page'],
+    min: WCAG.AA_NON_TEXT,
   },
   {
     name: 'premium text on surface, dark',
