@@ -18,3 +18,16 @@ export const NGSL_CEFRJ_UNMATCHED_WARNING = 'ngsl-cefrj-unmatched-above-threshol
 
 /** Suffix for a download or write that is not yet the real file. */
 export const PARTIAL_SUFFIX = '.partial';
+
+/** `21 §5`: the v0.1 set is 1,100 frequency-spine words, A1 first then A2… */
+export const MVP_SPINE_SIZE = 1100;
+
+/** …plus up to 400 from the BD-context packs (`13 §3`), the differentiator. */
+export const MVP_BD_SIZE = 400;
+
+/**
+ * `21 §5` "priority order if you fall behind": Bazaar (01), Getting around Dhaka (02)
+ * and Interview (18) carry units 1–4, so they are read first and are never the ones the
+ * 400 cap cuts. The other packs follow in number order.
+ */
+export const PRIORITY_PACKS: readonly string[] = ['01', '02', '18'];

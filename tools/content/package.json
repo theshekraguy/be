@@ -7,6 +7,7 @@
     "fetch-sources": "tsx 00-fetch.ts",
     "normalise": "tsx 01-normalise.ts",
     "join": "tsx 02-join.ts",
+    "select": "tsx 03-select.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",

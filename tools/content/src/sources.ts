@@ -63,7 +63,9 @@ export const STAGE_BASE = {
   cefrj: 'cefrj',
   cmudict: 'cmudict',
   lexicon: 'lexicon',
+  mvpWords: 'mvp-words',
 } as const;
 
 export const FETCH_REPORT = 'fetch.report.json';
 export const JOIN_REPORT = 'join.report.json';
+export const SELECT_REPORT = 'select.report.json';
