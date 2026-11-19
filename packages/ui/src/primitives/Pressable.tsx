@@ -15,11 +15,23 @@ export interface PressableProps {
   readonly disabled?: boolean;
   /** Required: an icon-only or decorative-looking target needs a spoken name. */
   readonly accessibilityLabel: string;
+  /**
+   * Why a control is disabled, spoken after the name. A locked path node uses
+   * this so colour is not the only channel (`03 PA-1`).
+   *
+   * `react-native-web` drops `accessibilityHint` (it is not in the prop
+   * allow-list), so the hint is also pointed at with `aria-describedby`. The
+   * caller renders that description. Native keeps `accessibilityHint`.
+   */
+  readonly accessibilityHint?: string;
+  /** Id of the element that speaks `accessibilityHint` on web. */
+  readonly accessibilityDescribedBy?: string;
   readonly accessibilityRole?: 'button' | 'link' | 'checkbox' | 'radio' | 'tab';
   readonly accessibilityState?: {
     readonly selected?: boolean;
     readonly checked?: boolean | 'mixed';
     readonly busy?: boolean;
+    readonly disabled?: boolean;
   };
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
@@ -31,6 +43,8 @@ export function Pressable({
   haptic,
   disabled = false,
   accessibilityLabel,
+  accessibilityHint,
+  accessibilityDescribedBy,
   accessibilityRole = 'button',
   accessibilityState,
   style,
@@ -52,6 +66,13 @@ export function Pressable({
       }}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
+      {...(accessibilityHint !== undefined ? { accessibilityHint } : {})}
+      {...(accessibilityDescribedBy !== undefined
+        ? {
+            accessibilityDescribedBy,
+            'aria-describedby': accessibilityDescribedBy,
+          }
+        : {})}
       accessibilityRole={accessibilityRole}
       accessibilityState={announced}
       {...(announced.selected !== undefined ? { 'aria-selected': announced.selected } : {})}

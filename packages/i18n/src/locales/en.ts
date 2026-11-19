@@ -112,6 +112,16 @@ export const en: Record<BnKey, string> = {
   'home.chestOpened': 'The chest is open',
   'home.achievements': 'Achievements',
 
+  // ── the unit map (`03 PA-1`) ────────────────────────────────────────────────
+  'path.see': 'See the path',
+  'path.unit': 'Unit {{n}}',
+  'path.done': '{{done}} / {{total}} done',
+  'path.lockedHint': 'Finish the lessons before this one',
+  'path.jump': 'Go to the current lesson',
+  'path.lessonComplete': 'Lesson complete',
+  'path.lessonLocked': 'Lesson locked',
+  'path.empty': 'There are no lessons yet',
+
   // ── ranks ───────────────────────────────────────────────────────────────────
   'rank.jatka': 'Jatka',
   'rank.kishor': 'Young Hilsha',

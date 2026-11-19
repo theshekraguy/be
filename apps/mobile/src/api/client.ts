@@ -23,6 +23,7 @@ import {
   ExportBundle,
   ForestResponse,
   GradeCardResponse,
+  PathResponse,
   Problem,
   ProgressResponse,
   ReviewQueueResponse,
@@ -148,6 +149,19 @@ export function getReviewQueue(cfg: ApiConfig, limit?: number): Promise<ReviewQu
     method: 'GET',
     path,
     parse: (value) => ReviewQueueResponse.parse(value),
+  });
+}
+
+/**
+ * `GET /v1/learn/path`. Units and lessons in teaching order, with each node's
+ * state. A read: the screen refetches on focus and writes nothing, so it has
+ * no outbox entry (I2).
+ */
+export function getPath(cfg: ApiConfig): Promise<PathResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/learn/path',
+    parse: (value) => PathResponse.parse(value),
   });
 }
 
