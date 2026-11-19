@@ -1,0 +1,73 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { builtBy, copy } from '../copy';
+import { SCREENS } from '../screens';
+import { createAdminRouter } from '../router';
+import { meResponse, problemResponse, renderAdmin, requestUrl } from './render';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function stubMe(response: Response): void {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      if (requestUrl(input) === '/v1/admin/auth/me') return Promise.resolve(response);
+      return Promise.resolve(problemResponse(500, 'INTERNAL'));
+    }),
+  );
+}
+
+describe('signed-in layout', () => {
+  it('can build the browser router the dev server uses', () => {
+    expect(createAdminRouter()).toBeDefined();
+  });
+
+  it('sends a 401 to the login page', async () => {
+    stubMe(problemResponse(401, 'UNAUTHENTICATED'));
+    const { router } = renderAdmin('/');
+
+    expect(await screen.findByRole('heading', { name: copy.signInTitle })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(screen.queryByText(copy.wordsTitle)).toBeNull();
+  });
+
+  it('shows the off page when the admin surface 404s', async () => {
+    stubMe(problemResponse(404, 'NOT_FOUND'));
+    const { router } = renderAdmin('/');
+
+    expect(await screen.findByRole('heading', { name: copy.off })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('button', { name: copy.signOut })).toBeNull();
+  });
+
+  it('shows a plain error for any other failure of me', async () => {
+    stubMe(problemResponse(500, 'INTERNAL'));
+    renderAdmin('/');
+    expect(await screen.findByText(copy.unexpected)).toBeTruthy();
+  });
+
+  it('shows the signed-in roles and each placeholder', async () => {
+    stubMe(meResponse(['owner', 'content_editor']));
+    const { router } = renderAdmin('/');
+
+    expect(await screen.findByText(`${copy.rolesLabel}: owner, content_editor`)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: copy.dashboardTitle })).toBeTruthy();
+
+    for (const screenDef of SCREENS) {
+      fireEvent.click(screen.getByRole('link', { name: new RegExp(screenDef.title) }));
+      expect(await screen.findByRole('heading', { name: screenDef.title })).toBeTruthy();
+      expect(screen.getByText(builtBy(screenDef.task))).toBeTruthy();
+      await router.navigate({ to: '/' });
+      expect(await screen.findByRole('heading', { name: copy.dashboardTitle })).toBeTruthy();
+    }
+  });
+
+  it('shows the not-found copy for an unknown path', async () => {
+    stubMe(meResponse());
+    const { router } = renderAdmin('/missing');
+    expect(await screen.findByRole('heading', { name: copy.notFound })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/missing');
+  });
+});
