@@ -1,9 +1,19 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readSheet } from 'read-excel-file/node';
+import {
+  ENRICH_BATCH_SIZE,
+  enrichWord,
+  enrichedRowSchema,
+  failedRowSchema,
+  planEnrichment,
+  type CompleteFn,
+  type EnrichedRow,
+  type FailedRow,
+} from './enrich.js';
 import { joinLexicon, type JoinReport } from './join.js';
 import { parsePack, selectMvpWords, type SelectReport } from './select.js';
-import { readJsonlFile, writeJsonFile, writeParsedJsonl } from './io.js';
+import { readJsonlFile, writeJsonFile, writeJsonlFile, writeParsedJsonl } from './io.js';
 import { normaliseCmudict } from './normalise/cmudict.js';
 import { normaliseCefrj } from './normalise/cefrj.js';
 import { normaliseNgslDefs } from './normalise/ngsl-defs.js';
@@ -25,7 +35,15 @@ import {
   ngslSuppRowSchema,
   selectedWordSchema,
 } from './schema.js';
-import { FETCH_REPORT, JOIN_REPORT, RAW, SELECT_REPORT, STAGE_BASE } from './sources.js';
+import {
+  DRAFT_BASE,
+  ENRICH_REPORT,
+  FETCH_REPORT,
+  JOIN_REPORT,
+  RAW,
+  SELECT_REPORT,
+  STAGE_BASE,
+} from './sources.js';
 import type { StageReport } from './report.js';
 
 export async function runNormalise(
@@ -153,6 +171,94 @@ export async function runSelect(
       `bd=${report.bd.selected} needsDefinition=${report.bd.needsDefinition} overCap=${report.bd.overCap.length}`,
   );
   return report;
+}
+
+export interface EnrichReport {
+  readonly selected: number;
+  readonly skippedDone: number;
+  /** `21 §13` CSQ7: no definition to give the prompt; not sent. */
+  readonly heldNoDefinition: readonly string[];
+  readonly enriched: number;
+  readonly failed: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+}
+
+/**
+ * Stage 4 (`21 §6`): enriches `mvp-words.jsonl` into `draftDir/enriched.jsonl`, 20 words
+ * at a time, quarantining failures in `failed.jsonl`. Both files are rewritten
+ * atomically after every batch, so an interrupted run loses at most one batch and the
+ * next run resumes by lemma. Every row is schema-parsed before it is written.
+ */
+export async function runEnrich(
+  stageDir: string,
+  draftDir: string,
+  complete: CompleteFn,
+  nowIso: () => string,
+  log: (message: string) => void = console.log,
+): Promise<EnrichReport> {
+  const words = selectedWordSchema
+    .array()
+    .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`)));
+  const enrichedPath = join(draftDir, `${DRAFT_BASE.enriched}.jsonl`);
+  const failedPath = join(draftDir, `${DRAFT_BASE.failed}.jsonl`);
+  const enriched: EnrichedRow[] = enrichedRowSchema.array().parse(await readIfExists(enrichedPath));
+  const failed: FailedRow[] = failedRowSchema.array().parse(await readIfExists(failedPath));
+
+  const plan = planEnrichment(words, enriched);
+  let ok = 0;
+  let bad = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  for (let i = 0; i < plan.todo.length; i += ENRICH_BATCH_SIZE) {
+    const batch = plan.todo.slice(i, i + ENRICH_BATCH_SIZE);
+    const results = await Promise.all(batch.map((w) => enrichWord(w, complete, nowIso)));
+    for (const r of results) {
+      if ('row' in r) {
+        enriched.push(r.row);
+        ok += 1;
+        inputTokens += r.row.inputTokens;
+        outputTokens += r.row.outputTokens;
+      } else {
+        failed.push(r.failed);
+        bad += 1;
+      }
+    }
+    await writeJsonlFile(
+      enrichedPath,
+      enriched.map((r) => enrichedRowSchema.parse(r)),
+    );
+    await writeJsonlFile(
+      failedPath,
+      failed.map((r) => failedRowSchema.parse(r)),
+    );
+    log(`enrich: ${Math.min(i + batch.length, plan.todo.length)}/${plan.todo.length}`);
+  }
+
+  const report: EnrichReport = {
+    selected: words.length,
+    skippedDone: plan.skippedDone,
+    heldNoDefinition: plan.heldNoDefinition,
+    enriched: ok,
+    failed: bad,
+    inputTokens,
+    outputTokens,
+  };
+  await writeJsonFile(join(draftDir, ENRICH_REPORT), report);
+  log(
+    `enrich: enriched=${ok} failed=${bad} skippedDone=${plan.skippedDone} ` +
+      `heldNoDefinition=${plan.heldNoDefinition.length}`,
+  );
+  return report;
+}
+
+async function readIfExists(path: string): Promise<unknown[]> {
+  try {
+    await access(path);
+  } catch {
+    return [];
+  }
+  return readJsonlFile(path);
 }
 
 export function fetchReportPath(stageDir: string): string {

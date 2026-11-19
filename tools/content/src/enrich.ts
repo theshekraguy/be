@@ -1,0 +1,255 @@
+import { z } from 'zod';
+import type { SelectedWord } from './schema.js';
+
+/**
+ * Stage 4 (`21 §6`): AI enrichment. The only place AI touches content, and nothing it
+ * writes reaches a learner without a human review (I6, `21 §7`).
+ *
+ * The model call is injected (`CompleteFn`): the vendor is an open founder decision
+ * (`21 §13` CSQ6), and the batching, validation, retry and quarantine below do not
+ * depend on it.
+ */
+
+/** Bump on ANY change to `ENRICH_PROMPT`; every row records it (`09 §6.3`). */
+export const PROMPT_VERSION = 'enrich-v1';
+
+/** `21 §6.1`. */
+export const ENRICH_BATCH_SIZE = 20;
+export const ENRICH_TEMPERATURE = 0.4;
+
+/** `21 §6`, verbatim. Placeholders are `{{lemma}}`, `{{pos}}`, `{{cefr}}`, `{{defSimpleEn}}`. */
+export const ENRICH_PROMPT = `
+You are helping build a vocabulary database for a Bangladeshi app that teaches English to Bangla speakers.
+
+For the English word given, return STRICT JSON matching the schema. No prose, no markdown fence.
+
+WORD: {{lemma}}
+PART(S) OF SPEECH: {{pos}}
+CEFR LEVEL: {{cefr}}
+SIMPLE ENGLISH DEFINITION (authoritative — do not contradict it): {{defSimpleEn}}
+
+Schema:
+{
+  "senses": [{
+    "pos": "noun|verb|adj|adv|prep|conj|pron|det",
+    "glossBn": ["<primary Bangla meaning>", "<second Bangla meaning or near-synonym>"],
+    "examples": [
+      { "en": "<natural sentence, max 12 words, CEFR {{cefr}} or easier>", "bn": "<natural Bangla translation>" },
+      { "en": "<second sentence, different context>", "bn": "<Bangla>" }
+    ],
+    "collocations": ["<2-4 common partners>"],
+    "mnemonic": {
+      "needed": true|false,
+      "technique": "sound_alike|story|word_family|direct_map|contrast",
+      "candidates": ["<candidate 1>", "<candidate 2>", "<candidate 3>"]
+    },
+    "bdErrorNote": "<one line in Bangla about the mistake Bangladeshi learners typically make with this word, or null>"
+  }]
+}
+
+RULES — these are not suggestions:
+
+BANGLA GLOSSES
+- Use the Bangla a Bangladeshi actually speaks. Keep English loanwords that are normal in Bangladesh
+  (স্কুল, অফিস, ব্যাংক, মোবাইল). Do not force literary Bangla nobody says.
+- Use দাড়ি (।) not a period to end Bangla sentences.
+- Register: তুমি. Never তুই, never আপনি.
+
+EXAMPLE SENTENCES
+- Bangladeshi context where it fits naturally: bazaar, CNG, Eid, bank, village, exam, interview, office.
+- Never about: politics, religion, communal topics, alcohol, dating, violence, illness of a named person.
+- Max 12 words. Use only vocabulary at the stated CEFR level or easier.
+
+MNEMONICS — the house style
+- Set "needed": false and technique "direct_map" when the word is already a Bangla loanword or an obvious
+  cognate (hospital, doctor, school, bus, ticket, mobile, office). For those, the candidates array should
+  contain ONE pronunciation tip instead, e.g.
+  "হসপিটাল নয় — /ˈhɒs.pɪ.təl/, 'হস্-পি-টল', প্রথমে জোর।"
+- Otherwise build a SOUND BRIDGE: break the English word into Bangla-pronounceable chunks that map to a
+  real Bangla word or phrase, then land that bridge on the MEANING.
+  Good: "concise → কন-সাইজ → কম সাইজ — ছোট করে বলা"
+  Good: "hamper → হাম্প-আর → রাস্তার হাম্প গাড়িকে বাধা দেয়"
+  Bad:  "concise → সংক্ষিপ্ত মানে ছোট"  (no bridge, just a translation)
+  Bad:  "discard → ডিস মানে থালা"        (sound only, meaning lost)
+- Maximum 2 lines each.
+- FORBIDDEN in mnemonics: vulgarity, religion, politics, caste or regional mockery, body-shaming,
+  gender stereotyping, alcohol, drugs.
+- Give exactly 3 candidates so a human can choose.
+
+OUTPUT: JSON only.
+`;
+
+const nonEmpty = z.string().trim().min(1);
+
+/**
+ * The model's answer, validated exactly as the prompt's schema and rules state: two
+ * examples, one or two glosses, and a mnemonic that is either one pronunciation tip
+ * (`needed: false`, `direct_map`) or exactly three candidates.
+ */
+export const enrichedSenseSchema = z
+  .object({
+    pos: z.enum(['noun', 'verb', 'adj', 'adv', 'prep', 'conj', 'pron', 'det']),
+    glossBn: z.array(nonEmpty).min(1).max(2),
+    examples: z.array(z.object({ en: nonEmpty, bn: nonEmpty })).length(2),
+    collocations: z.array(nonEmpty).max(4),
+    mnemonic: z.object({
+      needed: z.boolean(),
+      technique: z.enum(['sound_alike', 'story', 'word_family', 'direct_map', 'contrast']),
+      candidates: z.array(nonEmpty).min(1).max(3),
+    }),
+    bdErrorNote: nonEmpty.nullable(),
+  })
+  .superRefine((sense, ctx) => {
+    const m = sense.mnemonic;
+    if (m.needed && m.candidates.length !== 3) {
+      ctx.addIssue({ code: 'custom', path: ['mnemonic', 'candidates'], message: 'needs 3' });
+    }
+    if (!m.needed && (m.technique !== 'direct_map' || m.candidates.length !== 1)) {
+      ctx.addIssue({ code: 'custom', path: ['mnemonic'], message: 'direct_map needs 1 tip' });
+    }
+  });
+
+export const enrichmentSchema = z.object({ senses: z.array(enrichedSenseSchema).min(1) });
+export type Enrichment = z.infer<typeof enrichmentSchema>;
+
+/** One enriched word, with the provenance `09 §6.3` requires on every generated row. */
+export const enrichedRowSchema = enrichmentSchema.extend({
+  lemma: z.string().min(1),
+  model: z.string().min(1),
+  promptVersion: z.string().min(1),
+  timestamp: z.string().datetime(),
+  inputTokens: z.number().int().min(0),
+  outputTokens: z.number().int().min(0),
+});
+export type EnrichedRow = z.infer<typeof enrichedRowSchema>;
+
+/** A word that failed twice — quarantined for a human, never silently dropped. */
+export const failedRowSchema = z.object({
+  lemma: z.string().min(1),
+  promptVersion: z.string().min(1),
+  timestamp: z.string().datetime(),
+  /** Machine-readable reason; never the model's raw text, which can be long. */
+  reason: z.enum(['invalid-json', 'schema', 'call-failed']),
+  issues: z.array(z.string()),
+});
+export type FailedRow = z.infer<typeof failedRowSchema>;
+
+export interface Completion {
+  readonly text: string;
+  readonly model: string;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+}
+
+/** The vendor adapter (CSQ6). Must apply its own timeout; a throw counts as a failed try. */
+export type CompleteFn = (
+  prompt: string,
+  opts: { readonly temperature: number },
+) => Promise<Completion>;
+
+/**
+ * `21 §6`'s placeholders filled from a selected word. A word with no definition cannot
+ * be rendered — the prompt calls the definition authoritative (`21 §13` CSQ7).
+ */
+export function renderPrompt(word: SelectedWord): string {
+  if (word.defSimpleEn === null) throw new Error(`no definition for ${word.lemma}`);
+  const fields: Record<string, string> = {
+    lemma: word.lemma,
+    pos: word.pos.length > 0 ? word.pos.join(', ') : 'unknown',
+    cefr: word.cefrjLevel ?? 'unknown',
+    defSimpleEn: word.defSimpleEn,
+  };
+  return ENRICH_PROMPT.replace(/\{\{(\w+)\}\}/g, (all, key: string) => fields[key] ?? all);
+}
+
+type Parsed =
+  | { readonly ok: true; readonly value: Enrichment }
+  | { readonly ok: false; readonly reason: 'invalid-json' | 'schema'; readonly issues: string[] };
+
+/** Strict: the prompt forbids prose and fences, so either is a failure that earns a retry. */
+export function parseEnrichment(text: string): Parsed {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'invalid-json', issues: [] };
+  }
+  const parsed = enrichmentSchema.safeParse(json);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      reason: 'schema',
+      issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+    };
+  }
+  return { ok: true, value: parsed.data };
+}
+
+/** One word: a try, one retry on any failure (`21 §6.1`), then quarantine. */
+export async function enrichWord(
+  word: SelectedWord,
+  complete: CompleteFn,
+  nowIso: () => string,
+): Promise<{ row: EnrichedRow } | { failed: FailedRow }> {
+  const prompt = renderPrompt(word);
+  let last: { reason: FailedRow['reason']; issues: string[] } = {
+    reason: 'call-failed',
+    issues: [],
+  };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let completion: Completion;
+    try {
+      completion = await complete(prompt, { temperature: ENRICH_TEMPERATURE });
+    } catch (err) {
+      last = { reason: 'call-failed', issues: [err instanceof Error ? err.name : 'unknown'] };
+      continue;
+    }
+    const parsed = parseEnrichment(completion.text);
+    if (parsed.ok) {
+      return {
+        row: {
+          lemma: word.lemma,
+          senses: parsed.value.senses,
+          model: completion.model,
+          promptVersion: PROMPT_VERSION,
+          timestamp: nowIso(),
+          inputTokens: completion.inputTokens,
+          outputTokens: completion.outputTokens,
+        },
+      };
+    }
+    last = { reason: parsed.reason, issues: parsed.issues };
+  }
+  return {
+    failed: {
+      lemma: word.lemma,
+      promptVersion: PROMPT_VERSION,
+      timestamp: nowIso(),
+      reason: last.reason,
+      issues: last.issues,
+    },
+  };
+}
+
+/**
+ * What still needs enriching: resumable by lemma (`21 §6.1`) — anything already in
+ * `enriched.jsonl` at this prompt version is skipped — and a word without a definition
+ * is held back for CSQ7, never sent with a blank "authoritative" definition.
+ */
+export function planEnrichment(
+  words: readonly SelectedWord[],
+  done: readonly Pick<EnrichedRow, 'lemma' | 'promptVersion'>[],
+): { todo: SelectedWord[]; skippedDone: number; heldNoDefinition: string[] } {
+  const doneSet = new Set(
+    done.filter((r) => r.promptVersion === PROMPT_VERSION).map((r) => r.lemma),
+  );
+  const todo: SelectedWord[] = [];
+  const held: string[] = [];
+  let skippedDone = 0;
+  for (const w of words) {
+    if (doneSet.has(w.lemma)) skippedDone += 1;
+    else if (w.defSimpleEn === null) held.push(w.lemma);
+    else todo.push(w);
+  }
+  return { todo, skippedDone, heldNoDefinition: held };
+}
