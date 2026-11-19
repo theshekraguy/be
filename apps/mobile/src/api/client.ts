@@ -23,6 +23,7 @@ import {
   ExportBundle,
   ForestResponse,
   GradeCardResponse,
+  JournalResponse,
   MistakeAnswerResponse,
   MistakeListResponse,
   MistakeRetryResponse,
@@ -194,12 +195,32 @@ export function getAchievements(cfg: ApiConfig): Promise<AchievementsResponse> {
   });
 }
 
-/** `GET /v1/forest`. Read-only: the home widget does not open the forest. */
+/** `GET /v1/forest`. Home and the forest list share this read. */
 export function getForest(cfg: ApiConfig): Promise<ForestResponse> {
   return asLearner(cfg, {
     method: 'GET',
     path: '/v1/forest',
     parse: (value) => ForestResponse.parse(value),
+  });
+}
+
+/**
+ * `GET /v1/forest/trees/{id}/journal`. Newest first. The cursor is the previous
+ * page's `nextCursor`; the first page omits it and takes the server's page size.
+ */
+export function getJournal(
+  cfg: ApiConfig,
+  treeId: string,
+  cursor?: string,
+): Promise<JournalResponse> {
+  const path =
+    cursor === undefined
+      ? `/v1/forest/trees/${encodeURIComponent(treeId)}/journal`
+      : `/v1/forest/trees/${encodeURIComponent(treeId)}/journal?${new URLSearchParams({ cursor }).toString()}`;
+  return asLearner(cfg, {
+    method: 'GET',
+    path,
+    parse: (value) => JournalResponse.parse(value),
   });
 }
 

@@ -105,6 +105,26 @@ export const en: Record<BnKey, string> = {
   'forest.stageLabel': 'Stage {{stage}}',
   'forest.maturedWords': '{{count}} words have matured',
   'forest.noTree': 'Your first tree grows after your first lesson',
+  /** `{{total}}` is the engine's max stage (5). */
+  'forest.stageOf': 'Stage {{stage}} of {{total}}',
+  'forest.dateRange': '{{start}} to {{end}}',
+  'forest.growing': 'Growing',
+  /** A finished tree. The journal stays (I4). */
+  'forest.status.sealed': 'Sealed',
+  'forest.status.active': 'Active',
+  /** At or above the thriving cut. A word, never the vigour number (I4). */
+  'forest.vigour.thriving': 'Thriving',
+  /** Below the cut. Resting — never dying, never a loss (I4). */
+  'forest.vigour.resting': 'Resting',
+  'forest.learned': 'Learned {{date}}',
+  /** The forgotten tag. The brief names both languages. */
+  'forest.forgottenTag': 'Review again',
+  'forest.onlyForgotten': "Only words I've forgotten",
+  /**
+   * The forgotten filter is on and none of the loaded rows match. Not an error.
+   * TODO(spec): the brief says "an empty line" and does not give the words.
+   */
+  'forest.forgottenNone': 'None of the words shown have been forgotten',
 
   // ── review ──────────────────────────────────────────────────────────────────
   'review.todaysSet': "Today's {{count}}",

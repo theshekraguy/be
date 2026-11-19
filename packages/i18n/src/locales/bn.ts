@@ -122,8 +122,39 @@ export const bn = {
   'forest.species.bot': 'বট',
   'forest.stageLabel': 'ধাপ {{stage}}',
   'forest.maturedWords': '{{count}}টা শব্দ পাকা হয়েছে',
-  /** No active tree yet. The forest screen itself is a later task. */
+  /** No active tree yet. */
   'forest.noTree': 'প্রথম পাঠের পর তোমার প্রথম গাছ গজাবে',
+  /**
+   * `{{total}}` is the engine's max stage. TODO(spec): the brief names the
+   * English shape ("stage n of 5") and not this Bangla line.
+   */
+  'forest.stageOf': 'ধাপ {{stage}} / {{total}}',
+  /** TODO(spec): Bangla for the started–completed range. */
+  'forest.dateRange': '{{start}} থেকে {{end}}',
+  /** No `completedAt` yet. TODO(spec): Bangla for "growing". */
+  'forest.growing': 'বাড়ছে',
+  /** A finished tree. The journal stays (I4). TODO(spec): Bangla for "sealed". */
+  'forest.status.sealed': 'সিল করা',
+  /** The tree still growing. TODO(spec): Bangla for "active". */
+  'forest.status.active': 'সক্রিয়',
+  /** At or above the thriving cut. A word, never the vigour number (I4). */
+  'forest.vigour.thriving': 'সতেজ',
+  /** Below the cut. Resting — never dying, never a loss (I4). TODO(spec): Bangla. */
+  'forest.vigour.resting': 'বিশ্রামে',
+  /** TODO(spec): Bangla for "learned {date}". */
+  'forest.learned': 'শেখা {{date}}',
+  /** The forgotten tag. The brief names both languages. */
+  'forest.forgottenTag': 'আবার ঝালাও',
+  /**
+   * The brief names the English. Bangla addresses তুমি (`01 §9`).
+   * TODO(spec): the Bangla line.
+   */
+  'forest.onlyForgotten': 'শুধু যে শব্দগুলো ভুলে গেছ',
+  /**
+   * The forgotten filter is on and none of the loaded rows match. Not an error.
+   * TODO(spec): the brief says "an empty line" and does not give the words.
+   */
+  'forest.forgottenNone': 'এখন দেখানো শব্দের মধ্যে ভুলে যাওয়া নেই',
 
   // ── review ──────────────────────────────────────────────────────────────────
   /** `07 §2.6`: show today's capped set, never the full backlog. */

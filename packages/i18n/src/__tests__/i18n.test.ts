@@ -127,6 +127,32 @@ describe('voice — 01 §9', () => {
     expect(bn['forest.wilting']).toContain('ফিরে');
   });
 
+  it('names vigour as thriving or resting, never a loss (I4)', () => {
+    expect(en['forest.vigour.thriving']).toBe('Thriving');
+    expect(en['forest.vigour.resting']).toBe('Resting');
+    expect(en['forest.status.sealed']).toBe('Sealed');
+    expect(en['forest.status.active']).toBe('Active');
+    expect(en['forest.growing']).toBe('Growing');
+    expect(en['forest.stageOf']).toBe('Stage {{stage}} of {{total}}');
+    expect(en['forest.learned']).toBe('Learned {{date}}');
+    expect(bn['forest.forgottenTag']).toBe('আবার ঝালাও');
+    expect(en['forest.forgottenTag']).toBe('Review again');
+    expect(en['forest.onlyForgotten']).toBe("Only words I've forgotten");
+    for (const key of [
+      'forest.vigour.thriving',
+      'forest.vigour.resting',
+      'forest.growing',
+      'forest.status.sealed',
+      'forest.status.active',
+      'forest.forgottenTag',
+      'forest.onlyForgotten',
+      'forest.forgottenNone',
+    ] as const) {
+      expect(en[key].toLowerCase(), key).not.toMatch(/dying|dead|wilt|lost/);
+      expect(bn[key], key).not.toMatch(/মরে|মারা|হারিয়ে|মুছে/);
+    }
+  });
+
   it('frames a typo as correct, not as a failure (07 §3.3)', () => {
     expect(bn['lesson.almost']).toContain('ঠিক');
     expect(en['lesson.almost'].toLowerCase()).toContain('almost');

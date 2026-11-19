@@ -1548,7 +1548,8 @@ export const C = {
             atRiskHourLocal: 20.5, maxVacationDaysPerYear: 14 },
   gp: { dailyCap: 110, subCaps: { review: 30, speaking: 5, writing: 2 } },
   checkpoint: { passRatio: 0.7, repairLessons: 3 },  // GQ25 — CHECKPOINT in code
-  forest: { stageThresholds: [0, 60, 200, 600, 1400, 2600], vigourFloor: 40, recoverPerDay: 10 },
+  forest: { stageThresholds: [0, 60, 200, 600, 1400, 2600], vigourFloor: 40, recoverPerDay: 10,
+            vigourThrivingAt: 80 },  // display word only: thriving / resting (I4)
   league: { divisionSize: 30, promote: 7, demote: 5, tiers: 8, minDivisionSize: 10 },
   tournament: {
     targetSuccess: 0.75, sharedReviewRatio: 0.60, recentExposureHours: 48,

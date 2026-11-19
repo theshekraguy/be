@@ -24,7 +24,7 @@ export default defineConfig({
        *   nothing.
        *
        * What actually verifies this app: the font-manifest and HarfBuzz shaping
-       * tests here, the pure lesson/exercise/home/account/path/mistakes/onboarding/placement modules (held at 70% below), `pnpm
+       * tests here, the pure lesson/exercise/home/account/path/mistakes/onboarding/placement/forest modules (held at 70% below), `pnpm
        * --filter @boro/mobile build` (a real Metro bundle plus
        * `scripts/check-bundle.mjs`), and a physical Android phone. The global
        * floor stays 0: screens and Expo adapters still cannot run in Node, and
@@ -41,6 +41,7 @@ export default defineConfig({
         'src/lesson/queue.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/lesson/results.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/home/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/forest/view.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/path/rows.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/mistakes/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/achievements/order.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },

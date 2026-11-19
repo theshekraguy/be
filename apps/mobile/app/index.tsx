@@ -11,6 +11,7 @@ import {
   GoalRing,
   HStack,
   Icon,
+  Pressable,
   RANK_INSIGNIA_SIZES,
   RankInsignia,
   Skeleton,
@@ -39,6 +40,7 @@ import {
   type ApiError,
 } from '../src/api/client';
 import { learnerCopy } from '../src/copy';
+import { FOREST_QUERY_KEY } from '../src/forest/view';
 import {
   activeTree,
   chestState,
@@ -97,7 +99,7 @@ export default function Home(): React.ReactElement {
     retry: 1,
   });
   const forest = useQuery({
-    queryKey: ['forest'],
+    queryKey: FOREST_QUERY_KEY,
     queryFn: () => getForest(apiConfig()),
     retry: 1,
   });
@@ -372,31 +374,40 @@ function DueCard({ count }: { readonly count: number }): React.ReactElement {
   );
 }
 
+/** Tap opens `/forest`. The read is `FOREST_QUERY_KEY`, shared with that screen. */
 function TreeCard({ forest }: { readonly forest: ForestResponse }): React.ReactElement {
   const tree = activeTree(forest);
   if (tree === null) {
     return (
-      <Card>
-        <Text token="body-m">{t('forest.noTree')}</Text>
-      </Card>
+      <Link href="/forest" asChild>
+        <Pressable accessibilityRole="link" accessibilityLabel={t('forest.noTree')}>
+          <Card>
+            <Text token="body-m">{t('forest.noTree')}</Text>
+          </Card>
+        </Pressable>
+      </Link>
     );
   }
   return (
-    <Card>
-      <Stack gap={3}>
-        <Text token="title-s">{t(tree.speciesKey)}</Text>
-        <Text token="body-m" color="text/secondary">
-          {learnerCopy('forest.stageLabel', { stage: tree.stage })}
-        </Text>
-        <FractionBar
-          fraction={tree.within}
-          label={learnerCopy('a11y.treeStage', { stage: tree.stage })}
-        />
-        <Text token="body-m">
-          {learnerCopy('forest.maturedWords', { count: tree.maturedWords })}
-        </Text>
-      </Stack>
-    </Card>
+    <Link href="/forest" asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel={t(tree.speciesKey)}>
+        <Card>
+          <Stack gap={3}>
+            <Text token="title-s">{t(tree.speciesKey)}</Text>
+            <Text token="body-m" color="text/secondary">
+              {learnerCopy('forest.stageLabel', { stage: tree.stage })}
+            </Text>
+            <FractionBar
+              fraction={tree.within}
+              label={learnerCopy('a11y.treeStage', { stage: tree.stage })}
+            />
+            <Text token="body-m">
+              {learnerCopy('forest.maturedWords', { count: tree.maturedWords })}
+            </Text>
+          </Stack>
+        </Card>
+      </Pressable>
+    </Link>
   );
 }
 

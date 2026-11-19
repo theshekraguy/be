@@ -78,6 +78,11 @@ export const C = {
     /** I4: vigour never goes below this. The tree wilts; it never dies. */
     vigourFloor: 40,
     recoverPerDay: 10,
+    /**
+     * At or above this a tree reads as "thriving", below as "resting" — a WORD on the
+     * forest screen, never a number or a loss (I4). 80 is `07 §13.3`'s 2–3-day step.
+     */
+    vigourThrivingAt: 80,
   },
   league: { divisionSize: 30, promote: 7, demote: 5, tiers: 8, minDivisionSize: 10 },
   tournament: {
