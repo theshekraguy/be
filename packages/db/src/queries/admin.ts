@@ -3,7 +3,7 @@
  * `audit_log`). An admin is a `users` row with at least one `admin_roles` row; the
  * session is separate from the learner JWT (AQ16).
  */
-import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { adminRoles, auditLog } from '../schema/ops.js';
 import { userProfiles, userSettings, users } from '../schema/identity.js';
@@ -266,4 +266,51 @@ export async function setContentStatus(
     });
     return { kind: 'changed', before: a.from, after: a.to };
   });
+}
+
+export interface ContentListRow {
+  readonly id: string;
+  readonly label: string;
+  readonly status: ContentStatusValue;
+  readonly updatedAt: string;
+}
+
+/**
+ * Units, lessons or words for the content status screen (AQ23), most recently
+ * changed first, keyset on `(updated_at, id)`. `q` is a case-insensitive prefix of the
+ * label; the `%` and `_` in it are escaped so a search is never a wildcard.
+ */
+export async function listContent(
+  db: Database,
+  a: {
+    readonly kind: ContentKind;
+    readonly status?: ContentStatusValue | undefined;
+    readonly q?: string | undefined;
+    readonly limit: number;
+    readonly after: { readonly at: string; readonly id: string } | null;
+  },
+): Promise<ContentListRow[]> {
+  const table = STATUS_TABLES[a.kind];
+  const label = a.kind === 'word' ? words.lemma : a.kind === 'lesson' ? lessons.slug : units.slug;
+  const filters = [
+    a.status === undefined ? undefined : eq(table.status, a.status),
+    a.q === undefined ? undefined : ilike(label, `${escapeLike(a.q)}%`),
+    a.after === null
+      ? undefined
+      : or(
+          lt(table.updatedAt, a.after.at),
+          and(eq(table.updatedAt, a.after.at), lt(table.id, a.after.id)),
+        ),
+  ].filter((f) => f !== undefined);
+  return db
+    .select({ id: table.id, label, status: table.status, updatedAt: table.updatedAt })
+    .from(table)
+    .where(filters.length === 0 ? undefined : and(...filters))
+    .orderBy(desc(table.updatedAt), desc(table.id))
+    .limit(a.limit);
+}
+
+/** A LIKE pattern that matches `s` literally: `\`, `%` and `_` are escaped. */
+export function escapeLike(s: string): string {
+  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
 }

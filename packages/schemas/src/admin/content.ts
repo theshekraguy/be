@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Uuid } from '../common/primitives.js';
+import { CursorQuery, IsoDateTime, Uuid, paginated } from '../common/primitives.js';
 
 /**
  * Content status toggles — `20 §5.3` screen 4, `09 §8`, T-074, AQ22. The values are
@@ -28,3 +28,28 @@ export const SetContentStatusResponse = z.object({
   status: AdminContentStatus,
 });
 export type SetContentStatusResponse = z.infer<typeof SetContentStatusResponse>;
+
+/**
+ * `GET /v1/admin/content` (AQ23): one kind at a time, most recently changed first,
+ * so an editor sees what moved. `q` is a case-insensitive PREFIX of the label (a
+ * unit's or lesson's slug, a word's lemma).
+ */
+export const AdminContentListQuery = CursorQuery.extend({
+  kind: AdminContentKind,
+  status: AdminContentStatus.optional(),
+  q: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type AdminContentListQuery = z.infer<typeof AdminContentListQuery>;
+
+export const AdminContentItem = z.object({
+  kind: AdminContentKind,
+  id: Uuid,
+  label: z.string(),
+  status: AdminContentStatus,
+  updatedAt: IsoDateTime,
+});
+export type AdminContentItem = z.infer<typeof AdminContentItem>;
+
+export const AdminContentListResponse = paginated(AdminContentItem);
+export type AdminContentListResponse = z.infer<typeof AdminContentListResponse>;

@@ -5,15 +5,18 @@ import {
   findAdminById,
   insertAudit,
   pageAudit,
+  listContent as listContentRows,
   setContentStatus as setContentStatusRow,
   type AdminRole,
   type Database,
 } from '@boro/db';
 import {
+  AdminContentListResponse,
   AuditListResponse,
   SetContentStatusResponse,
   Uuid,
   type AdminContentKind,
+  type AdminContentListQuery,
   type AuditQuery,
   type SetContentStatusRequest,
 } from '@boro/schemas';
@@ -79,6 +82,34 @@ export class AdminService {
    * The audit log, newest first (AQ21, `20 §5.3` screen 5). Reading it is not itself
    * audited: it changes nothing, and auditing reads would bury the mutations.
    */
+  /** Content for the status screen (AQ23): one kind, newest change first, keyset. */
+  async listContent(q: AdminContentListQuery): Promise<AdminContentListResponse> {
+    this.secret();
+    const after = q.cursor === undefined ? null : decodeKeysetCursor(q.cursor);
+    const rows = await listContentRows(this.db, {
+      kind: q.kind,
+      status: q.status,
+      q: q.q,
+      limit: q.limit + 1,
+      after,
+    });
+    const page = rows.slice(0, q.limit);
+    const last = page[page.length - 1];
+    return AdminContentListResponse.parse({
+      data: page.map((r) => ({
+        kind: q.kind,
+        id: r.id,
+        label: r.label,
+        status: r.status,
+        updatedAt: new Date(r.updatedAt).toISOString(),
+      })),
+      nextCursor:
+        rows.length > q.limit && last !== undefined
+          ? encodeKeysetCursor({ at: last.updatedAt, id: last.id })
+          : null,
+    });
+  }
+
   /**
    * Moves a unit, lesson or word between statuses (AQ22, T-074). The engine decides
    * whether this admin may make this move (`canTransition` — I6: only a reviewer,
@@ -118,7 +149,7 @@ export class AdminService {
 
   async audit(q: AuditQuery): Promise<AuditListResponse> {
     this.secret();
-    const after = q.cursor === undefined ? null : decodeAuditCursor(q.cursor);
+    const after = q.cursor === undefined ? null : decodeKeysetCursor(q.cursor);
     // One extra row says whether a next page exists, without a COUNT.
     const rows = await pageAudit(this.db, {
       limit: q.limit + 1,
@@ -144,9 +175,7 @@ export class AdminService {
       })),
       nextCursor:
         rows.length > q.limit && last !== undefined
-          ? Buffer.from(JSON.stringify({ at: last.createdAt, id: last.id }), 'utf8').toString(
-              'base64url',
-            )
+          ? encodeKeysetCursor({ at: last.createdAt, id: last.id })
           : null,
     });
   }
@@ -221,8 +250,12 @@ export class AdminService {
   }
 }
 
+function encodeKeysetCursor(c: { at: string; id: string }): string {
+  return Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+}
+
 /** An unreadable cursor is the caller's mistake: 422, never a 500. */
-function decodeAuditCursor(raw: string): { at: string; id: string } {
+function decodeKeysetCursor(raw: string): { at: string; id: string } {
   try {
     const c = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
       at?: unknown;
@@ -234,5 +267,5 @@ function decodeAuditCursor(raw: string): { at: string; id: string } {
   } catch {
     // fall through
   }
-  throw new AppError('VALIDATION_FAILED', { detail: 'cursor is not an audit cursor' });
+  throw new AppError('VALIDATION_FAILED', { detail: 'cursor is not a keyset cursor' });
 }

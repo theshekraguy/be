@@ -132,6 +132,7 @@ export {
   listAudit,
   pageAudit,
   seedAdmin,
+  listContent,
   setContentStatus,
 } from './queries/admin.js';
 export type {
@@ -140,6 +141,7 @@ export type {
   AuditEntry,
   AuditRow,
   ContentKind,
+  ContentListRow,
   ContentStatusValue,
   SetStatusOutcome,
 } from './queries/admin.js';

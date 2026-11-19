@@ -4,6 +4,7 @@ import { Controller, Get, Module, UseGuards, VersioningType } from '@nestjs/comm
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { systemClock } from '@boro/learning-engine';
 import {
+  AdminContentListResponse,
   AdminMeResponse,
   AuditListResponse,
   AuthResponse,
@@ -131,7 +132,13 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
 
   async function admin(
     role:
-      'owner' | 'admin' | 'support' | 'analyst' | 'content_editor' | 'content_reviewer' = 'owner',
+      | 'owner'
+      | 'admin'
+      | 'support'
+      | 'analyst'
+      | 'content_editor'
+      | 'content_reviewer'
+      | 'readonly' = 'owner',
   ) {
     const email = `admin-${randomUUID()}@example.com`;
     const userId = await seedAdmin(db, { email, passwordHash: await hashPassword(PASSWORD), role });
@@ -369,6 +376,57 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
       expect((await patch(ownerC, 'exam', lessonId, 'live', 'archived')).statusCode).toBe(422);
       // Nothing above changed the lesson: it is still live.
       expect((await patch(ownerC, 'lesson', lessonId, 'live', 'archived')).statusCode).toBe(200);
+    });
+  });
+
+  describe('GET /v1/admin/content (AQ23)', () => {
+    it('lists one kind newest change first, filters by status and slug prefix, and pages', async () => {
+      const made = [];
+      for (let i = 0; i < 3; i++) {
+        made.push((await seedLiveLesson(db, { unitId: SEED_IDS.unit, exerciseCount: 1 })).lessonId);
+      }
+      const rc = cookieOf(await login((await admin('readonly')).email));
+      const page = AdminContentListResponse.parse(
+        (await get('/v1/admin/content?kind=lesson&status=live&limit=100', rc)).json(),
+      );
+      expect(page.data.every((i) => i.kind === 'lesson' && i.status === 'live')).toBe(true);
+      expect(made.every((id) => page.data.some((i) => i.id === id))).toBe(true);
+      const times = page.data.map((i) => Date.parse(i.updatedAt));
+      expect([...times].sort((a, b) => b - a)).toEqual(times);
+
+      // Slugs are `q-<id>`: a prefix finds exactly that lesson.
+      const one = made[0] as string;
+      const found = AdminContentListResponse.parse(
+        (await get(`/v1/admin/content?kind=lesson&q=q-${one}`, rc)).json(),
+      );
+      expect(found.data.map((i) => i.id)).toEqual([one]);
+      expect(found.data[0]?.label).toBe(`q-${one}`);
+
+      // A `%` is a literal character, not "match everything".
+      const literal = AdminContentListResponse.parse(
+        (await get('/v1/admin/content?kind=lesson&q=%25', rc)).json(),
+      );
+      expect(literal.data).toEqual([]);
+
+      const first = AdminContentListResponse.parse(
+        (await get('/v1/admin/content?kind=lesson&limit=1', rc)).json(),
+      );
+      expect(first.nextCursor).not.toBeNull();
+      const second = AdminContentListResponse.parse(
+        (
+          await get(
+            `/v1/admin/content?kind=lesson&limit=1&cursor=${encodeURIComponent(first.nextCursor as string)}`,
+            rc,
+          )
+        ).json(),
+      );
+      expect(second.data[0]?.id).not.toBe(first.data[0]?.id);
+    });
+
+    it('refuses an unknown kind (422) and a signed-out caller (401)', async () => {
+      const rc = cookieOf(await login((await admin('readonly')).email));
+      expect((await get('/v1/admin/content?kind=exam', rc)).statusCode).toBe(422);
+      expect((await get('/v1/admin/content?kind=lesson', null)).statusCode).toBe(401);
     });
   });
 
