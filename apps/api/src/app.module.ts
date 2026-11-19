@@ -12,6 +12,9 @@ import { GradeService } from './modules/review/grade.service.js';
 import { QuestsController } from './modules/quests/quests.controller.js';
 import { AchievementsController } from './modules/achievements/achievements.controller.js';
 import { BillingController } from './modules/billing/billing.controller.js';
+import { ForestController } from './modules/forest/forest.controller.js';
+import { ForestService } from './modules/forest/forest.service.js';
+import { FOREST_SERVICE } from './modules/forest/forest.tokens.js';
 import { BillingService } from './modules/billing/billing.service.js';
 import { BILLING_SERVICE } from './modules/billing/billing.tokens.js';
 import { AchievementsService } from './modules/achievements/achievements.service.js';
@@ -56,6 +59,7 @@ export class AppModule {
         QuestsController,
         AchievementsController,
         BillingController,
+        ForestController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -89,6 +93,11 @@ export class AppModule {
               achievements,
             ),
           inject: [DATABASE, ACHIEVEMENTS_SERVICE],
+        },
+        {
+          provide: FOREST_SERVICE,
+          useFactory: (db: Database): ForestService => new ForestService(db),
+          inject: [DATABASE],
         },
         {
           provide: BILLING_SERVICE,

@@ -60,6 +60,7 @@ export const JournalEntry = z.object({
 export type JournalEntry = z.infer<typeof JournalEntry>;
 
 export const JournalResponse = paginated(JournalEntry);
+export type JournalResponse = z.infer<typeof JournalResponse>;
 
 /** GP event kinds and their weights live in the engine; this is the wire shape. */
 export const GpEventKind = z.enum([

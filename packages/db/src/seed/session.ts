@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { exercises, lessons } from '../schema/curriculum.js';
+import { treeWordJournal, trees } from '../schema/gamification.js';
 import { users } from '../schema/identity.js';
 import { seedReviewSense } from './review.js';
 
@@ -179,4 +180,41 @@ export async function seedTypedLesson(
     });
   }
   return { lessonId, ids };
+}
+
+/**
+ * A tree with `count` words in its journal, matured one minute apart — for journal
+ * pagination tests. Plants the learner's first tree if they have none.
+ */
+export async function seedJournal(
+  db: Database,
+  userId: string,
+  count: number,
+): Promise<{ treeId: string; wordIds: readonly string[] }> {
+  const [existing] = await db
+    .select({ id: trees.id })
+    .from(trees)
+    .where(eq(trees.userId, userId))
+    .limit(1);
+  const treeId =
+    existing?.id ??
+    (
+      await db
+        .insert(trees)
+        .values({ userId, species: 'hijol', ordinal: 1 })
+        .returning({ id: trees.id })
+    )[0]?.id;
+  if (treeId === undefined) throw new Error('tree insert returned no row');
+  const wordIds: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const { wordId, senseId } = await seedReviewSense(db);
+    wordIds.push(wordId);
+    await db.insert(treeWordJournal).values({
+      treeId,
+      wordId,
+      senseId,
+      maturedAt: new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString(),
+    });
+  }
+  return { treeId, wordIds };
 }
