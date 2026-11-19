@@ -144,4 +144,72 @@ export const DeletionRequest = z.object({
   reason: z.string().max(500).optional(),
 });
 export type DeletionRequest = z.infer<typeof DeletionRequest>;
-export const ExportRequest = z.object({ format: z.enum(['json', 'csv']).default('json') });
+/**
+ * `03 ON-10`, `05 §10`: the learner's own data, as one JSON bundle. v0.1 exports JSON
+ * only (T-058, delegated to Claude): a multi-section CSV would need a zip, and nothing
+ * asked for one.
+ */
+export const ExportRequest = z.object({ format: z.enum(['json']).default('json') });
+
+/** `05 §10`: profile, progress, SRS cards, notes, word journal, certificates. */
+export const ExportBundle = z.object({
+  exportedAt: IsoDateTime,
+  account: z.object({
+    id: Uuid,
+    email: z.string().nullable(),
+    displayName: z.string(),
+    locale: z.string(),
+    isGuest: z.boolean(),
+    createdAt: IsoDateTime,
+  }),
+  progress: z.object({
+    totalXp: z.number().int().min(0),
+    pearls: z.number().int().min(0),
+    streak: z.object({
+      current: z.number().int().min(0),
+      longest: z.number().int().min(0),
+    }),
+    lessons: z.array(
+      z.object({
+        lessonId: Uuid,
+        timesCompleted: z.number().int().min(0),
+        bestAccuracy: z.number().min(0).max(1).nullable(),
+        lastCompletedAt: IsoDateTime.nullable(),
+      }),
+    ),
+    trees: z.array(
+      z.object({
+        species: z.string(),
+        ordinal: z.number().int().positive(),
+        gp: z.number().int().min(0),
+        stage: z.number().int().min(0),
+        startedAt: IsoDateTime,
+        completedAt: IsoDateTime.nullable(),
+      }),
+    ),
+    achievements: z.array(z.object({ key: z.string(), unlockedAt: IsoDateTime })),
+  }),
+  srsCards: z.array(
+    z.object({
+      id: Uuid,
+      lemma: z.string().nullable(),
+      direction: z.string(),
+      state: z.string(),
+      due: IsoDateTime.nullable(),
+      reps: z.number().int().min(0),
+      lapses: z.number().int().min(0),
+      maturedAt: IsoDateTime.nullable(),
+    }),
+  ),
+  wordJournal: z.array(
+    z.object({
+      lemma: z.string(),
+      treeOrdinal: z.number().int().positive(),
+      maturedAt: IsoDateTime,
+    }),
+  ),
+  /** Not built in v0.1; always empty until the features that create them land. */
+  notes: z.array(z.never()),
+  certificates: z.array(z.never()),
+});
+export type ExportBundle = z.infer<typeof ExportBundle>;

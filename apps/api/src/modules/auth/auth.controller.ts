@@ -1,7 +1,20 @@
-import { Body, Controller, Get, HttpCode, Inject, Ip, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Ip,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import type { z } from 'zod';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   DeletionRequest,
+  ExportRequest,
+  type ExportBundle,
   GoogleSignInRequest,
   GuestStartRequest,
   LoginRequest,
@@ -118,6 +131,21 @@ export class MeController {
    * stray tap cannot erase an account. Nothing is awarded, so no `Idempotency-Key`: a
    * repeat finds the account already gone (`ACCOUNT_DELETED`).
    */
+  /**
+   * `03 ON-10`, `05 §10`, T-058: the learner's own data as JSON. Read-only, so no
+   * `Idempotency-Key`. `format` is `json` only in v0.1.
+   */
+  @Get('export')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Download everything this learner owns, as JSON' })
+  async export(
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Query(new ZodValidationPipe(ExportRequest)) _query: z.infer<typeof ExportRequest>,
+  ): Promise<ExportBundle> {
+    return this.auth.exportData(learner);
+  }
+
   @Post('delete')
   @HttpCode(204)
   @UseGuards(AuthGuard)

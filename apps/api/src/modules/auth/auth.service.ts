@@ -12,11 +12,13 @@ import type {
   SessionUser,
   TokenPair,
 } from '@boro/schemas';
+import { ExportBundle } from '@boro/schemas';
 import {
   createAccount,
   findRefreshToken,
   findSessionUser,
   anonymiseUser,
+  exportLearnerData,
   findUserByEmail,
   linkIdentity,
   findUserById,
@@ -391,6 +393,32 @@ export class AuthService {
     if (!done) throw new AppError('ACCOUNT_DELETED');
   }
 
+  /** `03 ON-10`, `05 §10`, T-058: everything this learner owns, as one JSON bundle. */
+  async exportData(learner: AuthenticatedLearner): Promise<ExportBundle> {
+    const data = await exportLearnerData(this.db, learner.userId);
+    if (data === null) throw new AppError('ACCOUNT_DELETED');
+    const {
+      account,
+      totalXp,
+      pearls,
+      streak,
+      lessons,
+      trees,
+      achievements,
+      srsCards,
+      wordJournal,
+    } = data;
+    return parseExport({
+      exportedAt: new Date(this.clock.now()).toISOString(),
+      account,
+      progress: { totalXp, pearls, streak, lessons, trees, achievements },
+      srsCards,
+      wordJournal,
+      notes: [],
+      certificates: [],
+    });
+  }
+
   async me(learner: AuthenticatedLearner): Promise<SessionUser> {
     return toSessionUser(await this.sessionUserRow(learner.userId));
   }
@@ -537,4 +565,16 @@ function toSessionUser(row: SessionUserRow): SessionUser {
     placementComplete: row.placementComplete,
     createdAt: new Date(row.createdAt).toISOString(),
   };
+}
+
+/** The server's own export must match the contract; a mismatch is our bug (P16). */
+function parseExport(value: unknown): ExportBundle {
+  const parsed = ExportBundle.safeParse(value);
+  if (!parsed.success) {
+    throw new AppError('INTERNAL', {
+      detail: 'The export does not match its own contract',
+      meta: { issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`) },
+    });
+  }
+  return parsed.data;
 }
