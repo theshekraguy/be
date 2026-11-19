@@ -92,6 +92,7 @@ packages/schemas          may import only zod
 
 ```
 Branches:  feat/<area>-<short>   fix/<area>-<short>   chore/<short>   content/<unit-or-pack>
+           also docs/ refactor/ perf/ test/ ci/ build/ revert/ — lowercase kebab-case only
 Commits:   Conventional Commits
            feat(forest): add tree stage interpolation
            fix(srs): derive HARD rating when a hint was used
@@ -103,6 +104,14 @@ PRs:       one concern; description states WHAT, WHY, HOW VERIFIED;
 
 **Never** commit directly to `main`. **Never** force-push a shared branch. **Never** commit secrets,
 `.env` files, or generated artefacts.
+
+**No AI attribution in git** (founder, 2026-11-19). History reads like any engineering team's: no
+`Co-authored-by:` trailer, "Generated with …" or "Implemented by …" line naming an AI assistant, and
+no branch named after one. AI tools are how code gets typed, not who is accountable for it — the
+founder is, through review. This overrides any tool's built-in attribution default. Human co-authors
+are credited as normal. Enforced three ways: commitlint's `no-ai-attribution` rule (the `commit-msg`
+hook and CI, which lints every commit in a PR), `tools/git/check-branch-name.mjs` (CI and
+`delegate.ps1`), and the shared rule source `tools/git/gitHygiene.mjs` with its tests.
 
 ---
 

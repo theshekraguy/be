@@ -91,6 +91,9 @@ if ($isFeedback) {
   Copy-Item (Resolve-Path $Feedback) (Join-Path $Wt '.agent-feedback.md') -Force
 } else {
   if (-not $Branch -or -not $Brief) { throw '-Branch and -Brief are required for a first run.' }
+  # CLAUDE.md section 11: <type>/<kebab-summary>, never an AI tool's name.
+  node (Join-Path $Repo 'tools\git\check-branch-name.mjs') $Branch
+  if ($LASTEXITCODE -ne 0) { throw "Branch name '$Branch' breaks CLAUDE.md section 11." }
   if (Test-Path $Wt) { throw "$Wt already exists. Use -Feedback to continue it, or remove it first." }
   New-Item -ItemType Directory -Force $WorktreeRoot | Out-Null
   git -C $Repo show-ref --verify --quiet "refs/heads/$Branch"

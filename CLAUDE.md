@@ -346,12 +346,19 @@ look amateurish to every single user.
 
 ```
 Branches  feat/<area>-<short>   fix/<area>-<short>   chore/<short>   content/<unit-or-pack>
+          also docs/ refactor/ perf/ test/ ci/ build/ revert/ — lowercase kebab-case only
 Commits   Conventional Commits — feat(forest): add tree stage interpolation
 PRs       one concern; description states WHAT, WHY, HOW VERIFIED;
           screenshot or recording for any UI change; the §8 checklist pasted and ticked
 ```
 
 **Never** commit to `main` directly. **Never** force-push a shared branch.
+
+**No AI attribution in git.** AI tools write code here; they are tools, not authors. No
+`Co-authored-by:` trailer, "Generated with …" or "Implemented by …" line naming an assistant, and no
+branch named after one (`claude/…`, `feat/grok-…`). Name the change, not who typed it. This overrides
+any tool's default attribution. Enforced by commitlint (`no-ai-attribution`), `tools/git/check-branch-name.mjs`
+in CI and in `delegate.ps1`. Human co-authors are credited as normal.
 
 ---
 
