@@ -35,6 +35,11 @@ describe('durations', () => {
     expect(duration.slow).toBeLessThan(duration.ambient);
   });
 
+  it('leaves a toast up long enough to read, past the animation scale', () => {
+    expect(duration.toastDismiss).toBeGreaterThan(duration.slow);
+    expect(duration.toastDismiss).toBeGreaterThan(duration.ambient);
+  });
+
   it('keeps every celebration inside the skippable budget', () => {
     // `04 §5.3`: celebrations are <= 1.2 s and tap-to-skip.
     expect(moment.maxCelebrationMs).toBeLessThanOrEqual(1200);

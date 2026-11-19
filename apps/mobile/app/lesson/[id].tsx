@@ -1,16 +1,19 @@
-import { useCallback, useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
+  AchievementBadge,
   Box,
   Button,
   Card,
   ExerciseShell,
+  HStack,
   Icon,
   Stack,
   Text,
   TextSkeleton,
+  Toast,
   useTheme,
 } from '@boro/ui';
 import { problemCodeKey, translate as t } from '@boro/i18n';
@@ -27,9 +30,17 @@ import {
   ApiError,
   completeSession,
   createSession,
+  getAchievements,
   newIdempotencyKey,
   submitAnswer,
 } from '../../src/api/client';
+import {
+  advanceToast,
+  mapUnlocks,
+  toastQueue,
+  type ToastQueue,
+  type MappedUnlock,
+} from '../../src/achievements/unlocks';
 import { apiConfig } from '../../src/api/config';
 import { learnerCopy } from '../../src/copy';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
@@ -250,9 +261,15 @@ export default function LessonScreen(): React.ReactElement {
 
   if (results !== undefined) {
     return (
-      <LessonFrame>
+      <ResultsFrame
+        overlay={
+          results.achievementsUnlocked.length > 0 ? (
+            <UnlockToasts ids={results.achievementsUnlocked} />
+          ) : null
+        }
+      >
         <Results data={results} />
-      </LessonFrame>
+      </ResultsFrame>
     );
   }
 
@@ -470,5 +487,89 @@ function ProblemCard({
         {home ? <HomeButton /> : <Button label={t('error.retry')} onPress={onRetry} />}
       </Stack>
     </Card>
+  );
+}
+
+/**
+ * The results scroll, with the unlock toast as a sibling so it stays at the
+ * top of the safe area instead of scrolling away with the card.
+ */
+function ResultsFrame({
+  children,
+  overlay,
+}: {
+  readonly children: React.ReactNode;
+  readonly overlay: React.ReactNode;
+}): React.ReactElement {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <ScrollView style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+        <Box padding={5}>
+          <Stack gap={7}>{children}</Stack>
+        </Box>
+      </ScrollView>
+      {overlay}
+    </View>
+  );
+}
+
+/**
+ * One toast per id in `achievementsUnlocked`, in that order. The ids are not
+ * keys (GQ22), so this reads the achievements catalogue and skips an id it
+ * cannot name. A failed read shows no toast — the results card stands on its
+ * own. `staleTime: 0` because this call happens after the unlock was written;
+ * a minute-fresh cache would still be the pre-lesson list.
+ *
+ * `key` remounts the toast so its dismiss timer starts over for the next one.
+ */
+function UnlockToasts({ ids }: { readonly ids: readonly string[] }): React.ReactElement | null {
+  const list = useQuery({
+    queryKey: ['achievements'],
+    queryFn: () => getAchievements(apiConfig()),
+    staleTime: 0,
+    retry: 1,
+  });
+
+  const mapped = useMemo(
+    () => (list.data === undefined ? [] : mapUnlocks(ids, list.data.achievements)),
+    [ids, list.data],
+  );
+  const signature = mapped.map((item) => item.id).join('\0');
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const [queue, setQueue] = useState<ToastQueue<MappedUnlock>>(() => toastQueue([]));
+
+  if (list.data !== undefined && shownFor !== signature) {
+    setShownFor(signature);
+    setQueue(toastQueue(mapped));
+  }
+
+  const onDismiss = useCallback(() => {
+    setQueue((current) => advanceToast(current));
+  }, []);
+
+  const current = queue.current;
+  if (current === null) return null;
+  const title = t(current.titleKey);
+  return (
+    <Toast
+      key={current.id}
+      accessibilityLabel={learnerCopy('achievement.unlockedNamed', { title })}
+      onDismiss={onDismiss}
+    >
+      <HStack gap={3} align="center">
+        <AchievementBadge
+          tier={current.tier}
+          category={current.category}
+          locked={false}
+          size="sm"
+          accessibilityLabel={title}
+        />
+        <Stack gap={1} grow>
+          <Text token="label-m">{t('achievement.unlocked')}</Text>
+          <Text token="title-s">{title}</Text>
+        </Stack>
+      </HStack>
+    </Toast>
   );
 }

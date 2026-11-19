@@ -110,6 +110,7 @@ export const en: Record<BnKey, string> = {
   'home.questDone': 'Done',
   'home.claimChest': 'Open the chest',
   'home.chestOpened': 'The chest is open',
+  'home.achievements': 'Achievements',
 
   // ── ranks ───────────────────────────────────────────────────────────────────
   'rank.jatka': 'Jatka',
@@ -183,6 +184,10 @@ export const en: Record<BnKey, string> = {
   'a11y.playAudio': 'Play the word',
   'a11y.recordAnswer': 'Say your answer',
   // `03 GM-10` — the 20 v0.1 achievements (T-039). bn descriptions await the I6 read.
+  'achievement.locked': 'Locked',
+  'achievement.unlocked': 'Achievement unlocked',
+  'achievement.unlockedNamed': 'Achievement unlocked, {{title}}',
+  'achievement.badgeLabel': '{{title}}. {{status}}',
   'achievement.first-catch.title': 'First Catch',
   'achievement.first-catch.desc': 'Complete your first lesson',
   'achievement.net-full.title': 'Net Full',

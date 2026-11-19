@@ -34,6 +34,8 @@ export type { ButtonProps, ButtonVariant, ButtonSize } from './controls/Button.j
 
 export { Card } from './containers/Card.js';
 export type { CardProps } from './containers/Card.js';
+export { Toast } from './containers/Toast.js';
+export type { ToastProps } from './containers/Toast.js';
 
 export { splitScriptRuns, hasBangla } from './text/script.js';
 export type { Script, ScriptRun } from './text/script.js';
@@ -47,6 +49,18 @@ export { HeartRow } from './learning/HeartRow.js';
 export type { HeartRowProps } from './learning/HeartRow.js';
 export { GoalRing, GOAL_RING_SIZES } from './learning/GoalRing.js';
 export type { GoalRingProps, GoalRingSize } from './learning/GoalRing.js';
+export {
+  AchievementBadge,
+  BADGE_SIZES,
+  BADGE_CATEGORIES,
+  BADGE_TIERS,
+} from './learning/AchievementBadge.js';
+export type {
+  AchievementBadgeProps,
+  BadgeSize,
+  BadgeCategory,
+  BadgeTier,
+} from './learning/AchievementBadge.js';
 export { OptionChip } from './learning/OptionChip.js';
 export type { OptionChipProps, OptionChipState } from './learning/OptionChip.js';
 export { WordTile, TileTray } from './learning/WordTile.js';

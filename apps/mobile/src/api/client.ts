@@ -14,6 +14,7 @@
 import { randomUUID } from 'expo-crypto';
 import {
   Entitlements,
+  AchievementsResponse,
   AuthResponse,
   ClaimChestResponse,
   CompleteSessionResponse,
@@ -156,6 +157,15 @@ export function getProgress(cfg: ApiConfig, tzOffsetMinutes: number): Promise<Pr
     method: 'GET',
     path,
     parse: (value) => ProgressResponse.parse(value),
+  });
+}
+
+/** `GET /v1/achievements`. Every live achievement, unlocked or not. */
+export function getAchievements(cfg: ApiConfig): Promise<AchievementsResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/achievements',
+    parse: (value) => AchievementsResponse.parse(value),
   });
 }
 

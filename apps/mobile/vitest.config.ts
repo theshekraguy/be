@@ -41,6 +41,8 @@ export default defineConfig({
         'src/lesson/queue.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/lesson/results.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/home/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/achievements/order.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/achievements/unlocks.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/copy.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/platform/audio.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
       },
