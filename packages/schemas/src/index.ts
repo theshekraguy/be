@@ -18,6 +18,7 @@ export * from './content/exercise.js';
 export * from './content/lesson.js';
 
 // learning
+export * from './learn/path.js';
 export * from './learn/session.js';
 export * from './learn/review.js';
 export * from './learn/sync.js';

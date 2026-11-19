@@ -138,6 +138,7 @@ export {
 } from './selection/interleave.js';
 export type { Interleavable, InterleaveViolation } from './selection/interleave.js';
 export { buildLessonQueue, reviewSlotCount } from './selection/lessonQueue.js';
+export { pathStatuses, type PathNodeStatus } from './selection/path.js';
 export { allowedReviewExerciseTypes, pickReviewExercise } from './selection/reviewExercise.js';
 export type { ReviewExerciseCandidate } from './selection/reviewExercise.js';
 
