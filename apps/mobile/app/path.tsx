@@ -1,0 +1,356 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { View } from 'react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { typography } from '@boro/tokens';
+import {
+  Box,
+  Button,
+  Card,
+  HStack,
+  PATH_NODE_SIZE,
+  PathNode,
+  Skeleton,
+  Stack,
+  Text,
+  TextSkeleton,
+  spaceAt,
+  useTheme,
+} from '@boro/ui';
+import { translate as t } from '@boro/i18n';
+import type { PathResponse } from '@boro/schemas';
+import { apiConfig } from '../src/api/config';
+import { getPath } from '../src/api/client';
+import { sectionBroken, sectionPending } from '../src/home/state';
+import {
+  LESSON_NODE_ESTIMATE,
+  UNIT_HEADER_ESTIMATE,
+  currentRowIndex,
+  pathRowKey,
+  pathRowSize,
+  pathRowType,
+  pathRows,
+  zigZagOffset,
+  type LessonNodeRow,
+  type PathRow,
+  type UnitHeaderRow,
+} from '../src/path/rows';
+import { reviewErrorKey } from '../src/review/session';
+
+const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
+const BODY_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
+
+/** Centre the current row. 0 is the top of the viewport, 1 is the bottom. */
+const CURRENT_VIEW_POSITION = 0.5;
+
+/**
+ * A row counts as on screen once this share of it is inside the viewport.
+ * Below that the jump button stays, so the learner can bring the node back.
+ */
+const CURRENT_VISIBLE_PERCENT = 50;
+
+/**
+ * FlashList 2.3 (the version Expo SDK 58 pins) has no `onScrollToIndexFailed`.
+ * `scrollToIndex` returns a promise, and `getLayout` throws until the list has
+ * measured. Retry on the next frame — the list estimates from `getItemType`.
+ */
+const SCROLL_FRAME_RETRIES = 8;
+
+const VIEWABILITY = { itemVisiblePercentThreshold: CURRENT_VISIBLE_PERCENT };
+
+/**
+ * The unit map (`03 PA-1`). A read: coming back from a lesson refetches, and
+ * nothing is written here, so there is no outbox entry (I2).
+ *
+ * The root layout already insets the safe area, so the jump button's offset
+ * is inside that inset rather than added to it again.
+ */
+export default function PathScreen(): React.ReactElement {
+  const path = useQuery({
+    queryKey: ['learn', 'path'],
+    queryFn: () => getPath(apiConfig()),
+    retry: 1,
+  });
+  const { refetch } = path;
+
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
+
+  if (sectionPending(path.data, path.isPending, path.isFetching)) return <PathSkeleton />;
+  if (path.data === undefined || sectionBroken(path.isError, path.data)) {
+    return (
+      <Frame>
+        <ProblemCard error={path.error} onRetry={() => void path.refetch()} />
+      </Frame>
+    );
+  }
+  return <PathList data={path.data} />;
+}
+
+function PathList({ data }: { readonly data: PathResponse }): React.ReactElement {
+  const theme = useTheme();
+  const rows = useMemo(() => pathRows(data.units), [data.units]);
+  const currentId = data.currentLessonId;
+  const currentIndex = currentRowIndex(rows, currentId);
+  const listRef = useRef<FlashListRef<PathRow>>(null);
+  const centered = useRef(false);
+  const reduceMotionRef = useRef(theme.reduceMotion);
+  reduceMotionRef.current = theme.reduceMotion;
+  const currentIdRef = useRef(currentId);
+  currentIdRef.current = currentId;
+  const [currentVisible, setCurrentVisible] = useState(false);
+  const seenId = useRef(currentId);
+  if (seenId.current !== currentId) {
+    seenId.current = currentId;
+    setCurrentVisible(false);
+  }
+
+  const onViewableItemsChanged = useRef(
+    (info: { viewableItems: ReadonlyArray<{ item: PathRow; isViewable: boolean }> }) => {
+      const id = currentIdRef.current;
+      const visible =
+        id !== null &&
+        info.viewableItems.some(
+          (token) =>
+            token.isViewable && token.item.kind === 'lesson-node' && token.item.lessonId === id,
+        );
+      setCurrentVisible((prev) => (prev === visible ? prev : visible));
+    },
+  ).current;
+
+  const onLoad = useCallback(() => {
+    if (centered.current) return;
+    centered.current = true;
+    if (currentIndex === null) return;
+    // First load lands on the current row without animation, even when motion is on.
+    scrollToRow(listRef, currentIndex, false);
+  }, [currentIndex]);
+
+  const onJump = useCallback(() => {
+    if (currentIndex === null) return;
+    scrollToRow(listRef, currentIndex, !reduceMotionRef.current);
+  }, [currentIndex]);
+
+  useEffect(() => {
+    listRef.current?.recomputeViewableItems();
+  }, [currentId]);
+
+  const showJump = currentId !== null && !currentVisible;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <FlashList
+        ref={listRef}
+        data={rows}
+        renderItem={renderRow}
+        keyExtractor={pathRowKey}
+        getItemType={pathRowType}
+        ListEmptyComponent={EmptyPath}
+        ListHeaderComponent={ListTopGap}
+        ListFooterComponent={ListBottomGap}
+        viewabilityConfig={VIEWABILITY}
+        onViewableItemsChanged={onViewableItemsChanged}
+        onLoad={onLoad}
+        {...(currentIndex !== null ? { initialScrollIndex: currentIndex } : {})}
+        style={{ flex: 1 }}
+      />
+      {showJump ? (
+        <View style={{ position: 'absolute', right: spaceAt(5), bottom: spaceAt(5) }}>
+          {/* TODO(spec): the brief names the button and not its words. */}
+          <Button variant="secondary" size="sm" label={t('path.jump')} onPress={onJump} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function scrollToRow(
+  listRef: RefObject<FlashListRef<PathRow> | null>,
+  index: number,
+  animated: boolean,
+  attempt = 0,
+): void {
+  const list = listRef.current;
+  if (list === null) {
+    retryScroll(listRef, index, animated, attempt);
+    return;
+  }
+  try {
+    list.getLayout(index);
+  } catch {
+    retryScroll(listRef, index, animated, attempt);
+    return;
+  }
+  void finishScroll(list, listRef, index, animated, attempt);
+}
+
+async function finishScroll(
+  list: FlashListRef<PathRow>,
+  listRef: RefObject<FlashListRef<PathRow> | null>,
+  index: number,
+  animated: boolean,
+  attempt: number,
+): Promise<void> {
+  try {
+    await list.scrollToIndex({ index, animated, viewPosition: CURRENT_VIEW_POSITION });
+  } catch {
+    retryScroll(listRef, index, animated, attempt);
+  }
+}
+
+function retryScroll(
+  listRef: RefObject<FlashListRef<PathRow> | null>,
+  index: number,
+  animated: boolean,
+  attempt: number,
+): void {
+  if (attempt >= SCROLL_FRAME_RETRIES) return;
+  requestAnimationFrame(() => {
+    scrollToRow(listRef, index, animated, attempt + 1);
+  });
+}
+
+function renderRow({ item }: { readonly item: PathRow }): React.ReactElement {
+  if (item.kind === 'unit-header') return <UnitHeader row={item} />;
+  return <LessonRow row={item} />;
+}
+
+function UnitHeader({ row }: { readonly row: UnitHeaderRow }): React.ReactElement {
+  return (
+    <Stack
+      gap={1}
+      style={{
+        minHeight: pathRowSize(row),
+        justifyContent: 'center',
+        paddingVertical: spaceAt(2),
+        paddingHorizontal: spaceAt(5),
+      }}
+    >
+      <Text token="title-s" accessibilityRole="header">
+        {row.heading}
+      </Text>
+      <HStack gap={3} align="center">
+        <Text token="body-s" color="text/secondary">
+          {row.cefr}
+        </Text>
+        <Text token="body-s" color="text/secondary">
+          {row.doneLabel}
+        </Text>
+      </HStack>
+    </Stack>
+  );
+}
+
+function LessonRow({ row }: { readonly row: LessonNodeRow }): React.ReactElement {
+  const router = useRouter();
+  const open = useCallback(() => {
+    router.push(`/lesson/${row.lessonId}` as Href);
+  }, [router, row.lessonId]);
+  return (
+    <View
+      style={{
+        minHeight: pathRowSize(row),
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingVertical: spaceAt(2),
+        paddingHorizontal: spaceAt(5),
+        transform: [{ translateX: zigZagOffset(row.lessonIndex) }],
+      }}
+    >
+      <PathNode
+        status={row.status}
+        {...(row.title !== null ? { title: row.title } : {})}
+        {...(row.status === 'locked' ? {} : { onPress: open })}
+        testID={row.key}
+      />
+    </View>
+  );
+}
+
+function ListTopGap(): React.ReactElement {
+  return <Box style={{ height: spaceAt(4) }} />;
+}
+
+/** Room so the last node can sit above the jump button. */
+function ListBottomGap(): React.ReactElement {
+  return <Box style={{ height: spaceAt(12) }} />;
+}
+
+function EmptyPath(): React.ReactElement {
+  return (
+    <Box paddingX={5} paddingY={4}>
+      {/* TODO(spec): PA-1 does not say what an empty path shows. */}
+      <Text token="body-m">{t('path.empty')}</Text>
+    </Box>
+  );
+}
+
+function Frame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <Box padding={5}>{children}</Box>
+    </View>
+  );
+}
+
+function ProblemCard({
+  error,
+  onRetry,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  return (
+    <Card>
+      <Stack gap={3}>
+        <Text token="body-m">{t(reviewErrorKey(error))}</Text>
+        <Button label={t('error.retry')} onPress={onRetry} />
+      </Stack>
+    </Card>
+  );
+}
+
+function PathSkeleton(): React.ReactElement {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'], padding: spaceAt(5) }}>
+      <Stack gap={4}>
+        <HeaderBlock />
+        <NodeBlock index={0} />
+        <NodeBlock index={1} />
+        <NodeBlock index={2} />
+        <HeaderBlock />
+        <NodeBlock index={3} />
+      </Stack>
+    </View>
+  );
+}
+
+function HeaderBlock(): React.ReactElement {
+  return (
+    <Stack gap={1} style={{ minHeight: UNIT_HEADER_ESTIMATE, justifyContent: 'center' }}>
+      <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
+      <TextSkeleton lineHeight={BODY_LINE} lines={1} />
+    </Stack>
+  );
+}
+
+function NodeBlock({ index }: { readonly index: number }): React.ReactElement {
+  return (
+    <View
+      style={{
+        minHeight: LESSON_NODE_ESTIMATE,
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: [{ translateX: zigZagOffset(index) }],
+      }}
+    >
+      <Skeleton width={PATH_NODE_SIZE} height={PATH_NODE_SIZE} borderRadius="pill" />
+    </View>
+  );
+}

@@ -134,6 +134,22 @@ export const bn = {
   'home.chestOpened': 'সিন্দুক খোলা হয়েছে',
   'home.achievements': 'অর্জন',
 
+  // ── the unit map (`03 PA-1`) ────────────────────────────────────────────────
+  'path.see': 'পথ দেখো',
+  /** Shown when a unit has no title in `translations` yet. `n` is its ordinal. */
+  'path.unit': 'ইউনিট {{n}}',
+  /** `x / y done` on a unit header. Numbers stay numbers so Bangla digits apply. */
+  'path.done': '{{done}} / {{total}} শেষ',
+  /** Spoken on a locked node. The node itself does not open. */
+  'path.lockedHint': 'এর আগের পাঠগুলো শেষ করো',
+  // TODO(spec): the brief names the jump button and not its words.
+  'path.jump': 'এখনকার পাঠে যাও',
+  /** Spoken name of a node that has no lesson title. */
+  'path.lessonComplete': 'পাঠ শেষ',
+  'path.lessonLocked': 'পাঠ এখনো লক',
+  // TODO(spec): PA-1 does not say what an empty path shows.
+  'path.empty': 'এখনো কোনো পাঠ নেই',
+
   // ── ranks (`04 §1.2.2`) ─────────────────────────────────────────────────────
   'rank.jatka': 'জাটকা',
   'rank.kishor': 'কিশোর ইলিশ',

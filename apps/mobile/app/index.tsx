@@ -304,6 +304,9 @@ function ContinueCard({
             </Link>
           </>
         )}
+        <Link href="/path" asChild>
+          <Button variant="secondary" size="lg" label={t('path.see')} />
+        </Link>
       </Stack>
     </Card>
   );

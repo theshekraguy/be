@@ -71,3 +71,5 @@ export { MatchGrid } from './learning/MatchGrid.js';
 export type { MatchGridProps, MatchItem } from './learning/MatchGrid.js';
 export { AudioButton } from './learning/AudioButton.js';
 export type { AudioButtonProps, AudioPhase } from './learning/AudioButton.js';
+export { PathNode, PATH_NODE_SIZE, PATH_NODE_CURRENT_SIZE } from './learning/PathNode.js';
+export type { PathNodeProps, PathNodeStatus } from './learning/PathNode.js';
