@@ -10,6 +10,8 @@ import type { Database } from '../client.js';
 import { exercises, lessons } from '../schema/curriculum.js';
 import { streaks, treeWordJournal, trees } from '../schema/gamification.js';
 import { users } from '../schema/identity.js';
+import { lessonProgress } from '../schema/learning.js';
+import { translations } from '../schema/translations.js';
 import { seedReviewSense } from './review.js';
 
 const MCQ_PAYLOAD = {
@@ -240,4 +242,42 @@ export async function seedStreak(
     .insert(streaks)
     .values({ userId, ...values })
     .onConflictDoUpdate({ target: streaks.userId, set: values });
+}
+
+/** Marks a lesson finished once for a learner — for path tests. */
+export async function seedLessonCompleted(
+  db: Database,
+  userId: string,
+  lessonId: string,
+): Promise<void> {
+  await db
+    .insert(lessonProgress)
+    .values({ userId, lessonId, state: 'complete', timesCompleted: 1 })
+    .onConflictDoUpdate({
+      target: [lessonProgress.userId, lessonProgress.lessonId],
+      set: { state: 'complete', timesCompleted: 1 },
+    });
+}
+
+/** A bn + en `title` for a unit or lesson — for path tests. */
+export async function seedTitle(
+  db: Database,
+  entityType: 'unit' | 'lesson',
+  entityId: string,
+  title: { readonly bn: string; readonly en: string },
+): Promise<void> {
+  for (const locale of ['bn', 'en'] as const) {
+    await db
+      .insert(translations)
+      .values({ entityType, entityId, locale, field: 'title', value: title[locale] })
+      .onConflictDoUpdate({
+        target: [
+          translations.entityType,
+          translations.entityId,
+          translations.locale,
+          translations.field,
+        ],
+        set: { value: title[locale] },
+      });
+  }
 }

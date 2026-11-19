@@ -22,8 +22,10 @@ export {
 export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
 export {
   seedJournal,
+  seedLessonCompleted,
   seedLiveLesson,
   seedStreak,
+  seedTitle,
   seedTypedLesson,
   setAccountCreatedAt,
 } from './seed/session.js';
@@ -115,6 +117,8 @@ export { findLearnerCard, findLiveExercise } from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
 export { loadProgress } from './queries/progress.js';
+export { loadPath } from './queries/path.js';
+export type { PathLessonRow, PathUnitRow, Titles } from './queries/path.js';
 export { learnerMistakes, writeMistake } from './queries/mistakes.js';
 export type {
   MistakeDecision,

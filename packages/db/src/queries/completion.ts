@@ -701,7 +701,9 @@ export async function findNextLesson(tx: Database | Tx, userId: string): Promise
         sql`COALESCE(${lessonProgress.timesCompleted}, 0) = 0`,
       ),
     )
-    .orderBy(asc(units.ordinal), asc(lessons.ordinal), asc(lessons.id))
+    // Unit id breaks an ordinal tie so a unit's lessons stay together — the order
+    // `loadPath` groups by, so the path's `current` is always this lesson (P60).
+    .orderBy(asc(units.ordinal), asc(units.id), asc(lessons.ordinal), asc(lessons.id))
     .limit(1);
   return row?.id ?? null;
 }

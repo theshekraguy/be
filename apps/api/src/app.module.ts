@@ -13,6 +13,9 @@ import { QuestsController } from './modules/quests/quests.controller.js';
 import { AchievementsController } from './modules/achievements/achievements.controller.js';
 import { BillingController } from './modules/billing/billing.controller.js';
 import { ForestController } from './modules/forest/forest.controller.js';
+import { PathController } from './modules/path/path.controller.js';
+import { PathService } from './modules/path/path.service.js';
+import { PATH_SERVICE } from './modules/path/path.tokens.js';
 import { ForestService } from './modules/forest/forest.service.js';
 import { FOREST_SERVICE } from './modules/forest/forest.tokens.js';
 import { BillingService } from './modules/billing/billing.service.js';
@@ -60,6 +63,7 @@ export class AppModule {
         AchievementsController,
         BillingController,
         ForestController,
+        PathController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -93,6 +97,11 @@ export class AppModule {
               achievements,
             ),
           inject: [DATABASE, ACHIEVEMENTS_SERVICE],
+        },
+        {
+          provide: PATH_SERVICE,
+          useFactory: (db: Database): PathService => new PathService(db),
+          inject: [DATABASE],
         },
         {
           provide: FOREST_SERVICE,
