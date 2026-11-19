@@ -11,6 +11,10 @@ export type { Appearance, Theme } from './theme/types.js';
 
 export { HapticsProvider, HapticsContext, useHaptics } from './platform/HapticsProvider.js';
 export type { PlayHaptic } from './platform/HapticsProvider.js';
+export { AudioProvider, AudioContext, useAudio } from './platform/AudioProvider.js';
+export type { AudioPlayback } from './platform/AudioProvider.js';
+
+export { LocaleProvider, LocaleContext, useLocale } from './i18n/LocaleProvider.js';
 
 export { Text } from './primitives/Text.js';
 export type { TextProps } from './primitives/Text.js';
@@ -36,3 +40,18 @@ export type { Script, ScriptRun } from './text/script.js';
 
 export { detectLiteMode } from './perf/liteMode.js';
 export type { DeviceInfo } from './perf/liteMode.js';
+
+export { ExerciseShell } from './learning/ExerciseShell.js';
+export type { ExerciseShellProps } from './learning/ExerciseShell.js';
+export { HeartRow } from './learning/HeartRow.js';
+export type { HeartRowProps } from './learning/HeartRow.js';
+export { OptionChip } from './learning/OptionChip.js';
+export type { OptionChipProps, OptionChipState } from './learning/OptionChip.js';
+export { WordTile, TileTray } from './learning/WordTile.js';
+export type { WordTileProps, WordTileData, TileTrayProps } from './learning/WordTile.js';
+export { BlankInput } from './learning/BlankInput.js';
+export type { BlankInputProps, BlankAnswer, BlankChip } from './learning/BlankInput.js';
+export { MatchGrid } from './learning/MatchGrid.js';
+export type { MatchGridProps, MatchItem } from './learning/MatchGrid.js';
+export { AudioButton } from './learning/AudioButton.js';
+export type { AudioButtonProps, AudioPhase } from './learning/AudioButton.js';

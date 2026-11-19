@@ -48,6 +48,17 @@ export const bn = {
   'lesson.complete': 'পাঠ শেষ!',
   'lesson.perfect': 'পুরো নির্ভুল!',
   'lesson.xpEarned': '{{xp}} XP পেলে',
+  /** Exercise chrome. The item's prompt and options are content, not keys. */
+  'lesson.playAudio': 'অডিও শোনো',
+  'lesson.audioPlaying': 'অডিও চলছে',
+  'lesson.stopAudio': 'অডিও বন্ধ করো',
+  'lesson.audioError': 'অডিও চালানো গেল না। আবার চেষ্টা করো',
+  'lesson.tapWordsInOrder': 'শব্দগুলো ঠিক ক্রমে চাপো',
+  'lesson.blank': 'ফাঁকা জায়গা',
+  'lesson.typeHere': 'এখানে লেখো',
+  'lesson.progress': 'পাঠের অগ্রগতি',
+  'lesson.selected': 'নির্বাচিত',
+  'lesson.paired': 'জোড়া লেগেছে',
 
   // ── hearts ──────────────────────────────────────────────────────────────────
   'hearts.remaining': '{{count}}টা হার্ট বাকি',
