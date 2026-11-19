@@ -21,6 +21,7 @@ import {
   GuestStartRequest,
   LoginRequest,
   LogoutRequest,
+  OnboardingRequest,
   RefreshRequest,
   RegisterRequest,
   type AuthResponse,
@@ -174,6 +175,19 @@ export class MeController {
     @Body(new ZodValidationPipe(DeletionRequest)) _body: DeletionRequest,
   ): Promise<void> {
     await this.auth.deleteAccount(learner);
+  }
+
+  /** T-021, AQ18: no reward, so no `Idempotency-Key` — a repeat simply overwrites. */
+  @Post('onboarding')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Record why the learner is learning and their daily goal' })
+  async onboarding(
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Body(new ZodValidationPipe(OnboardingRequest)) body: OnboardingRequest,
+  ): Promise<SessionUser> {
+    return this.auth.onboard(learner, body);
   }
 
   @Get()

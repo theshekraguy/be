@@ -41,7 +41,7 @@ export const EVENTS = {
   // ── onboarding ──────────────────────────────────────────────────────────────
   'onboarding.flow_started': z.object({}),
   'onboarding.reason_selected': z.object({
-    reason: z.enum(['job', 'study_abroad', 'exam', 'travel', 'self_improvement']),
+    reason: z.enum(['exam', 'job', 'ielts', 'travel', 'general']),
   }),
   'onboarding.goal_selected': z.object({
     goal: z.enum(['casual', 'regular', 'serious', 'intense']),

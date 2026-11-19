@@ -108,13 +108,23 @@ export type SessionUser = z.infer<typeof SessionUser>;
 export const AuthResponse = z.object({ user: SessionUser, tokens: TokenPair });
 export type AuthResponse = z.infer<typeof AuthResponse>;
 
-/** `03 ON-2`,`ON-3`: goal sets home copy only; daily goal sets the XP target. */
+/**
+ * Why the learner is learning — `03 ON-2`, stored as `user_profiles.learning_goal` (`06 §2`).
+ * AQ18: the five values are the docs' (`03`, `06`), not an earlier code-only list.
+ */
+export const LearningReason = z.enum(['exam', 'job', 'ielts', 'travel', 'general']);
+export type LearningReason = z.infer<typeof LearningReason>;
+
+/**
+ * `POST /v1/me/onboarding` (AQ18): `03 ON-2` reason + `ON-3` daily goal. Sending it again
+ * replaces both. The notification ask (`ON-7`) is NOT here — it comes after the first
+ * lesson, through its own preference store.
+ */
 export const OnboardingRequest = z.object({
-  reason: z.enum(['job', 'study_abroad', 'exam', 'travel', 'self_improvement']),
+  reason: LearningReason,
   dailyGoal: DailyGoalRef,
-  /** `03 ON-7`: asked at the right moment, not at first launch. */
-  notificationsAllowed: z.boolean().optional(),
 });
+export type OnboardingRequest = z.infer<typeof OnboardingRequest>;
 
 export const UserSettings = z.object({
   locale: Locale,

@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { Module, VersioningType } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { systemClock } from '@boro/learning-engine';
-import { AuthResponse, SessionUser, TokenPair } from '@boro/schemas';
+import { dailyGoalXp, systemClock } from '@boro/learning-engine';
+import { AuthResponse, ProgressResponse, SessionUser, TokenPair } from '@boro/schemas';
 import { createDb, type Database } from '@boro/db';
 import type { GoogleVerifier, GoogleVerifyResult } from '@boro/identity';
 import { randomUUID } from 'node:crypto';
@@ -357,6 +357,84 @@ describeDb('T-019 · auth against a real Postgres', () => {
 
     it('is 401 with no token', async () => {
       expect((await post('/v1/me/delete', { confirmText: 'DELETE' })).statusCode).toBe(401);
+    });
+  });
+
+  describe('POST /v1/me/onboarding (T-021, AQ18)', () => {
+    const progressGoal = async (token: string): Promise<number> => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/v1/me/progress?tzOffsetMinutes=360',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      return ProgressResponse.parse(res.json()).today.goalXp;
+    };
+
+    it('records the reason and the daily goal, and completes onboarding', async () => {
+      const a = await register();
+      expect(a.user.onboardingComplete).toBe(false);
+
+      const res = await post(
+        '/v1/me/onboarding',
+        { reason: 'ielts', dailyGoal: 'serious' },
+        { bearer: a.tokens.accessToken },
+      );
+      expect(res.statusCode, res.body).toBe(200);
+      const user = SessionUser.parse(res.json());
+      expect(user).toMatchObject({ id: a.user.id, onboardingComplete: true });
+      expect(SessionUser.parse((await me(a.tokens.accessToken)).json()).onboardingComplete).toBe(
+        true,
+      );
+      // The XP target is the engine's, not the client's (I8).
+      expect(await progressGoal(a.tokens.accessToken)).toBe(dailyGoalXp('serious'));
+    });
+
+    it('replaces both on a second call', async () => {
+      const a = await register();
+      for (const dailyGoal of ['intense', 'casual'] as const) {
+        const res = await post(
+          '/v1/me/onboarding',
+          { reason: 'general', dailyGoal },
+          { bearer: a.tokens.accessToken },
+        );
+        expect(res.statusCode, res.body).toBe(200);
+      }
+      expect(await progressGoal(a.tokens.accessToken)).toBe(dailyGoalXp('casual'));
+    });
+
+    it('works for a guest, who onboards before signing up', async () => {
+      const g = await startGuest();
+      const res = await post(
+        '/v1/me/onboarding',
+        { reason: 'job', dailyGoal: 'regular' },
+        { bearer: g.tokens.accessToken },
+      );
+      expect(res.statusCode, res.body).toBe(200);
+      expect(SessionUser.parse(res.json())).toMatchObject({
+        isGuest: true,
+        onboardingComplete: true,
+      });
+    });
+
+    it('rejects a reason outside the five, and a client-chosen XP number', async () => {
+      const a = await register();
+      for (const body of [
+        { reason: 'study_abroad', dailyGoal: 'regular' },
+        { reason: 'exam', dailyGoal: 999 },
+        { reason: 'exam' },
+      ]) {
+        const res = await post('/v1/me/onboarding', body, { bearer: a.tokens.accessToken });
+        expect(res.statusCode, res.body).toBe(422);
+      }
+      expect(SessionUser.parse((await me(a.tokens.accessToken)).json()).onboardingComplete).toBe(
+        false,
+      );
+    });
+
+    it('is 401 with no token', async () => {
+      const res = await post('/v1/me/onboarding', { reason: 'exam', dailyGoal: 'regular' });
+      expect(res.statusCode).toBe(401);
     });
   });
 

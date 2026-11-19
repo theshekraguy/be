@@ -13,6 +13,7 @@ import type {
   GuestStartRequest,
   LoginRequest,
   LogoutRequest,
+  OnboardingRequest,
   RefreshRequest,
   RegisterRequest,
   SessionUser,
@@ -23,6 +24,7 @@ import {
   createAccount,
   findRefreshToken,
   findSessionUser,
+  saveOnboarding,
   anonymiseUser,
   exportLearnerData,
   loadProgress,
@@ -482,6 +484,20 @@ export class AuthService {
 
   async me(learner: AuthenticatedLearner): Promise<SessionUser> {
     return toSessionUser(await this.sessionUserRow(learner.userId));
+  }
+
+  /**
+   * `POST /v1/me/onboarding` (T-021, AQ18): the reason and the daily goal. The XP target
+   * comes from the engine, never from the client (I8). The goal applies to every local
+   * day that has no XP row yet — a day already started keeps the goal it started with,
+   * so its goal-met bonus cannot be re-earned by lowering the target mid-day.
+   */
+  async onboard(learner: AuthenticatedLearner, req: OnboardingRequest): Promise<SessionUser> {
+    await saveOnboarding(this.db, learner.userId, {
+      learningGoal: req.reason,
+      dailyGoalXp: dailyGoalXp(req.dailyGoal),
+    });
+    return this.me(learner);
   }
 
   /**

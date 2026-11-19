@@ -428,6 +428,21 @@ export async function findSessionUser(
 }
 
 /**
+ * Records onboarding (`03 ON-2`, `ON-3`, AQ18): the learner's reason and daily XP target.
+ * Overwrites both; nothing is awarded, so a repeat is harmless.
+ */
+export async function saveOnboarding(
+  db: Database,
+  userId: string,
+  o: { readonly learningGoal: string; readonly dailyGoalXp: number },
+): Promise<void> {
+  await db
+    .update(userProfiles)
+    .set({ learningGoal: o.learningGoal, dailyGoalXp: o.dailyGoalXp })
+    .where(eq(userProfiles.userId, userId));
+}
+
+/**
  * Links a provider identity to an existing account (`05 §16` AQ8). False when that
  * identity already belongs to someone — a race the caller resolves by looking it up.
  */

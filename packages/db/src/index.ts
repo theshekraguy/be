@@ -84,6 +84,7 @@ export {
   revokeAllSessions,
   revokeRefreshFamily,
   rotateRefreshToken,
+  saveOnboarding,
   upgradeGuest,
   upsertDevice,
 } from './queries/auth.js';
