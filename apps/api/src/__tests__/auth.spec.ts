@@ -3,7 +3,13 @@ import { Test } from '@nestjs/testing';
 import { Module, VersioningType } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { dailyGoalXp, systemClock } from '@boro/learning-engine';
-import { AuthResponse, ProgressResponse, SessionUser, TokenPair } from '@boro/schemas';
+import {
+  AuthResponse,
+  ProgressResponse,
+  SessionUser,
+  TokenPair,
+  UserSettings,
+} from '@boro/schemas';
 import { createDb, type Database } from '@boro/db';
 import type { GoogleVerifier, GoogleVerifyResult } from '@boro/identity';
 import { randomUUID } from 'node:crypto';
@@ -357,6 +363,103 @@ describeDb('T-019 · auth against a real Postgres', () => {
 
     it('is 401 with no token', async () => {
       expect((await post('/v1/me/delete', { confirmText: 'DELETE' })).statusCode).toBe(401);
+    });
+  });
+
+  describe('GET/PATCH /v1/me/settings (T-057, AQ26)', () => {
+    const settings = async (token?: string) =>
+      app.inject({
+        method: 'GET',
+        url: '/v1/me/settings',
+        headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
+      });
+    const patch = async (token: string | undefined, payload: Record<string, unknown>) =>
+      app.inject({
+        method: 'PATCH',
+        url: '/v1/me/settings',
+        payload,
+        headers: {
+          'content-type': 'application/json',
+          ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+        },
+      });
+    const goalXp = async (token: string): Promise<number> => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/v1/me/progress?tzOffsetMinutes=360',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      return ProgressResponse.parse(res.json()).today.goalXp;
+    };
+
+    it('serves the documented defaults for a new account (03 §14)', async () => {
+      const a = await register();
+      const res = await settings(a.tokens.accessToken);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(UserSettings.parse(res.json())).toEqual({
+        locale: a.user.locale,
+        audioVariety: 'en-GB',
+        numerals: 'latin',
+        dataSaver: 'on',
+        audioQuality: 'standard',
+        liteMode: 'auto',
+        theme: 'system',
+        soundEffects: true,
+        haptics: true,
+        dailyGoal: 'regular',
+      });
+    });
+
+    it('changes only the fields sent, and the rest keep their values', async () => {
+      const a = await register();
+      const res = await patch(a.tokens.accessToken, { numerals: 'bengali', haptics: false });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(UserSettings.parse(res.json())).toMatchObject({
+        numerals: 'bengali',
+        haptics: false,
+        dataSaver: 'on',
+        soundEffects: true,
+      });
+      expect(UserSettings.parse((await settings(a.tokens.accessToken)).json())).toEqual(res.json());
+    });
+
+    it('moves the locale on the account and the XP target on the profile', async () => {
+      const a = await register();
+      const locale = a.user.locale === 'bn' ? 'en' : 'bn';
+      const res = await patch(a.tokens.accessToken, { locale, dailyGoal: 'intense' });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(UserSettings.parse(res.json())).toMatchObject({ locale, dailyGoal: 'intense' });
+      expect(SessionUser.parse((await me(a.tokens.accessToken)).json()).locale).toBe(locale);
+      // The engine's number, never the client's (I8).
+      expect(await goalXp(a.tokens.accessToken)).toBe(dailyGoalXp('intense'));
+    });
+
+    it('is a replay-safe write: the same patch twice gives the same settings', async () => {
+      const a = await register();
+      const body = { dataSaver: 'wifi_only', theme: 'dark' };
+      const first = await patch(a.tokens.accessToken, body);
+      const second = await patch(a.tokens.accessToken, body);
+      expect(second.statusCode).toBe(200);
+      expect(second.json()).toEqual(first.json());
+    });
+
+    it('works for a guest', async () => {
+      const g = await startGuest();
+      const res = await patch(g.tokens.accessToken, { liteMode: 'on' });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(UserSettings.parse(res.json()).liteMode).toBe('on');
+    });
+
+    it('rejects an empty patch, an unknown value and a client-chosen XP number', async () => {
+      const a = await register();
+      for (const body of [{}, { audioQuality: 'ultra' }, { dailyGoal: 999 }, { dailyGoal: null }]) {
+        expect((await patch(a.tokens.accessToken, body)).statusCode).toBe(422);
+      }
+    });
+
+    it('needs a signed-in learner', async () => {
+      expect((await settings()).statusCode).toBe(401);
+      expect((await patch(undefined, { haptics: false })).statusCode).toBe(401);
     });
   });
 

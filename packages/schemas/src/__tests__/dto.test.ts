@@ -10,7 +10,7 @@ import { ReviewQueueQuery, SrsCard } from '../learn/review.js';
 import { OutboxEntry, SyncBatchRequest } from '../learn/sync.js';
 import { ForestResponse, Tree } from '../forest/forest.js';
 import { Entitlements, RankBadge } from '../gamify/progress.js';
-import { AuthMethod, Email, Password } from '../auth/auth.js';
+import { AuthMethod, Email, Password, UpdateSettingsRequest, UserSettings } from '../auth/auth.js';
 
 const UUID = '018f3a2b-7c1e-7a9d-8f4b-2c3d4e5f6a7b';
 const NOW = '2026-11-10T09:00:00Z';
@@ -266,5 +266,33 @@ describe('session completion', () => {
       'speed',
       'total',
     ]);
+  });
+});
+
+describe('settings (T-057, AQ26)', () => {
+  const full = {
+    locale: 'bn',
+    audioVariety: 'en-GB',
+    numerals: 'latin',
+    dataSaver: 'on',
+    audioQuality: 'standard',
+    liteMode: 'auto',
+    theme: 'system',
+    soundEffects: true,
+    haptics: true,
+    dailyGoal: 'regular',
+  } as const;
+
+  it('reads the database values, and a custom goal as null', () => {
+    expect(UserSettings.parse(full)).toEqual(full);
+    expect(UserSettings.parse({ ...full, dailyGoal: null }).dailyGoal).toBeNull();
+    expect(UserSettings.safeParse({ ...full, numerals: 'bangla' }).success).toBe(false);
+  });
+
+  it('takes any non-empty subset, and never a cleared goal', () => {
+    expect(UpdateSettingsRequest.parse({ numerals: 'bengali' })).toEqual({ numerals: 'bengali' });
+    expect(UpdateSettingsRequest.safeParse({}).success).toBe(false);
+    expect(UpdateSettingsRequest.safeParse({ dailyGoal: null }).success).toBe(false);
+    expect(UpdateSettingsRequest.safeParse({ dataSaver: 'sometimes' }).success).toBe(false);
   });
 });

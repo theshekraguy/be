@@ -71,6 +71,17 @@ export function dailyGoalXp(goal: 'casual' | 'regular' | 'serious' | 'intense'):
 }
 
 /**
+ * The goal setting a stored XP target came from, or null when it matches none of the
+ * four (AQ26). The inverse of `dailyGoalXp`; every target the API writes is one of them.
+ */
+export function dailyGoalFromXp(xp: number): 'casual' | 'regular' | 'serious' | 'intense' | null {
+  for (const goal of ['casual', 'regular', 'serious', 'intense'] as const) {
+    if (C.goals[goal] === xp) return goal;
+  }
+  return null;
+}
+
+/**
  * League XP excludes rewarded-ad XP and exam XP — `07 §9.5`.
  *
  * Otherwise money buys rank (watch an ad, climb) and exam timing games the league.

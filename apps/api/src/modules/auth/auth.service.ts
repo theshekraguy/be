@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  dailyGoalFromXp,
   dailyGoalXp,
   liveStreakLength,
   localDate,
@@ -18,13 +19,16 @@ import type {
   RegisterRequest,
   SessionUser,
   TokenPair,
+  UpdateSettingsRequest,
 } from '@boro/schemas';
-import { ExportBundle, ProgressResponse } from '@boro/schemas';
+import { ExportBundle, ProgressResponse, UserSettings } from '@boro/schemas';
 import {
   createAccount,
   findRefreshToken,
   findSessionUser,
   saveOnboarding,
+  getSettings,
+  updateSettings,
   anonymiseUser,
   exportLearnerData,
   loadProgress,
@@ -498,6 +502,44 @@ export class AuthService {
       dailyGoalXp: dailyGoalXp(req.dailyGoal),
     });
     return this.me(learner);
+  }
+
+  /** `GET /v1/me/settings` (T-057, AQ26). */
+  async settings(learner: AuthenticatedLearner): Promise<UserSettings> {
+    const row = await getSettings(this.db, learner.userId);
+    // Every account is created with its settings row in one transaction (`createAccount`).
+    if (row === null) throw new AppError('INTERNAL', { detail: 'user has no settings row' });
+    // Parsed, not cast: most of these columns are free text in the database.
+    return UserSettings.parse({
+      locale: row.uiLocale.startsWith('en') ? 'en' : 'bn',
+      audioVariety: row.audioVariety,
+      numerals: row.numerals,
+      dataSaver: row.dataSaver,
+      audioQuality: row.audioQuality,
+      liteMode: row.liteMode,
+      theme: row.theme,
+      soundEffects: row.soundEffects,
+      haptics: row.haptics,
+      dailyGoal: dailyGoalFromXp(row.dailyGoalXp),
+    });
+  }
+
+  /**
+   * `PATCH /v1/me/settings` (T-057, AQ26): any subset. Nothing is awarded, so no
+   * `Idempotency-Key` — a replayed patch writes the same values. The XP target comes
+   * from the engine (I8), and, as with onboarding, a day already started keeps its goal.
+   */
+  async updateSettings(
+    learner: AuthenticatedLearner,
+    req: UpdateSettingsRequest,
+  ): Promise<UserSettings> {
+    const { locale, dailyGoal, ...settings } = req;
+    await updateSettings(this.db, learner.userId, {
+      ...(locale === undefined ? {} : { uiLocale: toUiLocale(locale) }),
+      ...(dailyGoal === undefined ? {} : { dailyGoalXp: dailyGoalXp(dailyGoal) }),
+      settings,
+    });
+    return this.settings(learner);
   }
 
   /**

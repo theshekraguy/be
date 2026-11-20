@@ -225,3 +225,5 @@ export type {
   SessionUserRow,
   UserStatus,
 } from './queries/auth.js';
+export { getSettings, updateSettings } from './queries/settings.js';
+export type { SettingsColumns, SettingsPatch, SettingsRow } from './queries/settings.js';

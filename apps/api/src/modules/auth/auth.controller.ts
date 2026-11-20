@@ -5,6 +5,7 @@ import {
   HttpCode,
   Inject,
   Ip,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -22,6 +23,8 @@ import {
   LoginRequest,
   LogoutRequest,
   OnboardingRequest,
+  UpdateSettingsRequest,
+  type UserSettings,
   RefreshRequest,
   RegisterRequest,
   type AuthResponse,
@@ -188,6 +191,26 @@ export class MeController {
     @Body(new ZodValidationPipe(OnboardingRequest)) body: OnboardingRequest,
   ): Promise<SessionUser> {
     return this.auth.onboard(learner, body);
+  }
+
+  @Get('settings')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "The learner's synced settings" })
+  async settings(@CurrentLearner() learner: AuthenticatedLearner): Promise<UserSettings> {
+    return this.auth.settings(learner);
+  }
+
+  /** T-057, AQ26: no reward, so no `Idempotency-Key` — a replay writes the same values. */
+  @Patch('settings')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Change any subset of the synced settings' })
+  async updateSettings(
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Body(new ZodValidationPipe(UpdateSettingsRequest)) body: UpdateSettingsRequest,
+  ): Promise<UserSettings> {
+    return this.auth.updateSettings(learner, body);
   }
 
   @Get()

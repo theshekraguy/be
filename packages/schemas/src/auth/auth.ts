@@ -126,27 +126,35 @@ export const OnboardingRequest = z.object({
 });
 export type OnboardingRequest = z.infer<typeof OnboardingRequest>;
 
+/**
+ * The learner's synced settings — `03 §14`, `06` `user_settings`, AQ26. The values are the
+ * database's. v0.1 serves only what the MVP uses: no reminder time or quiet hours (no
+ * push yet), no leaderboard or contact matching (no social), no vacation (Super).
+ * Reduce motion is a DEVICE setting ("follows OS, overridable") and is not synced.
+ */
 export const UserSettings = z.object({
   locale: Locale,
+  audioVariety: z.enum(['en-GB', 'en-US']),
   /** `04 §4.3`: Bangla numerals are a setting; money is always Latin digits with ৳. */
-  banglaNumerals: z.boolean(),
-  dataSaver: z.boolean(),
-  /** `04 §7.3`: auto-detected on a low-end device, and overridable. */
-  liteMode: z.boolean(),
-  liteModeAuto: z.boolean(),
-  audioQuality: z.enum(['low', 'high']),
-  haptics: z.boolean(),
-  reduceMotion: z.boolean(),
+  numerals: z.enum(['latin', 'bengali']),
+  dataSaver: z.enum(['off', 'on', 'wifi_only']),
+  audioQuality: z.enum(['low', 'standard', 'high']),
+  /** `04 §7.3`: `auto` lets each device decide from its own capability. */
+  liteMode: z.enum(['auto', 'on', 'off']),
   theme: z.enum(['system', 'light', 'dark']),
-  /** Super only, max 14 days/year (`07 §9.3`). Null in v0.1. */
-  vacationUntil: IsoDateTime.nullable(),
-  leaderboardOptIn: z.boolean(),
-  quietHours: z.object({
-    startHourLocal: z.number().int().min(0).max(23),
-    endHourLocal: z.number().int().min(0).max(23),
-  }),
+  soundEffects: z.boolean(),
+  haptics: z.boolean(),
+  /** Null when the stored XP target is none of the four (a custom target). */
+  dailyGoal: DailyGoalRef.nullable(),
 });
 export type UserSettings = z.infer<typeof UserSettings>;
+
+/** `PATCH /v1/me/settings`: any subset; at least one field. `dailyGoal` cannot be cleared. */
+export const UpdateSettingsRequest = UserSettings.omit({ dailyGoal: true })
+  .extend({ dailyGoal: DailyGoalRef })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'at least one setting' });
+export type UpdateSettingsRequest = z.infer<typeof UpdateSettingsRequest>;
 
 /** `03 ON-10` / `05 §10`: self-serve, and a Play policy requirement. */
 export const DeletionRequest = z.object({

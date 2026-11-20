@@ -152,6 +152,7 @@ export {
   LEAGUE_EXCLUDED_XP_KINDS,
   comboMultiplier,
   countsTowardLeague,
+  dailyGoalFromXp,
   dailyGoalXp,
   sessionXp,
 } from './gamify/xp.js';
