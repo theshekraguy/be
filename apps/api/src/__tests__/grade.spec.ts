@@ -13,6 +13,9 @@ import {
   learnerReviews,
   learnerRewardTotals,
   seedMvp,
+  seedReviewCard,
+  seedReviewExercise,
+  seedReviewSense,
   type Database,
 } from '@boro/db';
 import { randomUUID } from 'node:crypto';
@@ -188,7 +191,7 @@ describeDb('T-030b · POST /v1/review/cards/:id/grade', () => {
     return id;
   }
 
-  const grade = (cardId: string, key: string | undefined, payload = answer('a')) =>
+  const grade = (cardId: string, key: string | undefined, payload: object = answer('a')) =>
     app.inject({
       method: 'POST',
       url: `/v1/review/cards/${cardId}/grade`,
@@ -304,5 +307,69 @@ describeDb('T-030b · POST /v1/review/cards/:id/grade', () => {
     const cardId = await cardViaLesson();
     const res = await grade(cardId, undefined);
     expect(res.statusCode).toBe(400);
+  });
+
+  it('reveals expectedPairs on a wrong match_pairs grade and omits them when the pairs are right', async () => {
+    const pairs = { l1: 'r1', l2: 'r2', l3: 'r3' };
+    const exercisePayload = {
+      skillKey: 'vocabulary',
+      prompt: { bn: 'জোড়া লাগাও', en: 'Match' },
+      left: [
+        { id: 'l1', text: 'fish' },
+        { id: 'l2', text: 'rice' },
+        { id: 'l3', text: 'water' },
+      ],
+      right: [
+        { id: 'r1', textBn: 'মাছ' },
+        { id: 'r2', textBn: 'ভাত' },
+        { id: 'r3', textBn: 'পানি' },
+      ],
+    };
+    const due = new Date().toISOString();
+    const seedDue = async () => {
+      const { senseId } = await seedReviewSense(db);
+      const exerciseId = randomUUID();
+      await seedReviewExercise(db, {
+        id: exerciseId,
+        type: 'match_pairs',
+        senseId,
+        payload: exercisePayload,
+        answerKey: { exerciseId, type: 'match_pairs', correct: [], alternates: [], pairs },
+      });
+      const cardId = await seedReviewCard(db, {
+        userId: LEARNER,
+        wordSenseId: senseId,
+        state: 'review',
+        dueAt: due,
+        reps: 1,
+        lastReviewAt: new Date(Date.now() - DAY).toISOString(),
+      });
+      return { exerciseId, cardId };
+    };
+    const bodyFor = (exerciseId: string, made: Record<string, string>) => ({
+      ...answer('a'),
+      itemId: exerciseId,
+      answer: { kind: 'pairs', pairs: made },
+    });
+
+    const missedCard = await seedDue();
+    const wrongBody = bodyFor(missedCard.exerciseId, { l1: 'r2', l2: 'r1', l3: 'r3' });
+    const key = randomUUID();
+    const wrong = await grade(missedCard.cardId, key, wrongBody);
+    expect(wrong.statusCode, wrong.body).toBe(200);
+    const missed = GradeCardResponse.parse(wrong.json());
+    expect(missed.correct).toBe(false);
+    expect(missed.expected).toEqual([]);
+    expect(missed.expectedPairs).toEqual(pairs);
+    const replay = await grade(missedCard.cardId, key, wrongBody);
+    expect(replay.json()).toEqual(wrong.json());
+
+    const hitCard = await seedDue();
+    const right = await grade(hitCard.cardId, randomUUID(), bodyFor(hitCard.exerciseId, pairs));
+    expect(right.statusCode, right.body).toBe(200);
+    const hit = GradeCardResponse.parse(right.json());
+    expect(hit.correct).toBe(true);
+    expect(hit.expected).toBeUndefined();
+    expect(hit.expectedPairs).toBeUndefined();
   });
 });

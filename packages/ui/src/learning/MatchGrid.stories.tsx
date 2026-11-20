@@ -42,6 +42,13 @@ export const States: Story = {
             pairs={{ cat: 'biral' }}
             onChange={() => undefined}
           />
+          <MatchGrid
+            left={LEFT}
+            right={RIGHT}
+            pairs={{ cat: 'biral', fish: 'bhat' }}
+            verdicts={{ cat: 'correct', fish: 'wrong' }}
+            onChange={() => undefined}
+          />
         </Stack>
       )}
     />

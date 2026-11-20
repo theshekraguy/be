@@ -164,9 +164,18 @@ export function spanOverlap(a: Span, b: Span): number {
   return inter / (lenA + lenB - inter);
 }
 
-/** What to reveal after a miss (`05 §4.4`): the key's primary answer. */
+/** What to reveal after a miss (`05 §4.4`): the key's primary answer.
+ *  `match_pairs` keeps that empty (`correct: []`, P50). Its pairs are `expectedPairsOf`. */
 export function expectedOf(key: GradableKey): string | readonly string[] {
   return key.correct;
+}
+
+/**
+ * The correct left→right map when the key carries `pairs`, otherwise undefined
+ * (P71). The answer response sends this only after a wrong answer.
+ */
+export function expectedPairsOf(key: GradableKey): Readonly<Record<string, string>> | undefined {
+  return key.pairs;
 }
 
 function strings(key: GradableKey): string[] {

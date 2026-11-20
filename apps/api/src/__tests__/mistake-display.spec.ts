@@ -74,6 +74,28 @@ describe('mistakeDisplay', () => {
     );
   });
 
+  it('renders a stored pairs key like the given answer, and an old empty list as nothing', () => {
+    const grid = {
+      left: [
+        { id: 'l1', text: 'fish' },
+        { id: 'l2', text: 'rice' },
+        { id: 'l3', text: 'water' },
+      ],
+      right: [
+        { id: 'r1', textBn: 'মাছ' },
+        { id: 'r2', textBn: 'ভাত' },
+        { id: 'r3', textBn: 'পানি' },
+      ],
+    };
+    const pairs = { l1: 'r1', l2: 'r2', l3: 'r3' };
+    const line = `fish ${DASH} মাছ, rice ${DASH} ভাত, water ${DASH} পানি`;
+    const shown = mistakeDisplay({ kind: 'pairs', pairs }, { kind: 'pairs', pairs }, grid);
+    expect(shown.givenAnswer).toBe(line);
+    expect(shown.expectedAnswer).toBe(line);
+    // Rows written before the pairs were stored keep `[]` and stay blank (P69).
+    expect(mistakeDisplay({ kind: 'pairs', pairs }, [], grid).expectedAnswer).toBe('');
+  });
+
   it('renders nothing for an answer shape the ledger does not display', () => {
     expect(mistakeDisplay({ kind: 'skipped' }, null, payload)).toEqual({
       givenAnswer: '',

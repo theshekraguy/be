@@ -77,6 +77,8 @@ export const GradeCardResponse = z.object({
   matchKind: MatchKind,
   /** `05 §4.4`: revealed only once the learner can no longer earn the item. */
   expected: z.union([z.string(), z.array(z.string())]).optional(),
+  /** Same as `SubmitAnswerResponse.expectedPairs` (P71). */
+  expectedPairs: z.record(z.string(), z.string()).optional(),
   card: SrsCard,
   srsUpdate: SrsUpdate,
   /** `07 §15` GQ13: 2 for a correct review, 0 for a wrong one. */
@@ -122,13 +124,16 @@ export type MistakeRetryResponse = z.infer<typeof MistakeRetryResponse>;
 
 /**
  * `POST /v1/review/mistakes/{exerciseId}/answer`. No XP, GP, pearls, hearts or
- * streak in v0.1 — the answer is still a review of the card (I3). `expected` is
- * present only when the answer was wrong, as on `SubmitAnswerResponse`.
+ * streak in v0.1 — the answer is still a review of the card (I3). `expected` and
+ * `expectedPairs` are present only when the answer was wrong, as on
+ * `SubmitAnswerResponse`.
  */
 export const MistakeAnswerResponse = z.object({
   correct: z.boolean(),
   matchKind: MatchKind,
   expected: z.union([z.string(), z.array(z.string())]).optional(),
+  /** Same as `SubmitAnswerResponse.expectedPairs` (P71). */
+  expectedPairs: z.record(z.string(), z.string()).optional(),
   srsUpdate: SrsUpdate,
   consecutiveCorrects: z.number().int().min(0),
   resolved: z.boolean(),

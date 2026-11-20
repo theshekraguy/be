@@ -20,7 +20,7 @@ import {
 import { learnerCopy } from '../../src/copy';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
 import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
-import { answerRequest, elapsedMs, expectedLabel } from '../../src/exercise/answer';
+import { answerRequest, elapsedMs, revealedAnswerLabel } from '../../src/exercise/answer';
 import { reviewErrorKey } from '../../src/review/session';
 import {
   MISTAKES_LIST_KEY,
@@ -206,7 +206,7 @@ export default function MistakeRetryScreen(): React.ReactElement {
 
   const graded = data?.kind === 'graded' ? data.body : undefined;
   const revealed =
-    graded !== undefined && !graded.correct ? expectedLabel(item.exercise, graded.expected) : null;
+    graded !== undefined && !graded.correct ? revealedAnswerLabel(item.exercise, graded) : null;
   const feedback =
     graded === undefined
       ? null
@@ -230,6 +230,9 @@ export default function MistakeRetryScreen(): React.ReactElement {
                 : {
                     correct: graded.correct,
                     ...(graded.expected !== undefined ? { expected: graded.expected } : {}),
+                    ...(graded.expectedPairs !== undefined
+                      ? { expectedPairs: graded.expectedPairs }
+                      : {}),
                   }
             }
             onAnswer={onAnswer}

@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import { bn } from '@boro/i18n';
+import { semantic } from '@boro/tokens';
 import { Pressable } from '../../primitives/Pressable.js';
+import { ICONS } from '../../primitives/Icon.js';
 import { Text } from '../../primitives/Text.js';
 import { renderWithTheme } from '../../__tests__/helpers.js';
 import { MatchGrid } from '../MatchGrid.js';
@@ -15,6 +17,19 @@ const RIGHT = [
   { id: 'r1', text: 'বিড়াল' },
   { id: 'r2', text: 'ইলিশ' },
 ];
+
+function rgb(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+
+/** The view that carries the fill. react-native-web puts it on a child of the pressable. */
+function painted(cell: HTMLElement): HTMLElement {
+  const nodes = [cell, ...cell.querySelectorAll<HTMLElement>('*')];
+  const found = nodes.find((node) => node.style.backgroundColor !== '');
+  if (found === undefined) throw new Error('no painted face');
+  return found;
+}
 
 describe('MatchGrid', () => {
   it('pairs left then right, and ignores a right tap with nothing armed', () => {
@@ -121,6 +136,78 @@ describe('MatchGrid', () => {
       `cat, ${bn['lesson.paired']}`,
     );
     expect(locked.getByTestId('match-left-l1').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('paints each made pair correct or wrong, and leaves an ungraded pair paired', () => {
+    const onChange = vi.fn();
+    const { getByTestId, container } = renderWithTheme(
+      <MatchGrid
+        left={LEFT}
+        right={RIGHT}
+        pairs={{ l1: 'r1', l2: 'r2' }}
+        verdicts={{ l1: 'correct' }}
+        onChange={onChange}
+        disabled
+      />,
+    );
+
+    expect(getByTestId('match-left-l1').getAttribute('aria-label')).toBe(
+      `cat, ${bn['lesson.correct']}`,
+    );
+    expect(getByTestId('match-left-l1').getAttribute('aria-checked')).toBe('true');
+    expect(getByTestId('match-right-r1').getAttribute('aria-label')).toBe(
+      `বিড়াল, ${bn['lesson.correct']}`,
+    );
+    expect(painted(getByTestId('match-left-l1')).style.backgroundColor).toBe(
+      rgb(semantic.light['success/tint']),
+    );
+    expect(painted(getByTestId('match-left-l1')).style.borderTopColor).toBe(
+      rgb(semantic.light['success/text']),
+    );
+
+    // No verdict for l2: the paired look, not an error.
+    expect(getByTestId('match-left-l2').getAttribute('aria-label')).toBe(
+      `fish, ${bn['lesson.paired']}`,
+    );
+    expect(painted(getByTestId('match-left-l2')).style.backgroundColor).toBe(
+      rgb(semantic.light['brand/tint']),
+    );
+
+    const wrong = renderWithTheme(
+      <MatchGrid
+        left={LEFT}
+        right={RIGHT}
+        pairs={{ l1: 'r2', l2: 'r1' }}
+        verdicts={{ l1: 'wrong', l2: 'wrong' }}
+        onChange={onChange}
+        disabled
+      />,
+    );
+    expect(wrong.getByTestId('match-left-l1').getAttribute('aria-label')).toBe(
+      `cat, ${bn['lesson.wrong']}`,
+    );
+    expect(wrong.getByTestId('match-left-l1').getAttribute('aria-checked')).toBe('false');
+    expect(wrong.getByTestId('match-right-r2').getAttribute('aria-label')).toBe(
+      `ইলিশ, ${bn['lesson.wrong']}`,
+    );
+    expect(painted(wrong.getByTestId('match-left-l1')).style.backgroundColor).toBe(
+      rgb(semantic.light['danger/tint']),
+    );
+    expect(painted(wrong.getByTestId('match-right-r2')).style.borderTopColor).toBe(
+      rgb(semantic.light['danger/text']),
+    );
+    const marks = [...wrong.container.querySelectorAll('path')].map((path) =>
+      path.getAttribute('d'),
+    );
+    expect(marks.filter((d) => d === ICONS.close)).toHaveLength(4);
+    expect(marks.filter((d) => d === ICONS.check)).toHaveLength(0);
+
+    const checks = [...container.querySelectorAll('path')].map((path) => path.getAttribute('d'));
+    expect(checks.filter((d) => d === ICONS.check).length).toBeGreaterThan(0);
+
+    fireEvent.click(getByTestId('match-left-l1'));
+    fireEvent.click(wrong.getByTestId('match-right-r2'));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('does nothing while the grid is disabled', () => {

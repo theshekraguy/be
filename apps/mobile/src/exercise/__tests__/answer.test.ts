@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { CompleteSessionRequest, SubmittedAnswer } from '@boro/schemas';
 import type { Exercise } from '@boro/schemas';
 import {
@@ -7,11 +8,14 @@ import {
   completionBody,
   elapsedMs,
   expectedLabel,
+  expectedPairsLabel,
   initialDraft,
   noteDictationPlay,
   optionChipState,
   optionLabel,
+  pairVerdicts,
   replayOpen,
+  revealedAnswerLabel,
   toSubmittedAnswer,
   wordFormTemplate,
 } from '../answer';
@@ -186,6 +190,65 @@ describe('expectedLabel', () => {
     expect(expectedLabel({ type: 'word_form' }, 'went')).toBe('went');
     expect(expectedLabel({ type: 'mnemonic_recall' }, 'river')).toBe('river');
     expect(expectedLabel({ type: 'error_correct' }, 'went')).toBe('went');
+  });
+});
+
+describe('pairVerdicts', () => {
+  const expected = { l1: 'r1', l2: 'r2', l3: 'r3' };
+
+  it('marks each pair the learner made, and returns nothing when the server sent no map', () => {
+    expect(pairVerdicts({ l1: 'r1', l2: 'r1' }, expected)).toEqual({
+      l1: 'correct',
+      l2: 'wrong',
+    });
+    expect(pairVerdicts({ l1: 'r2', l2: 'r1', l3: 'r3' }, expected)).toEqual({
+      l1: 'wrong',
+      l2: 'wrong',
+      l3: 'correct',
+    });
+    expect(pairVerdicts({ l1: 'r1' }, undefined)).toBeUndefined();
+    expect(pairVerdicts({}, expected)).toEqual({});
+  });
+});
+
+describe('expectedPairsLabel', () => {
+  const source = {
+    type: 'match_pairs',
+    left: [
+      { id: 'l1', text: 'fish' },
+      { id: 'l2', text: 'rice' },
+      { id: 'l3', text: 'water' },
+    ],
+    right: [
+      { id: 'r1', textBn: 'মাছ' },
+      { id: 'r2', textBn: 'ভাত' },
+      { id: 'r3', textBn: 'পানি' },
+    ],
+  };
+  const pairs = { l1: 'r1', l2: 'r2', l3: 'r3' };
+  const line = 'fish \u2013 মাছ, rice \u2013 ভাত, water \u2013 পানি';
+
+  it('joins the exercise labels the way the ledger does, in Bangla and English', () => {
+    expect(expectedPairsLabel(source, pairs)).toBe(line);
+    expect(expectedPairsLabel(source, { l1: 'missing' })).toBe('fish \u2013 missing');
+    expect(expectedPairsLabel(source, {})).toBeNull();
+    expect(expectedPairsLabel(source, undefined)).toBeNull();
+
+    const bn = createTranslator('bn', false);
+    const en = createTranslator('en', false);
+    expect(bn.t('lesson.correctAnswer', { answer: line })).toBe(`সঠিক উত্তর: ${line}`);
+    expect(en.t('lesson.correctAnswer', { answer: line })).toBe(`Correct answer: ${line}`);
+  });
+
+  it('prefers the pairs line, and falls back to expected when there are none', () => {
+    expect(revealedAnswerLabel(source, { expected: [], expectedPairs: pairs })).toBe(line);
+    expect(revealedAnswerLabel(source, { expected: [] })).toBeNull();
+    expect(
+      revealedAnswerLabel(
+        { type: 'mcq_text', options: [{ id: 'a', text: 'river' }] },
+        { expected: 'a' },
+      ),
+    ).toBe('river');
   });
 });
 

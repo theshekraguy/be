@@ -4,9 +4,15 @@ import {
   CreateSessionRequest,
   HeartsState,
   SubmitAnswerRequest,
+  SubmitAnswerResponse,
   SubmittedAnswer,
 } from '../learn/session.js';
-import { ReviewQueueQuery, SrsCard } from '../learn/review.js';
+import {
+  GradeCardResponse,
+  MistakeAnswerResponse,
+  ReviewQueueQuery,
+  SrsCard,
+} from '../learn/review.js';
 import { OutboxEntry, SyncBatchRequest } from '../learn/sync.js';
 import { ForestResponse, Tree } from '../forest/forest.js';
 import { Entitlements, RankBadge } from '../gamify/progress.js';
@@ -71,6 +77,35 @@ describe('lesson session requests', () => {
       { kind: 'skipped' },
     ];
     for (const s of shapes) expect(SubmittedAnswer.safeParse(s).success, s.kind).toBe(true);
+  });
+});
+
+describe('expectedPairs (P71)', () => {
+  const answer = {
+    correct: false,
+    matchKind: 'wrong' as const,
+    explanationId: null,
+    autoOpenExplanation: false,
+    hearts: { hearts: 4, max: 5 as const, nextRefillAt: null, enabled: true },
+    comboMultiplier: 1,
+    srsUpdate: null,
+    tierShift: 0,
+  };
+
+  it('is an optional left-to-right map on every graded response, and rejects a non-string', () => {
+    // Additive: a response written before the field still parses.
+    expect(SubmitAnswerResponse.parse(answer).expectedPairs).toBeUndefined();
+    expect(
+      SubmitAnswerResponse.parse({ ...answer, expected: [], expectedPairs: { l1: 'r1' } })
+        .expectedPairs,
+    ).toEqual({ l1: 'r1' });
+
+    for (const schema of [SubmitAnswerResponse, GradeCardResponse, MistakeAnswerResponse]) {
+      expect(schema.shape.expectedPairs.safeParse({ l1: 'r1' }).success).toBe(true);
+      expect(schema.shape.expectedPairs.safeParse(undefined).success).toBe(true);
+      expect(schema.shape.expectedPairs.safeParse({ l1: 1 }).success).toBe(false);
+      expect(schema.shape.expectedPairs.safeParse(['r1']).success).toBe(false);
+    }
   });
 });
 

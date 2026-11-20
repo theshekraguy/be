@@ -199,6 +199,7 @@ export type { CheckpointAnswer, CheckpointOutcome, RepairCandidate } from './gam
 export {
   SERVER_GRADED_TYPES,
   expectedOf,
+  expectedPairsOf,
   gradeAnswer,
   isProductionAnswer,
   isServerGraded,

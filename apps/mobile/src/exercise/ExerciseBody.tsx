@@ -22,6 +22,7 @@ import {
   noteDictationPlay,
   optionChipState,
   optionLabel,
+  pairVerdicts,
   replayOpen,
   toSubmittedAnswer,
   wordFormTemplate,
@@ -40,6 +41,8 @@ export interface ExerciseBodyProps {
   readonly settled?: {
     readonly correct: boolean;
     readonly expected?: string | readonly string[];
+    /** Wrong `match_pairs` only (P71). Left id → right id. */
+    readonly expectedPairs?: Readonly<Record<string, string>>;
   } | null;
   readonly onAnswer: (answer: SubmittedAnswer | null) => void;
 }
@@ -123,12 +126,18 @@ export function ExerciseBody({
   }
 
   if (exercise.type === 'match_pairs' && draft.type === 'match_pairs') {
+    // A right answer omits the map, so the grid keeps the paired look.
+    const verdicts =
+      settled !== null && !settled.correct
+        ? pairVerdicts(draft.pairs, settled.expectedPairs)
+        : undefined;
     return (
       <MatchGrid
         left={matchItems(exercise.left)}
         right={matchItems(exercise.right)}
         pairs={draft.pairs}
         disabled={disabled}
+        {...(verdicts !== undefined ? { verdicts } : {})}
         onChange={(pairs) =>
           publish({ type: 'match_pairs', pairs, leftCount: exercise.left.length })
         }

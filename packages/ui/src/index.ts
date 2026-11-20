@@ -75,7 +75,7 @@ export type { WordTileProps, WordTileData, TileTrayProps } from './learning/Word
 export { BlankInput } from './learning/BlankInput.js';
 export type { BlankInputProps, BlankAnswer, BlankChip } from './learning/BlankInput.js';
 export { MatchGrid } from './learning/MatchGrid.js';
-export type { MatchGridProps, MatchItem } from './learning/MatchGrid.js';
+export type { MatchGridProps, MatchItem, MatchVerdict } from './learning/MatchGrid.js';
 export { AudioButton } from './learning/AudioButton.js';
 export type { AudioButtonProps, AudioPhase } from './learning/AudioButton.js';
 export { SpanPicker, sentenceTokens, applySpanTap } from './learning/SpanPicker.js';

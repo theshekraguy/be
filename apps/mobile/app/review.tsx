@@ -8,7 +8,7 @@ import { getReviewQueue, gradeCard, newIdempotencyKey } from '../src/api/client'
 import type { ApiError } from '../src/api/client';
 import { ExerciseBody } from '../src/exercise/ExerciseBody';
 import { ANSWER_SCROLL_TAPS } from '../src/exercise/keyboard';
-import { answerRequest, elapsedMs, expectedLabel } from '../src/exercise/answer';
+import { answerRequest, elapsedMs, revealedAnswerLabel } from '../src/exercise/answer';
 import { feedbackKey } from '../src/lesson/results';
 import {
   nextProgress,
@@ -141,7 +141,7 @@ export default function ReviewScreen(): React.ReactElement {
   }
 
   const revealed =
-    data !== undefined && !data.correct ? expectedLabel(card.exercise, data.expected) : null;
+    data !== undefined && !data.correct ? revealedAnswerLabel(card.exercise, data) : null;
 
   return (
     <ReviewFrame>
@@ -162,6 +162,9 @@ export default function ReviewScreen(): React.ReactElement {
                 : {
                     correct: data.correct,
                     ...(data.expected !== undefined ? { expected: data.expected } : {}),
+                    ...(data.expectedPairs !== undefined
+                      ? { expectedPairs: data.expectedPairs }
+                      : {}),
                   }
             }
             onAnswer={onAnswer}

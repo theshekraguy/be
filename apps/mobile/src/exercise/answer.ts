@@ -186,8 +186,9 @@ export interface ExpectedSource {
  * The learner-facing form of `expected`. The server sends ids (or, for a typed
  * gap, the text itself). An id we cannot resolve is shown as the server sent it.
  *
- * `match_pairs` often arrives as `[]`: the pairs live on the key, and `expected`
- * is only `key.correct` (P50). An empty list has nothing to show.
+ * `match_pairs` still arrives as `[]`: `expected` is `key.correct` (P50). The
+ * pairs are `expectedPairs` — `expectedPairsLabel` turns those into the line.
+ * An empty list has nothing to show.
  *
  * A typed answer, and an `error_correct` replacement, arrive as text. A string
  * that is not an id is shown as the server sent it.
@@ -201,6 +202,64 @@ export function expectedLabel(
   if (ids.length === 0) return null;
   const labels = ids.map((id) => resolveExpected(id, source));
   return labels.join(source.type === 'tap_build' ? ' ' : ', ');
+}
+
+/** How one pair the learner made compares with the key. */
+export type PairVerdict = 'correct' | 'wrong';
+
+/**
+ * Left id → correct or wrong. Undefined when the server sent no pairs, which
+ * is every right answer and every type that is not `match_pairs` (P71).
+ */
+export function pairVerdicts(
+  made: Readonly<Record<string, string>>,
+  expected: Readonly<Record<string, string>> | undefined,
+): Readonly<Record<string, PairVerdict>> | undefined {
+  if (expected === undefined) return undefined;
+  const verdicts: Record<string, PairVerdict> = {};
+  for (const [left, right] of Object.entries(made)) {
+    verdicts[left] = expected[left] === right ? 'correct' : 'wrong';
+  }
+  return verdicts;
+}
+
+/**
+ * En dash, with the spaces the Mistake Ledger puts around it (`mistake-display`).
+ * Pairs then join with `, `, so the phone and the ledger read the same line.
+ */
+const PAIR_GAP = ' \u2013 ';
+
+/**
+ * "fish – মাছ, rice – ভাত". Built from the exercise's own labels. Null when
+ * there are no pairs, so the feedback card omits the line.
+ */
+export function expectedPairsLabel(
+  source: ExpectedSource,
+  pairs: Readonly<Record<string, string>> | undefined,
+): string | null {
+  if (pairs === undefined) return null;
+  const parts = Object.entries(pairs).map(
+    ([left, right]) =>
+      `${resolveExpected(left, source)}${PAIR_GAP}${resolveExpected(right, source)}`,
+  );
+  if (parts.length === 0) return null;
+  return parts.join(', ');
+}
+
+/**
+ * What the feedback card names after a miss. Pairs win when the server sent
+ * them; otherwise the `expected` ids. Null when there is nothing to show.
+ */
+export function revealedAnswerLabel(
+  source: ExpectedSource,
+  graded: {
+    readonly expected?: string | readonly string[];
+    readonly expectedPairs?: Readonly<Record<string, string>>;
+  },
+): string | null {
+  const pairs = expectedPairsLabel(source, graded.expectedPairs);
+  if (pairs !== null) return pairs;
+  return expectedLabel(source, graded.expected);
 }
 
 function resolveExpected(id: string, source: ExpectedSource): string {

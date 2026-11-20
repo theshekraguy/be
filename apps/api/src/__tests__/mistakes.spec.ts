@@ -10,6 +10,7 @@ import {
   MistakeAnswerResponse,
   MistakeListResponse,
   MistakeRetryResponse,
+  SubmitAnswerResponse,
 } from '@boro/schemas';
 import {
   SEED_IDS,
@@ -20,6 +21,7 @@ import {
   learnerRewardTotals,
   seedMvp,
   seedReviewExercise,
+  seedTypedLesson,
   writeMistake,
   type Database,
 } from '@boro/db';
@@ -465,6 +467,112 @@ describeDb('T-045b · mistake ledger reads', () => {
     expect(draft.statusCode).toBe(422);
     expect(draft.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
     expect(await learnerReviews(db, learner.userId)).toHaveLength(0);
+  });
+
+  it('shows a new match_pairs miss as its correct pairs, and a stored [] as a blank line', async () => {
+    const learner = await guest();
+    const { lessonId, ids } = await seedTypedLesson(db, { unitId: SEED_IDS.unit });
+    const created = await app.inject({
+      method: 'POST',
+      url: '/v1/learn/lesson-sessions',
+      headers: headers(learner.token, randomUUID()),
+      payload: {
+        lessonId,
+        mode: 'normal',
+        clientStartedAt: new Date().toISOString(),
+        tzOffsetMinutes: 360,
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const { sessionId } = CreateSessionResponse.parse(created.json());
+    const itemId = ids['match_pairs'];
+    if (itemId === undefined) throw new Error('no match_pairs item');
+    const answered = await app.inject({
+      method: 'POST',
+      url: `/v1/learn/lesson-sessions/${sessionId}/answers`,
+      headers: headers(learner.token, randomUUID()),
+      payload: {
+        itemId,
+        answer: { kind: 'pairs', pairs: { l1: 'r2', l2: 'r1', l3: 'r3' } },
+        elapsedMs: 2400,
+        attemptNo: 1,
+        usedHint: false,
+        usedExplain: false,
+        clientTs: new Date().toISOString(),
+        tzOffsetMinutes: 360,
+      },
+    });
+    expect(answered.statusCode, answered.body).toBe(201);
+    const graded = SubmitAnswerResponse.parse(answered.json());
+    expect(graded.correct).toBe(false);
+    expect(graded.expectedPairs).toEqual({ l1: 'r1', l2: 'r2', l3: 'r3' });
+
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/v1/review/mistakes',
+      headers: headers(learner.token),
+    });
+    expect(listed.statusCode, listed.body).toBe(200);
+    const page = MistakeListResponse.parse(listed.json());
+    const row = page.data.find((item) => item.exerciseId === itemId);
+    const dash = '\u2013';
+    expect(row).toMatchObject({
+      givenAnswer: `fish ${dash} ভাত, rice ${dash} মাছ, water ${dash} পানি`,
+      expectedAnswer: `fish ${dash} মাছ, rice ${dash} ভাত, water ${dash} পানি`,
+    });
+
+    const retry = await app.inject({
+      method: 'POST',
+      url: `/v1/review/mistakes/${itemId}/answer`,
+      headers: headers(learner.token, randomUUID()),
+      payload: {
+        itemId,
+        answer: { kind: 'pairs', pairs: { l1: 'r2', l2: 'r1', l3: 'r3' } },
+        elapsedMs: 1800,
+        attemptNo: 1,
+        usedHint: false,
+        usedExplain: false,
+        clientTs: new Date().toISOString(),
+        tzOffsetMinutes: 360,
+      },
+    });
+    expect(retry.statusCode, retry.body).toBe(200);
+    const retryBody = MistakeAnswerResponse.parse(retry.json());
+    expect(retryBody.correct).toBe(false);
+    expect(retryBody.expectedPairs).toEqual({ l1: 'r1', l2: 'r2', l3: 'r3' });
+
+    const oldId = await seedReviewExercise(db, {
+      type: 'match_pairs',
+      payload: {
+        skillKey: 'vocabulary',
+        left: [{ id: 'l1', text: 'fish' }],
+        right: [{ id: 'r1', textBn: 'মাছ' }],
+      },
+    });
+    await db.transaction((tx) =>
+      writeMistake(tx as unknown as Database, learner.userId, {
+        exerciseId: oldId,
+        skillId: null,
+        wordId: null,
+        givenAnswer: { kind: 'pairs', pairs: { l1: 'r1' } },
+        correctAnswer: [],
+        localDate: '2026-11-01',
+        at: '2026-11-01T00:00:00.000Z',
+        decide: () => ({ kind: 'record' }),
+      }),
+    );
+    const withOld = await app.inject({
+      method: 'GET',
+      url: '/v1/review/mistakes',
+      headers: headers(learner.token),
+    });
+    const old = MistakeListResponse.parse(withOld.json()).data.find(
+      (item) => item.exerciseId === oldId,
+    );
+    expect(old).toMatchObject({
+      givenAnswer: `fish ${dash} মাছ`,
+      expectedAnswer: '',
+    });
   });
 
   it('requires an idempotency key and a token', async () => {

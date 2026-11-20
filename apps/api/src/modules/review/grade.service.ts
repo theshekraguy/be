@@ -23,6 +23,7 @@ import {
   MAX_TRUSTED_ELAPSED_MS,
   assertServerGraded,
   gradeItem,
+  missedReveal,
   mistakeWrite,
   parseOwnResponse,
   streakWrites,
@@ -108,7 +109,7 @@ export class GradeService {
       localDate: today,
       tzOffsetMinutes: req.tzOffsetMinutes,
       idempotencyKey,
-      mistake: mistakeWrite(exercise, req, correct, graded.expected, atMs),
+      mistake: mistakeWrite(exercise, req, correct, graded.expected, atMs, graded.expectedPairs),
       newTreeSpecies: speciesForOrdinal(1),
       defaultGoalXp: dailyGoalXp('regular'),
       review: {
@@ -164,7 +165,7 @@ export class GradeService {
     return parseOwnResponse(GradeCardResponse, {
       correct,
       matchKind: graded.result.kind,
-      ...(correct ? {} : { expected: graded.expected }),
+      ...missedReveal(graded),
       card: {
         id: card.id,
         wordSenseId: card.wordSenseId,

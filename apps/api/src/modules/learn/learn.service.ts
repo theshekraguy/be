@@ -1,6 +1,7 @@
 import {
   DEFAULT_SRS,
   expectedOf,
+  expectedPairsOf,
   gradeAnswer,
   isProductionAnswer,
   isServerGraded,
@@ -270,7 +271,7 @@ export class LearnService {
         learningSteps: result.card.learningSteps,
         maturedNow: result.maturedNow,
       },
-      mistakeWrite(row, req, correct, graded.expected, reviewedAtMs),
+      mistakeWrite(row, req, correct, graded.expected, reviewedAtMs, graded.expectedPairs),
     );
 
     let heartsState = hearts.state;
@@ -310,7 +311,7 @@ export class LearnService {
       correct,
       matchKind: graded.result.kind,
       // `05 §4.4`: revealed only once the learner can no longer earn the item.
-      ...(correct ? {} : { expected: graded.expected }),
+      ...missedReveal(graded),
       explanationId: null,
       autoOpenExplanation: false,
       hearts: heartsDto(hearts.enabled, heartsState, reviewedAtMs),
@@ -866,14 +867,22 @@ export function mistakeWrite(
   correct: boolean,
   expected: string | readonly string[],
   atMs: number,
+  expectedPairs?: Readonly<Record<string, string>>,
 ): MistakeWrite {
   const today = localDate(atMs, req.tzOffsetMinutes);
+  // The given answer for pairs is `{ kind: 'pairs', pairs }`. Storing the key the
+  // same way lets `mistake-display` render both sides ("fish – মাছ, …"). A key
+  // with no pairs keeps `expected`, so an old `[]` row is untouched (P71).
+  const correctAnswer =
+    expectedPairs !== undefined
+      ? { kind: 'pairs' as const, pairs: { ...expectedPairs } }
+      : expected;
   return {
     exerciseId: item.id,
     skillId: item.skillId,
     wordId: item.wordId,
     givenAnswer: req.answer,
-    correctAnswer: expected,
+    correctAnswer,
     localDate: today,
     at: new Date(atMs).toISOString(),
     decide: (prev) => mistakeStep(prev, correct, today),
@@ -899,7 +908,12 @@ export function gradeItem(
     readonly answerKey: unknown;
   },
   req: { readonly itemId: string; readonly answer: GradableAnswer },
-): { result: MatchResult; expected: string | readonly string[]; production: boolean } {
+): {
+  result: MatchResult;
+  expected: string | readonly string[];
+  expectedPairs?: Readonly<Record<string, string>>;
+  production: boolean;
+} {
   const key = ExerciseAnswerKey.parse(row.answerKey);
   const payload = (row.payload ?? {}) as { chips?: { id: string; text: string }[] };
   const item = { type: row.type, ...(payload.chips !== undefined ? { chips: payload.chips } : {}) };
@@ -909,10 +923,29 @@ export function gradeItem(
       meta: { itemId: req.itemId, type: row.type },
     });
   }
+  const pairs = expectedPairsOf(key);
   return {
     result,
     expected: expectedOf(key),
+    ...(pairs !== undefined ? { expectedPairs: pairs } : {}),
     production: isProductionAnswer(item, req.answer, PRODUCTION_EXERCISE_TYPES),
+  };
+}
+
+/**
+ * Fields a miss may reveal. A right answer omits both: the learner can still
+ * earn the item (`05 §4.4`). `expectedPairs` is only present when the key has pairs.
+ */
+export function missedReveal(graded: {
+  readonly result: { readonly ok: boolean };
+  readonly expected: string | readonly string[];
+  readonly expectedPairs?: Readonly<Record<string, string>>;
+}): { expected?: string | readonly string[]; expectedPairs?: Record<string, string> } {
+  if (graded.result.ok) return {};
+  const pairs = graded.expectedPairs;
+  return {
+    expected: graded.expected,
+    ...(pairs !== undefined ? { expectedPairs: { ...pairs } } : {}),
   };
 }
 

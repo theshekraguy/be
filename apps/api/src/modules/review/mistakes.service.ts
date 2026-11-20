@@ -31,6 +31,7 @@ import {
   MAX_TRUSTED_ELAPSED_MS,
   assertServerGraded,
   gradeItem,
+  missedReveal,
   mistakeWrite,
   parseOwnResponse,
   toEngineCard,
@@ -194,7 +195,7 @@ export class MistakesService {
         learningSteps: result.card.learningSteps,
         maturedNow: result.maturedNow,
       },
-      mistakeWrite(exercise, req, correct, graded.expected, atMs),
+      mistakeWrite(exercise, req, correct, graded.expected, atMs, graded.expectedPairs),
     );
 
     const after = await findLearnerMistake(this.db, userId, exerciseId);
@@ -205,7 +206,7 @@ export class MistakesService {
     return parseOwnResponse(MistakeAnswerResponse, {
       correct,
       matchKind: graded.result.kind,
-      ...(correct ? {} : { expected: graded.expected }),
+      ...missedReveal(graded),
       srsUpdate: {
         cardId: cardRow.id,
         stability: result.card.stability,

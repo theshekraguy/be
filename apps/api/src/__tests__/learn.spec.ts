@@ -355,6 +355,68 @@ describeDb('T-008 · one exercise end to end', () => {
       expect(body.expected).toBe('a');
     });
 
+    it('reveals expectedPairs only for a wrong match_pairs answer, and replays that body', async () => {
+      const { lessonId, ids } = await seedTypedLesson(db, { unitId: SEED_IDS.unit });
+      const created = await app.inject({
+        method: 'POST',
+        url: '/v1/learn/lesson-sessions',
+        headers: headers(randomUUID()),
+        payload: {
+          lessonId,
+          mode: 'normal',
+          clientStartedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+        },
+      });
+      expect(created.statusCode, created.body).toBe(201);
+      const { sessionId } = CreateSessionResponse.parse(created.json());
+      const itemId = ids['match_pairs'];
+      if (itemId === undefined) throw new Error('no match_pairs item');
+      const pairs = { l1: 'r1', l2: 'r2', l3: 'r3' };
+      const wrong = {
+        ...answerBody('a'),
+        itemId,
+        answer: { kind: 'pairs', pairs: { l1: 'r2', l2: 'r1', l3: 'r3' } },
+      };
+      const url = `/v1/learn/lesson-sessions/${sessionId}/answers`;
+      const key = randomUUID();
+      const first = await app.inject({
+        method: 'POST',
+        url,
+        headers: headers(key),
+        payload: wrong,
+      });
+      expect(first.statusCode, first.body).toBe(201);
+      const body = SubmitAnswerResponse.parse(first.json());
+      expect(body.correct).toBe(false);
+      expect(body.expected).toEqual([]);
+      expect(body.expectedPairs).toEqual(pairs);
+      const replay = await app.inject({
+        method: 'POST',
+        url,
+        headers: headers(key),
+        payload: wrong,
+      });
+      expect(replay.statusCode).toBe(201);
+      expect(replay.json()).toEqual(first.json());
+
+      const right = await app.inject({
+        method: 'POST',
+        url,
+        headers: headers(randomUUID()),
+        payload: { ...wrong, answer: { kind: 'pairs', pairs } },
+      });
+      expect(right.statusCode, right.body).toBe(201);
+      const ok = SubmitAnswerResponse.parse(right.json());
+      expect(ok.correct).toBe(true);
+      expect(ok.expected).toBeUndefined();
+      expect(ok.expectedPairs).toBeUndefined();
+
+      const rows = await learnerMistakes(db, LEARNER);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.correctAnswer).toEqual({ kind: 'pairs', pairs });
+    });
+
     it('collects a miss in the Mistake Ledger once, even when the answer is replayed (RV-2)', async () => {
       const session = await createSession();
       const url = `/v1/learn/lesson-sessions/${session.sessionId}/answers`;

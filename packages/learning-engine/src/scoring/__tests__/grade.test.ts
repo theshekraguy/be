@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SERVER_GRADED_TYPES,
   expectedOf,
+  expectedPairsOf,
   gradeAnswer,
   isProductionAnswer,
   isServerGraded,
@@ -217,5 +218,13 @@ describe('isProductionAnswer — 07 §2.2', () => {
 
   it('reveals the key primary answer', () => {
     expect(expectedOf({ correct: ['t1', 't2'] })).toEqual(['t1', 't2']);
+  });
+
+  it('returns the pairs map for a pairs key and nothing otherwise', () => {
+    const pairs = { l1: 'r1', l2: 'r2' };
+    expect(expectedPairsOf({ correct: [], pairs })).toEqual(pairs);
+    expect(expectedPairsOf({ correct: [], pairs: {} })).toEqual({});
+    expect(expectedPairsOf({ correct: 'a' })).toBeUndefined();
+    expect(expectedPairsOf({ correct: ['t1', 't2'] })).toBeUndefined();
   });
 });

@@ -138,6 +138,11 @@ export const SubmitAnswerResponse = z.object({
   matchKind: MatchKind,
   /** Returned only once the learner can no longer earn the item. */
   expected: z.union([z.string(), z.array(z.string())]).optional(),
+  /**
+   * `match_pairs`, and only after a wrong answer (P71). Left id → right id.
+   * `expected` stays `key.correct`, which is empty for this type.
+   */
+  expectedPairs: z.record(z.string(), z.string()).optional(),
   /** Set when the explain sheet should open — `02 §5.3`, once per skill per session. */
   explanationId: Uuid.nullable(),
   autoOpenExplanation: z.boolean(),

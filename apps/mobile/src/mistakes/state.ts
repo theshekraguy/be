@@ -36,9 +36,9 @@ export function mistakeProgressLabel(consecutiveCorrects: number, copy: Translat
 }
 
 /**
- * The "সঠিক:" line. `expectedLabel` is null when the server sends `expected: []`
- * (a `match_pairs` miss, P50); that arrives on the ledger as `''`. A label with
- * nothing after it is omitted.
+ * The "সঠিক:" line. A match_pairs miss stored before the pairs were written
+ * (P50) arrives as `''`, and a label with nothing after it is omitted (P69).
+ * A newer row carries the pairs text, so the line shows.
  */
 export function mistakeExpectedLine(expectedAnswer: string, copy: Translator): string | null {
   if (expectedAnswer.length === 0) return null;

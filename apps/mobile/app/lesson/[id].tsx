@@ -50,7 +50,7 @@ import {
   answerRequest,
   completionBody,
   elapsedMs,
-  expectedLabel,
+  revealedAnswerLabel,
   type SolvedAttempt,
 } from '../../src/exercise/answer';
 import { isServerGraded } from '../../src/exercise/types';
@@ -343,6 +343,9 @@ export default function LessonScreen(): React.ReactElement {
               : {
                   correct: graded.correct,
                   ...(graded.expected !== undefined ? { expected: graded.expected } : {}),
+                  ...(graded.expectedPairs !== undefined
+                    ? { expectedPairs: graded.expectedPairs }
+                    : {}),
                 }
           }
           onAnswer={onAnswer}
@@ -407,7 +410,7 @@ function AnswerFeedback({
 }): React.ReactElement {
   const copy = useLocale();
   const { t } = copy;
-  const revealed = graded.correct ? null : expectedLabel(exercise, graded.expected);
+  const revealed = graded.correct ? null : revealedAnswerLabel(exercise, graded);
   const due = graded.srsUpdate?.due;
   const dueLine = due !== undefined ? nextReviewLabel(due, Date.now(), copy) : null;
   return (
