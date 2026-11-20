@@ -30,6 +30,54 @@ export const copy = {
   wordsTitle: 'Word editor',
   qualityTitle: 'Content quality',
   learnersTitle: 'Learner support',
+  learnersSearch: 'Search',
+  /** TODO(spec): the brief doesn't name the search field. */
+  learnersQuery: 'Learner',
+  learnersName: 'Name',
+  learnersUsername: 'Username',
+  learnersEmail: 'Email',
+  /** TODO(spec): the column is "guest/account"; the header word is not given. */
+  learnersAccount: 'Account',
+  learnersGuest: 'Guest',
+  /**
+   * TODO(spec): the detail card lists "guest" as a fact and doesn't give the
+   * yes/no words. The table uses Guest/Account for the same boolean.
+   */
+  learnersYes: 'Yes',
+  learnersNo: 'No',
+  learnersStatus: 'Status',
+  learnersJoined: 'Joined',
+  learnersLastActive: 'Last active',
+  learnersLevel: 'Level',
+  learnersBand: 'Band',
+  learnersSubLevel: 'Sub-level',
+  learnersTotals: 'Totals',
+  learnersXp: 'XP',
+  learnersPearls: 'Pearls',
+  learnersLessons: 'Lessons completed',
+  learnersMistakes: 'Open mistakes',
+  learnersStreak: 'Streak',
+  learnersCurrent: 'Current',
+  learnersLongest: 'Longest',
+  learnersLastActiveDay: 'Last active day',
+  learnersForest: 'Forest',
+  learnersTrees: 'Trees',
+  learnersMatured: 'Matured words',
+  learnersBack: 'Back to search',
+  learnersUnavailable: "Changes (comp, repair, deletion) aren't available yet.",
+  learnersForbidden: "Your role can't view learners",
+  learnersNotFound: 'No learner with that id.',
+  /** TODO(spec): the brief requires an empty-state line and does not give its words. */
+  learnersEmpty: 'No matching learners.',
+  /** TODO(spec): the brief sets the minimum and does not give the error words. */
+  learnersQueryTooShort: 'Enter at least 2 characters.',
+  /** TODO(spec): the brief sets the maximum and does not give the error words. */
+  learnersQueryTooLong: 'Enter at most 254 characters.',
+  /**
+   * TODO(spec): specified for a blank display name. A null username, email, or
+   * time uses it too, so a blank cell is not mistaken for a missing render.
+   */
+  learnersNone: '—',
   contentTitle: 'Content status',
   auditTitle: 'Audit log',
   auditActorId: 'Actor id',

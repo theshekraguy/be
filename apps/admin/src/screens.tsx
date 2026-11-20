@@ -6,6 +6,7 @@ import { AdminLoginRequest } from '@boro/schemas';
 import { Box, Button, Card, HStack, Stack, Text, ThemeProvider, spaceAt, useTheme } from '@boro/ui';
 import { AdminApiError } from './api';
 import { builtBy, copy, loginErrorCopy, type LoginFailure } from './copy';
+import { forgetLearnerQuery } from './learners';
 import { adminMeKey, fetchAdminMe, loginAdmin, logoutAdmin } from './session';
 
 /**
@@ -78,7 +79,10 @@ export function SignedInLayout(): ReactNode {
     try {
       await logoutAdmin();
       // Drop cached admin data before leaving, so a later screen cannot paint it.
+      // The learner search is not in that cache's only copy: it also sits in
+      // memory so it never touches the URL, and sign-out has to drop that too.
       queryClient.clear();
+      forgetLearnerQuery();
       await navigate({ to: '/login', replace: true });
     } catch {
       // TODO(spec): the brief doesn't say what a failed sign-out shows. Stay put
@@ -131,13 +135,15 @@ export function DashboardPage(): ReactNode {
       <Text token="title-l" accessibilityRole="header">
         {copy.dashboardTitle}
       </Text>
-      {/* `/audit` and `/content` are built. The other cards still name the task. */}
+      {/* `/audit`, `/content` and `/learners` are built. The other cards still name their task. */}
       {SCREENS.map((screen) => (
         <Link key={screen.to} to={screen.to} style={{ textDecoration: 'none' }}>
           <Card>
             <Stack gap={2}>
               <Text token="title-s">{screen.title}</Text>
-              {screen.to === '/audit' || screen.to === '/content' ? null : (
+              {screen.to === '/audit' ||
+              screen.to === '/content' ||
+              screen.to === '/learners' ? null : (
                 <Text token="body-s" color="text/secondary">
                   {builtBy(screen.task)}
                 </Text>

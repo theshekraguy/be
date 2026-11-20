@@ -1,10 +1,12 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copy } from '../copy';
+import { forgetLearnerQuery, lastLearnerQuery, rememberLearnerQuery } from '../learners';
 import { adminMeKey } from '../session';
 import { emptyResponse, meResponse, problemResponse, renderAdmin, requestUrl } from './render';
 
 afterEach(() => {
+  forgetLearnerQuery();
   vi.unstubAllGlobals();
 });
 
@@ -20,6 +22,7 @@ describe('sign out', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
+    rememberLearnerQuery('rina@example.com');
     const { router, queryClient } = renderAdmin('/');
     expect(await screen.findByRole('button', { name: copy.signOut })).toBeTruthy();
     expect(queryClient.getQueryData(adminMeKey)).toMatchObject({ roles: ['owner'] });
@@ -29,6 +32,7 @@ describe('sign out', () => {
     expect(await screen.findByRole('heading', { name: copy.signInTitle })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/login');
     expect(queryClient.getQueryData(adminMeKey)).toBeUndefined();
+    expect(lastLearnerQuery()).toBeNull();
 
     const logoutCall = fetchMock.mock.calls.find(
       (call) => requestUrl(call[0] as RequestInfo) === '/v1/admin/auth/logout',
@@ -48,10 +52,12 @@ describe('sign out', () => {
         return Promise.resolve(problemResponse(500, 'INTERNAL'));
       }),
     );
+    rememberLearnerQuery('rina@example.com');
     const { router } = renderAdmin('/');
     fireEvent.click(await screen.findByRole('button', { name: copy.signOut }));
 
     expect(await screen.findByRole('button', { name: copy.signOut })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/');
+    expect(lastLearnerQuery()).toBe('rina@example.com');
   });
 });

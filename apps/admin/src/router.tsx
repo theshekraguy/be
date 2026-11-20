@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { AuditPage } from './AuditPage';
 import { ContentPage } from './ContentPage';
+import { LearnerDetailPage, LearnersPage } from './LearnersPage';
 import {
   DashboardPage,
   LoginPage,
@@ -42,8 +43,21 @@ const dashboardRoute = createRoute({
   component: DashboardPage,
 });
 
-const screenRoutes = SCREENS.map((screen) => {
-  // `/audit` and `/content` are built. The rest stay placeholders.
+// No search params. The query can be an email, so it stays in memory (`learners.ts`).
+const learnersRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/learners',
+  component: LearnersPage,
+});
+
+const learnerDetailRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/learners/$id',
+  component: LearnerDetailPage,
+});
+
+const screenRoutes = SCREENS.filter((screen) => screen.to !== '/learners').map((screen) => {
+  // `/audit` and `/content` are built; `/learners` has its own routes above. The rest stay placeholders.
   const Placeholder = function ScreenPlaceholder() {
     return <PlaceholderPage title={screen.title} task={screen.task} />;
   };
@@ -58,7 +72,7 @@ const screenRoutes = SCREENS.map((screen) => {
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  signedInRoute.addChildren([dashboardRoute, ...screenRoutes]),
+  signedInRoute.addChildren([dashboardRoute, learnersRoute, learnerDetailRoute, ...screenRoutes]),
 ]);
 
 export function createQueryClient(): QueryClient {
