@@ -123,6 +123,7 @@ export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
 export { loadProgress } from './queries/progress.js';
 export { loadPath } from './queries/path.js';
+export { refreshExerciseQuality } from './queries/contentStats.js';
 export { findLearners, loadLearnerSummary } from './queries/learners.js';
 export type { LearnerMatch, LearnerRow, LearnerSummary } from './queries/learners.js';
 export {
