@@ -135,13 +135,14 @@ export function DashboardPage(): ReactNode {
       <Text token="title-l" accessibilityRole="header">
         {copy.dashboardTitle}
       </Text>
-      {/* `/audit`, `/content` and `/learners` are built. The other cards still name their task. */}
+      {/* `/quality`, `/audit`, `/content` and `/learners` are built. The other cards still name their task. */}
       {SCREENS.map((screen) => (
         <Link key={screen.to} to={screen.to} style={{ textDecoration: 'none' }}>
           <Card>
             <Stack gap={2}>
               <Text token="title-s">{screen.title}</Text>
-              {screen.to === '/audit' ||
+              {screen.to === '/quality' ||
+              screen.to === '/audit' ||
               screen.to === '/content' ||
               screen.to === '/learners' ? null : (
                 <Text token="body-s" color="text/secondary">

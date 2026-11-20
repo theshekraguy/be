@@ -58,9 +58,9 @@ describe('signed-in layout', () => {
     for (const screenDef of SCREENS) {
       fireEvent.click(screen.getByRole('link', { name: new RegExp(screenDef.title) }));
       expect(await screen.findByRole('heading', { name: screenDef.title })).toBeTruthy();
-      // `/audit` and `/content` fetch on arrival, and this stub has no rows for them, so
-      // each shows the generic failure. `/learners` waits for a search, so it shows the form.
-      if (screenDef.to === '/audit' || screenDef.to === '/content') {
+      // `/quality`, `/audit` and `/content` fetch on arrival, and this stub has no rows for
+      // them, so each shows the generic failure. `/learners` waits for a search, so it shows the form.
+      if (screenDef.to === '/quality' || screenDef.to === '/audit' || screenDef.to === '/content') {
         expect(await screen.findByText(copy.unexpected)).toBeTruthy();
       } else if (screenDef.to === '/learners') {
         expect(screen.getByRole('button', { name: copy.learnersSearch })).toBeTruthy();

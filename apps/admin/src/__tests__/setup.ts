@@ -4,7 +4,14 @@
  * test gets the light theme and full motion.
  */
 import { afterEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+
+/**
+ * The default wait is 1s. With coverage, the first render of a screen — the
+ * router pulls in every page — can take longer than that, so `findBy` gives
+ * up while the list is still "Loading…".
+ */
+configure({ asyncUtilTimeout: 5000 });
 
 {
   Object.defineProperty(window, 'matchMedia', {

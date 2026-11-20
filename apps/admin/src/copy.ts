@@ -131,6 +131,30 @@ export const copy = {
   contentLoadMore: 'Load more',
   /** TODO(spec): the brief does not give the empty-list words. */
   contentEmpty: 'No content matches.',
+  qualityAll: 'All',
+  qualityTooEasy: 'Too easy',
+  qualityTooHard: 'Too hard',
+  qualityNonDiscriminating: 'Non-discriminating',
+  /**
+   * TODO(spec): the brief names what each column shows and does not give the
+   * header words. Median time is seconds (`medianElapsedMs` ÷ 1000), so the
+   * header carries the unit.
+   */
+  qualityExercise: 'Exercise',
+  qualityType: 'Type',
+  qualityLesson: 'Lesson',
+  qualityAttempts: 'Attempts',
+  qualityCorrect: 'Correct %',
+  qualityMedian: 'Median time (s)',
+  qualityDiscrimination: 'Discrimination',
+  qualityFlags: 'Flags',
+  qualityLoadMore: 'Load more',
+  qualityForbidden: "Your role can't read content quality",
+  /**
+   * A null lesson, rate, time or discrimination. An item with no flags uses it
+   * too, so a blank cell is not mistaken for a missing render.
+   */
+  qualityNone: '—',
   tasks: {
     words: 'T-071',
     quality: 'T-072',
@@ -160,4 +184,30 @@ export function loginErrorCopy(kind: LoginFailure): string {
     case 'generic':
       return copy.unexpected;
   }
+}
+
+/** The empty quality list. `minAttempts` is `CONTENT_QUALITY.minAttempts`. */
+export function qualityEmptyCopy(minAttempts: number): string {
+  return `Nothing flagged yet — items need at least ${minAttempts} attempts before they show here.`;
+}
+
+/** The too-easy rule, as the brief states it. `percent` is `tooEasyAbove` as a percent. */
+export function qualityTooEasyRule(percent: number, minAttempts: number): string {
+  return `Too easy: over ${percent}% right, at least ${minAttempts} attempts`;
+}
+
+/**
+ * TODO(spec): the brief gives the too-easy sentence and says each rule gets a
+ * line like it. Too hard follows that sentence with `tooHardBelow`.
+ */
+export function qualityTooHardRule(percent: number, minAttempts: number): string {
+  return `Too hard: under ${percent}% right, at least ${minAttempts} attempts`;
+}
+
+/**
+ * TODO(spec): same as too hard. The threshold is `minDiscrimination`, which is
+ * not a percent.
+ */
+export function qualityNonDiscriminatingRule(discrimination: string, minAttempts: number): string {
+  return `Non-discriminating: discrimination under ${discrimination}, at least ${minAttempts} attempts`;
 }

@@ -54,6 +54,9 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: false,
       setupFiles: ['./src/__tests__/setup.ts'],
+      // Local CI runs the whole monorepo on one laptop, often beside a worker; a jsdom
+      // screen's first render can then take seconds. A wrong result still fails at once.
+      testTimeout: 20_000,
       server: {
         // Reanimated ships ESM with extensionless directory imports, which Node's
         // resolver rejects when the dep is externalised. Inlining lets Vite resolve it.
