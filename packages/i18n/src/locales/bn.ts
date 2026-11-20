@@ -45,6 +45,12 @@ export const bn = {
   /** `07 §3.4`: a Bangla spelling variant is correct; note it, never penalise it. */
   'lesson.spellingNote': 'ঠিক আছে। বানানের আরেকটা চল আছে',
   'lesson.explain': 'বুঝিয়ে দাও',
+  /** TODO(copy): sheet close — brief T-029b. */
+  'lesson.explainGotIt': 'বুঝেছি',
+  /** TODO(copy): tier-2 tag on the sheet. */
+  'lesson.explainSimpler': 'সহজ করে',
+  /** TODO(copy): calm line when the sheet cannot load (404 / network). */
+  'lesson.explainLoadError': 'এখন বোঝানো যাচ্ছে না। পাঠ চালিয়ে যাও।',
   'lesson.complete': 'পাঠ শেষ!',
   'lesson.perfect': 'পুরো নির্ভুল!',
   'lesson.xpEarned': '{{xp}} XP পেলে',

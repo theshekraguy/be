@@ -38,7 +38,14 @@ export const en: Record<BnKey, string> = {
   'lesson.wrong': 'Not this time',
   'lesson.almost': 'Almost — check the spelling',
   'lesson.spellingNote': 'Correct. There is another accepted spelling',
-  'lesson.explain': 'Explain this',
+  /** TODO(copy): sheet title / affordance — brief wants "Explain". */
+  'lesson.explain': 'Explain',
+  /** TODO(copy): sheet close — brief T-029b. */
+  'lesson.explainGotIt': 'Got it',
+  /** TODO(copy): tier-2 tag on the sheet. */
+  'lesson.explainSimpler': 'In simpler words',
+  /** TODO(copy): calm line when the sheet cannot load (404 / network). */
+  'lesson.explainLoadError': 'The explanation is unavailable. Continue the lesson.',
   'lesson.complete': 'Lesson complete!',
   'lesson.perfect': 'Perfect round!',
   'lesson.xpEarned': 'You earned {{xp}} XP',

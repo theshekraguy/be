@@ -7,4 +7,9 @@ describe('opacity', () => {
     expect(opacity.disabled).toBeGreaterThan(0);
     expect(opacity.disabled).toBeLessThan(1);
   });
+
+  it('dims a sheet scrim inside (0, 1)', () => {
+    expect(opacity.scrim).toBeGreaterThan(0);
+    expect(opacity.scrim).toBeLessThan(1);
+  });
 });

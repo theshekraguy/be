@@ -34,6 +34,8 @@ export {
 export { seedCheckpointUnit } from './seed/checkpoint.js';
 export { seedSkillExplanation } from './seed/explanations.js';
 export type { SeededExplanation } from './seed/explanations.js';
+export { seedDemoExplanations, DEMO_EXPLAIN_IDS } from './seed/demoExplanations.js';
+export type { DemoExplanationSeedResult } from './seed/demoExplanations.js';
 export type { CheckpointFixture } from './seed/checkpoint.js';
 export {
   bumpSessionCounters,

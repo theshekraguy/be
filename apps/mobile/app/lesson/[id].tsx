@@ -55,6 +55,11 @@ import {
 } from '../../src/exercise/answer';
 import { isServerGraded } from '../../src/exercise/types';
 import {
+  ExplainButton,
+  LessonExplainSheet,
+  useExplanationSheet,
+} from '../../src/lesson/ExplainHost';
+import {
   applyOutcome,
   currentEntry,
   displayedProgress,
@@ -254,6 +259,9 @@ export default function LessonScreen(): React.ReactElement {
   const outOfHearts =
     answerFailed && answerErr instanceof ApiError && answerErr.code === 'OUT_OF_HEARTS';
 
+  // Hooks before any early return — the sheet state follows the graded answer.
+  const explain = useExplanationSheet(graded, identity);
+
   if (loading) {
     return (
       <LessonFrame>
@@ -353,8 +361,18 @@ export default function LessonScreen(): React.ReactElement {
       </ExerciseShell>
 
       {graded !== undefined ? (
-        <AnswerFeedback graded={graded} exercise={entry.item.exercise} />
+        <AnswerFeedback
+          graded={graded}
+          exercise={entry.item.exercise}
+          onExplain={explain.explanationId !== null ? explain.openSheet : null}
+        />
       ) : null}
+
+      <LessonExplainSheet
+        open={explain.open}
+        explanationId={explain.explanationId}
+        onClose={explain.closeSheet}
+      />
 
       {answerFailed && !outOfHearts ? (
         <ProblemCard error={answerErr} onRetry={onRetryAnswer} />
@@ -404,9 +422,12 @@ function ResultsSkeleton(): React.ReactElement {
 function AnswerFeedback({
   graded,
   exercise,
+  onExplain,
 }: {
   readonly graded: SubmitAnswerResponse;
   readonly exercise: QueueItem['exercise'];
+  /** Null when the answer carried no explanation id — no button. */
+  readonly onExplain: (() => void) | null;
 }): React.ReactElement {
   const copy = useLocale();
   const { t } = copy;
@@ -430,6 +451,7 @@ function AnswerFeedback({
             {`${t('review.nextDue')} · ${dueLine}`}
           </Text>
         ) : null}
+        {onExplain !== null ? <ExplainButton onPress={onExplain} /> : null}
       </Stack>
     </Card>
   );

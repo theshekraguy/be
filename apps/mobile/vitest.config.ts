@@ -41,6 +41,7 @@ export default defineConfig({
         'src/lesson/queue.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/lesson/results.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/lesson/due.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/lesson/explain.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/home/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/forest/view.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/path/rows.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },

@@ -20,6 +20,7 @@ import {
   CompleteSessionResponse,
   CreateSessionResponse,
   DailyQuestsResponse,
+  Explanation,
   ExportBundle,
   ForestResponse,
   GradeCardResponse,
@@ -525,6 +526,18 @@ export function submitAnswer(
     body,
     parse: (v) => SubmitAnswerResponse.parse(v),
     idempotencyKey,
+  });
+}
+
+/**
+ * `GET /v1/learn/explanations/{id}` — the "বুঝিয়ে দাও" sheet (AQ28).
+ * A read: no idempotency key, no outbox entry. Cached by id on the client.
+ */
+export function getExplanation(cfg: ApiConfig, id: string): Promise<Explanation> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: `/v1/learn/explanations/${id}`,
+    parse: (value) => Explanation.parse(value),
   });
 }
 

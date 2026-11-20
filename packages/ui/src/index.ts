@@ -36,6 +36,14 @@ export { Card } from './containers/Card.js';
 export type { CardProps } from './containers/Card.js';
 export { Toast } from './containers/Toast.js';
 export type { ToastProps } from './containers/Toast.js';
+export { BottomSheet } from './containers/BottomSheet.js';
+export type { BottomSheetProps } from './containers/BottomSheet.js';
+export { ExplainSheet } from './containers/ExplainSheet.js';
+export type {
+  ExplainSheetProps,
+  ExplainSheetExplanation,
+  ExplainSheetStatus,
+} from './containers/ExplainSheet.js';
 
 export { splitScriptRuns, hasBangla } from './text/script.js';
 export type { Script, ScriptRun } from './text/script.js';

@@ -24,6 +24,8 @@ export const ICONS = {
   book: 'M4 5h7v15H4V5zm9 0h7v15h-7V5z',
   lock: 'M6 11h12v9H6v-9zm3 0V8a3 3 0 016 0v3',
   star: 'M12 4l2.4 5 5.6.8-4 4 1 5.6-5-2.8-5 2.8 1-5.6-4-4 5.6-.8z',
+  /** Circle with an i — the "বুঝিয়ে দাও" affordance (`02 §5.3`). */
+  info: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 8h.01',
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -23,6 +23,7 @@
     "introspect": "drizzle-kit pull",
     "check": "drizzle-kit check",
     "seed": "tsx scripts/seed.ts",
+    "seed:explanations": "tsx scripts/seed-explanations.ts",
     "migrate:shimmed": "tsx scripts/migrate.ts --allow-shims"
   },
   "dependencies": {
