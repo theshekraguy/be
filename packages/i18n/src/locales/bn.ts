@@ -58,6 +58,13 @@ export const bn = {
   'lesson.tapWordsInOrder': 'শব্দগুলো ঠিক ক্রমে চাপো',
   'lesson.blank': 'ফাঁকা জায়গা',
   'lesson.typeHere': 'এখানে লেখো',
+  /**
+   * TODO(copy): `error_correct` (`02 §5.2`). Tap the wrong word, then type the
+   * replacement for that span — not the whole sentence.
+   */
+  'lesson.spanHint': 'ভুল শব্দটা চাপো, তারপর ঠিকটা লেখো',
+  /** TODO(copy): the field stays on screen, disabled, until a span is chosen. */
+  'lesson.spanPlaceholder': 'ঠিক শব্দটা লেখো',
   'lesson.progress': 'পাঠের অগ্রগতি',
   'lesson.selected': 'নির্বাচিত',
   'lesson.paired': 'জোড়া লেগেছে',
@@ -161,6 +168,11 @@ export const bn = {
   'review.todaysSet': 'আজকের {{count}}টা',
   'review.noneDue': 'আজ রিভিউ শেষ',
   'review.nextDue': 'পরের রিভিউ',
+  /** Coarse wait until the card is due. `n` rounds up, at least 1, and follows the numeral setting. */
+  'review.dueMinutes': '{{n}} মিনিট পরে',
+  'review.dueHours': '{{n}} ঘণ্টা পরে',
+  'review.dueDay': '{{n}} দিন পরে',
+  'review.dueDays': '{{n}} দিন পরে',
   /** The session total on the calm done state. XP stays the loanword (`01 §9`). */
   'review.sessionXp': 'এই সেশনে {{xp}} XP',
   'review.mistakeLedger': 'ভুলের খাতা',

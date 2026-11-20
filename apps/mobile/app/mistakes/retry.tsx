@@ -19,6 +19,7 @@ import {
 } from '../../src/api/client';
 import { learnerCopy } from '../../src/copy';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
+import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
 import { answerRequest, elapsedMs, expectedLabel } from '../../src/exercise/answer';
 import { reviewErrorKey } from '../../src/review/session';
 import {
@@ -315,7 +316,10 @@ function BackToLedger(): React.ReactElement {
 function QuizFrame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
   const theme = useTheme();
   return (
-    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
+    <ScrollView
+      keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
+      style={{ backgroundColor: theme.colors['bg/page'] }}
+    >
       {/* Gutter 16 (space 5), section rhythm 24 (space 7) — `04 §6.1`. */}
       <Box padding={5}>
         <Stack gap={7}>{children}</Stack>

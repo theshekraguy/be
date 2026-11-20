@@ -7,6 +7,10 @@ export default defineConfig({
     setupFiles: ['./src/__tests__/setup.ts'],
     // Seeds once before the parallel spec files race to (see the file).
     globalSetup: ['./src/__tests__/globalSetup.ts'],
+    // Local CI runs the whole monorepo on one laptop, beside Metro and a worker. A real
+    // Postgres round trip plus Argon2 hashing can then pass 5 s; a wrong result still fails at once.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
     coverage: {
       provider: 'v8',
       // CLAUDE.md §9: apps/api floor is 80%, plus an integration test per endpoint.

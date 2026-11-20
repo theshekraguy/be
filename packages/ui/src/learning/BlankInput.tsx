@@ -34,6 +34,14 @@ export interface BlankInputProps {
   readonly value: BlankAnswer | null;
   readonly onChange: (value: BlankAnswer | null) => void;
   readonly disabled?: boolean;
+  /**
+   * A typed answer is a field, not a gap in a sentence. The input is full width
+   * from the first frame, so a keystroke does not re-wrap the row. Ignored when
+   * chips are shown: `fill_blank` and `word_form` keep the inline gap.
+   */
+  readonly fullWidth?: boolean;
+  /** Replaces `lesson.typeHere` on the text field. The chip gap does not use it. */
+  readonly placeholder?: string;
   readonly testID?: string;
 }
 
@@ -70,6 +78,8 @@ export function BlankInput({
   value,
   onChange,
   disabled = false,
+  fullWidth = false,
+  placeholder,
   testID,
 }: BlankInputProps): ReactNode {
   const theme = useTheme();
@@ -83,6 +93,9 @@ export function BlankInput({
       : undefined;
   const typed = chipList === null && value?.kind === 'text' ? value.text : '';
   const face = textStyle('body-l', hasBangla(typed) ? 'bangla' : 'latin');
+  const hint = placeholder ?? t('lesson.typeHere');
+  // Chips stay an inline gap. `fullWidth` is the typed-answer field only.
+  const block = fullWidth && chipList === null;
 
   const gapStyle = {
     minWidth: spaceAt(10),
@@ -93,57 +106,81 @@ export function BlankInput({
     justifyContent: 'center' as const,
   };
 
+  const metrics = {
+    fontFamily: face.fontFamily,
+    fontSize: face.fontSize * theme.fontScale,
+    lineHeight: face.lineHeight * theme.fontScale,
+    color: theme.colors['text/primary'],
+  };
+
+  const input = (
+    <TextInput
+      testID="blank-input"
+      value={typed}
+      editable={!disabled}
+      onChangeText={(text) => {
+        if (disabled) return;
+        onChange({ kind: 'text', text });
+      }}
+      accessibilityLabel={hint}
+      placeholder={hint}
+      placeholderTextColor={theme.colors['text/tertiary']}
+      // Graded exact text. An OS autocorrect would change the string we
+      // report, and the learner would be marked wrong for a correction
+      // they did not type.
+      autoCapitalize="none"
+      autoCorrect={false}
+      style={
+        block
+          ? {
+              width: '100%',
+              minHeight: layout.minTouchTarget,
+              paddingHorizontal: spaceAt(2),
+              borderBottomWidth: 1,
+              borderBottomColor: theme.colors['border/strong'],
+              ...metrics,
+            }
+          : { ...gapStyle, ...metrics }
+      }
+    />
+  );
+
   return (
-    <Stack gap={4} {...(testID !== undefined ? { testID } : {})}>
-      <View
-        style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          opacity: disabled ? opacity.disabled : 1,
-        }}
-      >
-        <Part text={before} testID="blank-before" />
-        {chipList !== null ? (
-          <View
-            testID="blank-slot"
-            {...(selected === undefined ? { accessibilityLabel: t('lesson.blank') } : {})}
-            style={gapStyle}
-          >
-            {selected !== undefined ? (
-              <Text token="body-l" color="brand/text">
-                {selected.text}
-              </Text>
-            ) : null}
-          </View>
-        ) : (
-          <TextInput
-            testID="blank-input"
-            value={typed}
-            editable={!disabled}
-            onChangeText={(text) => {
-              if (disabled) return;
-              onChange({ kind: 'text', text });
-            }}
-            accessibilityLabel={t('lesson.typeHere')}
-            placeholder={t('lesson.typeHere')}
-            placeholderTextColor={theme.colors['text/tertiary']}
-            // Graded exact text. An OS autocorrect would change the string we
-            // report, and the learner would be marked wrong for a correction
-            // they did not type.
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={{
-              ...gapStyle,
-              fontFamily: face.fontFamily,
-              fontSize: face.fontSize * theme.fontScale,
-              lineHeight: face.lineHeight * theme.fontScale,
-              color: theme.colors['text/primary'],
-            }}
-          />
-        )}
-        <Part text={after} testID="blank-after" />
-      </View>
+    <Stack
+      gap={4}
+      {...(testID !== undefined ? { testID } : {})}
+      {...(block ? { style: { width: '100%', opacity: disabled ? opacity.disabled : 1 } } : {})}
+    >
+      {block ? (
+        input
+      ) : (
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            opacity: disabled ? opacity.disabled : 1,
+          }}
+        >
+          <Part text={before} testID="blank-before" />
+          {chipList !== null ? (
+            <View
+              testID="blank-slot"
+              {...(selected === undefined ? { accessibilityLabel: t('lesson.blank') } : {})}
+              style={gapStyle}
+            >
+              {selected !== undefined ? (
+                <Text token="body-l" color="brand/text">
+                  {selected.text}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            input
+          )}
+          <Part text={after} testID="blank-after" />
+        </View>
+      )}
       {chipList !== null ? (
         <Stack gap={3}>
           {chipList.map((chip) => {

@@ -55,7 +55,8 @@ function matchItems(
 
 /**
  * Maps an exercise onto its component. The parent remounts this with a `key`
- * per attempt, so a re-asked item starts from an empty draft.
+ * per attempt, so a re-asked item starts from an empty draft. That key is the
+ * attempt, not the draft, so a keystroke does not remount the field.
  */
 export function ExerciseBody({
   exercise,
@@ -239,7 +240,9 @@ export function ExerciseBody({
 
 /**
  * A single English line. `chips: []` is the text-field mode of `BlankInput` (P53),
- * so the typed types do not grow a second input.
+ * so the typed types do not grow a second input. `fullWidth` keeps the field the
+ * width of the card from the first frame — an inline `___` grows with the text
+ * and the row re-wraps on every keystroke.
  */
 function EnglishField({
   text,
@@ -254,6 +257,7 @@ function EnglishField({
     <BlankInput
       template="___"
       chips={[]}
+      fullWidth
       value={text.length === 0 ? null : { kind: 'text', text }}
       disabled={disabled}
       onChange={(next) => {

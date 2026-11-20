@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@boro/i18n';
 import { MISTAKE_LEDGER } from '@boro/learning-engine';
@@ -8,6 +11,7 @@ import {
   clearedElsewhere,
   ledgerRows,
   mistakeEmptyCopy,
+  mistakeExpectedLine,
   mistakeFeedback,
   mistakeProgressLabel,
   playableRetries,
@@ -37,6 +41,22 @@ describe('mistakeProgressLabel', () => {
   it('uses Latin digits in Bangla, and English when asked', () => {
     expect(mistakeProgressLabel(1, bnLatin)).toBe('1 / 2 দিন');
     expect(mistakeProgressLabel(1, en)).toBe('1 / 2 days');
+  });
+});
+
+describe('mistakeExpectedLine', () => {
+  const bnLatin = createTranslator('bn', false);
+  const en = createTranslator('en', false);
+
+  it('omits the line when the expected answer is empty', () => {
+    expect(mistakeExpectedLine('', bnLatin)).toBeNull();
+    expect(mistakeExpectedLine('মাছ', bnLatin)).toBe('সঠিক: মাছ');
+    expect(mistakeExpectedLine('fish', en)).toBe('Correct: fish');
+    const screen = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../../../app/mistakes.tsx'),
+      'utf8',
+    );
+    expect(screen).toContain('mistakeExpectedLine(mistake.expectedAnswer, copy)');
   });
 });
 

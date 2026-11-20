@@ -24,6 +24,7 @@ export const States: Story = {
       render={() => (
         <Stack gap={5}>
           <BlankInput template="I ___ fish." value={null} onChange={() => undefined} />
+          <BlankInput template="___" fullWidth value={null} onChange={() => undefined} />
           <BlankInput
             template="I ___ fish."
             value={{ kind: 'text', text: 'like' }}

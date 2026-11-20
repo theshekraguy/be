@@ -44,8 +44,8 @@ import {
   type MappedUnlock,
 } from '../../src/achievements/unlocks';
 import { apiConfig } from '../../src/api/config';
-import { learnerDate } from '../../src/copy';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
+import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
 import {
   answerRequest,
   completionBody,
@@ -62,6 +62,7 @@ import {
   startQueue,
   type LessonQueue,
 } from '../../src/lesson/queue';
+import { nextReviewLabel } from '../../src/lesson/due';
 import {
   checkpointView,
   feedbackKey,
@@ -364,7 +365,10 @@ export default function LessonScreen(): React.ReactElement {
 function LessonFrame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
   const theme = useTheme();
   return (
-    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
+    <ScrollView
+      keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
+      style={{ backgroundColor: theme.colors['bg/page'] }}
+    >
       <Box padding={5}>
         <Stack gap={7}>{children}</Stack>
       </Box>
@@ -405,6 +409,7 @@ function AnswerFeedback({
   const { t } = copy;
   const revealed = graded.correct ? null : expectedLabel(exercise, graded.expected);
   const due = graded.srsUpdate?.due;
+  const dueLine = due !== undefined ? nextReviewLabel(due, Date.now(), copy) : null;
   return (
     <Card level="overlay">
       <Stack gap={3}>
@@ -417,12 +422,9 @@ function AnswerFeedback({
         {revealed !== null ? (
           <Text token="body-l">{t('lesson.correctAnswer', { answer: revealed })}</Text>
         ) : null}
-        {due !== undefined ? (
+        {dueLine !== null ? (
           <Text token="body-m" color="text/secondary">
-            {/* TODO(spec): the line used to append the device clock. The catalogue
-                has no time pattern, so this shows the calendar day in the
-                learner's locale and numeral setting. */}
-            {`${t('review.nextDue')} · ${learnerDate(copy, due)}`}
+            {`${t('review.nextDue')} · ${dueLine}`}
           </Text>
         ) : null}
       </Stack>

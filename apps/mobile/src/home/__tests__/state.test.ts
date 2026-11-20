@@ -15,6 +15,7 @@ import {
   rankProps,
   sectionBroken,
   sectionPending,
+  showQuestsCard,
   showStreakHint,
   streakFlame,
 } from '../state';
@@ -122,6 +123,18 @@ describe('dueState', () => {
     expect(dueState(0)).toEqual({ kind: 'clear' });
     expect(dueState(-1)).toEqual({ kind: 'clear' });
     expect(dueState(Number.NaN)).toEqual({ kind: 'clear' });
+  });
+});
+
+describe('showQuestsCard', () => {
+  it('is absent when there are no quests', () => {
+    expect(showQuestsCard([])).toBe(false);
+    expect(showQuestsCard([quest])).toBe(true);
+    const screen = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../../../app/index.tsx'),
+      'utf8',
+    );
+    expect(screen).toContain('showQuestsCard(data.quests)');
   });
 });
 

@@ -19,6 +19,7 @@ import { answerPlacement, startPlacement } from '../src/api/client';
 import { apiConfig } from '../src/api/config';
 import { analytics } from '../src/analytics/analytics';
 import { ExerciseBody } from '../src/exercise/ExerciseBody';
+import { ANSWER_SCROLL_TAPS } from '../src/exercise/keyboard';
 import { elapsedMs } from '../src/exercise/answer';
 import { isServerGraded } from '../src/exercise/types';
 import {
@@ -376,7 +377,10 @@ function ProgressMeter({
 function Frame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
   const theme = useTheme();
   return (
-    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
+    <ScrollView
+      keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
+      style={{ backgroundColor: theme.colors['bg/page'] }}
+    >
       <Box padding={5}>
         <Stack gap={7}>{children}</Stack>
       </Box>

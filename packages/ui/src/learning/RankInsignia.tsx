@@ -67,18 +67,17 @@ const BAND: Record<HilshaRank, SemanticToken> = {
 };
 
 /**
- * `sm` is `num-stat`, `lg` is `title-l` (`04 §6.5`).
- *
- * `num-stat` has no Bangla line height — it is a Latin figure style — so a
- * Bangla name at `sm` uses that style's own line height. `title-l` has
- * `lineHeightBn`, and `Text` applies it.
+ * `lg` is `title-l` (`04 §6.5`). `sm` sits beside a stat, where `num-stat`
+ * would be the size match, but `num-stat` is Latin-only (`lineHeightBn: null`)
+ * and clips কিশোর ইলিশ. `title-l` is the closest text token that has a Bangla
+ * line height (22 px against `num-stat`'s 24; `title-m` is 19).
  *
  * TODO(spec): a name forced on at `xs` has no named style. `label-s` is the
  * only style that fits a 16 px row.
  */
 const NAME_STYLE: Record<RankInsigniaSize, TypeToken> = {
   xs: 'label-s',
-  sm: 'num-stat',
+  sm: 'title-l',
   lg: 'title-l',
 };
 

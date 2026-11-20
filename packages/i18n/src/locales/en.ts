@@ -51,6 +51,13 @@ export const en: Record<BnKey, string> = {
   'lesson.tapWordsInOrder': 'Tap the words in order',
   'lesson.blank': 'Blank',
   'lesson.typeHere': 'Type here',
+  /**
+   * TODO(copy): `error_correct` (`02 §5.2`). Tap the wrong word, then type the
+   * replacement for that span — not the whole sentence.
+   */
+  'lesson.spanHint': 'Tap the wrong word, then type the fix',
+  /** TODO(copy): the field stays on screen, disabled, until a span is chosen. */
+  'lesson.spanPlaceholder': 'Type the correct word',
   'lesson.progress': 'Lesson progress',
   'lesson.selected': 'Selected',
   'lesson.paired': 'Paired',
@@ -129,6 +136,12 @@ export const en: Record<BnKey, string> = {
   // ── review ──────────────────────────────────────────────────────────────────
   'review.todaysSet': "Today's {{count}}",
   'review.nextDue': 'Next review',
+  /** Coarse wait until the card is due. `n` rounds up, at least 1, and follows the numeral setting. */
+  'review.dueMinutes': 'in {{n}} min',
+  'review.dueHours': 'in {{n}} h',
+  /** English needs a singular; Bangla does not (same text as dueDays). */
+  'review.dueDay': 'in {{n}} day',
+  'review.dueDays': 'in {{n}} days',
   'review.noneDue': 'Reviews done for today',
   'review.sessionXp': '{{xp}} XP this session',
   'review.mistakeLedger': 'Mistake ledger',

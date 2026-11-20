@@ -35,6 +35,16 @@ export function mistakeProgressLabel(consecutiveCorrects: number, copy: Translat
   });
 }
 
+/**
+ * The "সঠিক:" line. `expectedLabel` is null when the server sends `expected: []`
+ * (a `match_pairs` miss, P50); that arrives on the ledger as `''`. A label with
+ * nothing after it is omitted.
+ */
+export function mistakeExpectedLine(expectedAnswer: string, copy: Translator): string | null {
+  if (expectedAnswer.length === 0) return null;
+  return learnerCopy(copy, 'mistakes.correctAnswer', { answer: expectedAnswer });
+}
+
 /** The empty ledger. The count is the same constant the progress line uses. */
 export function mistakeEmptyCopy(copy: Translator): string {
   return learnerCopy(copy, 'mistakes.empty', { count: MISTAKE_LEDGER.resolveAfterCorrects });

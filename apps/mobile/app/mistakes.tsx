@@ -25,6 +25,7 @@ import {
   canPractise,
   ledgerRows,
   mistakeEmptyCopy,
+  mistakeExpectedLine,
   mistakeProgressLabel,
 } from '../src/mistakes/state';
 
@@ -134,15 +135,14 @@ function rowKey(row: Mistake): string {
 
 function MistakeRow({ mistake }: { readonly mistake: Mistake }): React.ReactElement {
   const copy = useLocale();
+  const correct = mistakeExpectedLine(mistake.expectedAnswer, copy);
   return (
     <Card>
       <Stack gap={2}>
         <Text token="body-m">
           {learnerCopy(copy, 'mistakes.yourAnswer', { answer: mistake.givenAnswer })}
         </Text>
-        <Text token="body-m">
-          {learnerCopy(copy, 'mistakes.correctAnswer', { answer: mistake.expectedAnswer })}
-        </Text>
+        {correct !== null ? <Text token="body-m">{correct}</Text> : null}
         <Text token="body-s" color="text/secondary">
           {learnerDate(copy, mistake.occurredAt)}
         </Text>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import { bn } from '@boro/i18n';
-import { fontFace, fontFamily, typography } from '@boro/tokens';
+import { fontFace, fontFamily, space, typography } from '@boro/tokens';
 import { renderWithTheme } from '../../__tests__/helpers.js';
 import { BlankInput, type BlankAnswer } from '../BlankInput.js';
 
@@ -93,6 +93,27 @@ describe('BlankInput', () => {
       <BlankInput template="I ___ fish" chips={[]} value={null} onChange={onChange} />,
     );
     expect(none.getByTestId('blank-input')).toBeTruthy();
+  });
+
+  it('gives a full-width field a stable width, and keeps the inline gap at its minimum', () => {
+    function Wide() {
+      const [value, setValue] = useState<BlankAnswer | null>(null);
+      return <BlankInput template="___" fullWidth value={value} onChange={setValue} />;
+    }
+    const wide = renderWithTheme(<Wide />);
+    const field = wide.getByTestId('blank-input') as HTMLInputElement;
+    expect(field.style.width).toBe('100%');
+    expect(wide.queryByTestId('blank-before')).toBeNull();
+    fireEvent.change(field, { target: { value: 'I went to the market' } });
+    expect((wide.getByTestId('blank-input') as HTMLInputElement).style.width).toBe('100%');
+    expect(field.value).toBe('I went to the market');
+
+    const gap = renderWithTheme(
+      <BlankInput template="I ___ fish" value={null} onChange={() => undefined} />,
+    );
+    const inline = gap.getByTestId('blank-input') as HTMLElement;
+    expect(inline.style.minWidth).toBe(`${space[10]}px`);
+    expect(inline.style.width).not.toBe('100%');
   });
 
   it('keeps a controlled value the parent owns', () => {

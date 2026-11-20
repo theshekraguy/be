@@ -67,6 +67,15 @@ export function dueState(count: number): DueState {
   return { kind: 'due', count };
 }
 
+/**
+ * The quest card, title and chest together. An empty list is not a card: quest
+ * assignment is a nightly job that is not built yet, and the title alone was an
+ * empty card. A chest with no quests stays hidden with the card.
+ */
+export function showQuestsCard(quests: readonly unknown[]): boolean {
+  return quests.length > 0;
+}
+
 export interface QuestLine {
   readonly id: string;
   readonly title: string;

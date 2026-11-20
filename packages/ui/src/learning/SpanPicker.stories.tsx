@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { BothThemes } from './bothThemes.js';
 import { Stack } from '../primitives/Stack.js';
-import { Text } from '../primitives/Text.js';
 import { SpanPicker, type SpanPickerValue } from './SpanPicker.js';
 
 const LONG =
@@ -21,7 +20,6 @@ export const States: Story = {
     <BothThemes
       render={() => (
         <Stack gap={5}>
-          <Text token="body-l">ভুল শব্দটা খুঁজে ঠিক করো</Text>
           <SpanPicker sentence={LONG} value={{ span: null, text: '' }} onChange={() => undefined} />
           <SpanPicker
             sentence="I  like fish."
@@ -47,12 +45,7 @@ export const States: Story = {
 
 function Demo(): ReactNode {
   const [value, setValue] = useState<SpanPickerValue>({ span: null, text: '' });
-  return (
-    <Stack gap={4}>
-      <Text token="body-l">ভুল শব্দটা খুঁজে ঠিক করো</Text>
-      <SpanPicker sentence={LONG} value={value} onChange={setValue} />
-    </Stack>
-  );
+  return <SpanPicker sentence={LONG} value={value} onChange={setValue} />;
 }
 
 export const FindTheMistake: Story = { render: () => <Demo /> };

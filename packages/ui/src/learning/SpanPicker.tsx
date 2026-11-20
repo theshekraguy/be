@@ -143,13 +143,16 @@ function sameSpan(a: SpanRange | null, b: SpanRange | null): boolean {
 
 /**
  * `error_correct`. The learner taps the mistaken word, or a second word to
- * extend the tap into a contiguous range, then types the replacement. The span
- * is half-open over `sentence`. The text field is `BlankInput` with no chips
- * (P53) — this file does not grow a second text input.
+ * extend the tap into a contiguous range, then types the replacement for that
+ * span only. The span is half-open over `sentence`. The text field is
+ * `BlankInput` with no chips (P53) — this file does not grow a second text input.
+ * It stays on screen, disabled, until a span is chosen, so enabling it does not
+ * jump the layout.
  *
- * Selected words use the same semantic colours as a selected `OptionChip`
- * (`brand/tint`, `brand/text`). No motion: a tap only changes which words are
- * marked.
+ * A chosen word is a filled brand chip (`brand/fill`, `text/on-brand`). The
+ * chip's selected tint (`brand/tint`, teal.50) sits on white and read as
+ * unselected on a phone. An unchosen word keeps the default chip skin.
+ * No motion: a tap only changes which words are marked.
  */
 export function SpanPicker({
   sentence,
@@ -171,8 +174,13 @@ export function SpanPicker({
     onChange({ span, text: value.text });
   };
 
+  const spanChosen = value.span !== null;
+
   return (
     <Stack gap={4} {...(testID !== undefined ? { testID } : {})}>
+      <Text token="body-m" testID="span-hint">
+        {t('lesson.spanHint')}
+      </Text>
       <HStack
         gap={2}
         wrap
@@ -201,13 +209,13 @@ export function SpanPicker({
                   paddingHorizontal: spaceAt(2),
                   borderRadius: radius.pill,
                   borderWidth: 1,
-                  borderColor: theme.colors[selected ? 'brand/text' : 'border/strong'],
-                  backgroundColor: theme.colors[selected ? 'brand/tint' : 'bg/surface'],
+                  borderColor: theme.colors[selected ? 'brand/fill' : 'border/strong'],
+                  backgroundColor: theme.colors[selected ? 'brand/fill' : 'bg/surface'],
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Text token="body-l" color={selected ? 'brand/text' : 'text/primary'}>
+                <Text token="body-l" color={selected ? 'text/on-brand' : 'text/primary'}>
                   {token.text}
                 </Text>
               </View>
@@ -218,10 +226,12 @@ export function SpanPicker({
       <BlankInput
         template="___"
         chips={[]}
+        fullWidth
+        placeholder={t('lesson.spanPlaceholder')}
         value={value.text.length === 0 ? null : { kind: 'text', text: value.text }}
-        disabled={disabled}
+        disabled={disabled || !spanChosen}
         onChange={(next) => {
-          if (disabled) return;
+          if (disabled || !spanChosen) return;
           const text = next !== null && next.kind === 'text' ? next.text : '';
           if (text === value.text) return;
           onChange({ span: value.span, text });

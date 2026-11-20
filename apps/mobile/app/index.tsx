@@ -50,6 +50,7 @@ import {
   rankProps,
   sectionBroken,
   sectionPending,
+  showQuestsCard,
   showStreakHint,
   streakFlame,
 } from '../src/home/state';
@@ -60,10 +61,14 @@ const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].l
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 
 /**
- * The rank row is the taller of the `sm` silhouette and the `num-stat` name
- * (`04 §1.2.2`). The skeleton keeps that height so the header does not jump.
+ * The rank row is the taller of the `sm` silhouette and the name. The name is
+ * `title-l` — the closest text token to `num-stat` that has a Bangla line height —
+ * so কিশোর ইলিশ is not clipped. The skeleton keeps that height so the header does not jump.
  */
-const RANK_ROW = Math.max(RANK_INSIGNIA_SIZES.sm, typography['num-stat'].lineHeight);
+const RANK_ROW = Math.max(
+  RANK_INSIGNIA_SIZES.sm,
+  typography['title-l'].lineHeightBn ?? typography['title-l'].lineHeight,
+);
 
 /** Spoken 0–100, the same scale the goal ring and the lesson bar use. */
 const PERCENT = 100;
@@ -224,16 +229,18 @@ export default function Home(): React.ReactElement {
         onRetry={() => void quests.refetch()}
         skeleton={<CardSkeleton lines={3} />}
       >
-        {(data) => (
-          <QuestsCard
-            data={data}
-            pearls={awarded?.pearls ?? null}
-            claiming={isPending}
-            claimError={isError ? claimError : null}
-            onClaim={onClaim}
-            onRetry={onRetryClaim}
-          />
-        )}
+        {(data) =>
+          showQuestsCard(data.quests) ? (
+            <QuestsCard
+              data={data}
+              pearls={awarded?.pearls ?? null}
+              claiming={isPending}
+              claimError={isError ? claimError : null}
+              onClaim={onClaim}
+              onRetry={onRetryClaim}
+            />
+          ) : null
+        }
       </QuerySlot>
 
       <Link href="/achievements" asChild>
@@ -278,8 +285,8 @@ function QuerySlot<T>({
   readonly error: unknown;
   readonly onRetry: () => void;
   readonly skeleton: React.ReactElement;
-  readonly children: (data: T) => React.ReactElement;
-}): React.ReactElement {
+  readonly children: (data: T) => React.ReactElement | null;
+}): React.ReactElement | null {
   if (sectionPending(data, isPending, isFetching)) return skeleton;
   if (data === undefined || sectionBroken(isError, data)) {
     return <ProblemCard error={error} onRetry={onRetry} />;

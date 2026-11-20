@@ -26,6 +26,7 @@ import {
 } from '../src/account/state';
 import { apiConfig, forgetAccount } from '../src/api/config';
 import { deleteAccount, getExport } from '../src/api/client';
+import { ANSWER_SCROLL_TAPS } from '../src/exercise/keyboard';
 import { reviewErrorKey } from '../src/review/session';
 
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
@@ -44,7 +45,10 @@ export default function AccountScreen(): React.ReactElement {
   const theme = useTheme();
   const { t } = useLocale();
   return (
-    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
+    <ScrollView
+      keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
+      style={{ backgroundColor: theme.colors['bg/page'] }}
+    >
       <Box padding={5}>
         <Stack gap={7}>
           <Text token="title-m" accessibilityRole="header">

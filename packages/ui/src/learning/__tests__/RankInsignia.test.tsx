@@ -136,8 +136,12 @@ describe('RankInsignia', () => {
 
     const sm = renderWithTheme(<RankInsignia rank={2} pips={3} size="sm" />);
     const smName = styledText(sm.container, bn['rank.kishor']);
+    const smToken = typography['title-l'];
     expect(smName.textContent).toBe(bn['rank.kishor']);
-    expect(smName.style.fontSize).toBe(`${typography['num-stat'].fontSize}px`);
+    // `num-stat` has no Bangla line height. The sm name must use one that does.
+    expect(smToken.lineHeightBn).not.toBeNull();
+    expect(smName.style.fontSize).toBe(`${smToken.fontSize}px`);
+    expect(smName.style.lineHeight).toBe(`${smToken.lineHeightBn}px`);
     expect(circles(sm.container)).toHaveLength(RANK_PIPS_OF);
     expect(RANK_INSIGNIA_SIZES.sm).toBe(space[7]);
 

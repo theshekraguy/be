@@ -16,6 +16,12 @@ import {
 /** "I  like fish." — double space, and the full stop stays on the last word. */
 const SENTENCE = 'I  like fish.';
 
+function faceInk(face: HTMLElement): string {
+  const node = [...face.querySelectorAll('*')].find((el) => (el as HTMLElement).style.color !== '');
+  if (node === undefined) throw new Error('no ink');
+  return (node as HTMLElement).style.color;
+}
+
 function rgb(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
@@ -113,8 +119,15 @@ describe('SpanPicker', () => {
       getByRole('button', { name: `I, ${bn['lesson.selected']}` }).getAttribute('aria-selected'),
     ).toBe('true');
     expect(getByTestId('span-face-0').style.backgroundColor).toBe(
-      rgb(semantic.light['brand/tint']),
+      rgb(semantic.light['brand/fill']),
     );
+    expect(getByTestId('span-face-1').style.backgroundColor).toBe(
+      rgb(semantic.light['bg/surface']),
+    );
+    expect(getByTestId('span-face-0').style.borderColor).toBe(rgb(semantic.light['brand/fill']));
+    expect(getByTestId('span-face-1').style.borderColor).toBe(rgb(semantic.light['border/strong']));
+    expect(faceInk(getByTestId('span-face-0'))).toBe(rgb(semantic.light['text/on-brand']));
+    expect(faceInk(getByTestId('span-face-1'))).toBe(rgb(semantic.light['text/primary']));
 
     fireEvent.click(getByTestId('span-token-2'));
     expect(onChange).toHaveBeenLastCalledWith({ span: { start: 0, end: 13 }, text: '' });
@@ -135,9 +148,26 @@ describe('SpanPicker', () => {
   it('keeps the replacement text across a tap, and the span across typing', () => {
     const onChange = vi.fn();
     const { getByTestId } = renderWithTheme(<Harness onChange={onChange} />);
-    fireEvent.change(getByTestId('blank-input'), { target: { value: 'love' } });
-    expect(onChange).toHaveBeenLastCalledWith({ span: null, text: 'love' });
     fireEvent.click(getByTestId('span-token-1'));
+    fireEvent.change(getByTestId('blank-input'), { target: { value: 'love' } });
+    expect(onChange).toHaveBeenLastCalledWith({ span: { start: 3, end: 7 }, text: 'love' });
+    fireEvent.click(getByTestId('span-token-2'));
+    expect(onChange).toHaveBeenLastCalledWith({ span: { start: 3, end: 13 }, text: 'love' });
+  });
+
+  it('says to tap then type, and leaves the field disabled until a span is chosen', () => {
+    const onChange = vi.fn();
+    const { getByTestId, getByText } = renderWithTheme(<Harness onChange={onChange} />);
+    expect(getByText(bn['lesson.spanHint'])).toBeTruthy();
+    const field = getByTestId('blank-input') as HTMLInputElement;
+    expect(field).toBeTruthy();
+    expect(field.style.width).toBe('100%');
+    expect(field.placeholder).toBe(bn['lesson.spanPlaceholder']);
+    fireEvent.change(field, { target: { value: 'love' } });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(getByTestId('span-token-1'));
+    fireEvent.change(getByTestId('blank-input'), { target: { value: 'love' } });
     expect(onChange).toHaveBeenLastCalledWith({ span: { start: 3, end: 7 }, text: 'love' });
   });
 

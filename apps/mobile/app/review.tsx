@@ -7,6 +7,7 @@ import { apiConfig } from '../src/api/config';
 import { getReviewQueue, gradeCard, newIdempotencyKey } from '../src/api/client';
 import type { ApiError } from '../src/api/client';
 import { ExerciseBody } from '../src/exercise/ExerciseBody';
+import { ANSWER_SCROLL_TAPS } from '../src/exercise/keyboard';
 import { answerRequest, elapsedMs, expectedLabel } from '../src/exercise/answer';
 import { feedbackKey } from '../src/lesson/results';
 import {
@@ -205,7 +206,10 @@ export default function ReviewScreen(): React.ReactElement {
 function ReviewFrame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
   const theme = useTheme();
   return (
-    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
+    <ScrollView
+      keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
+      style={{ backgroundColor: theme.colors['bg/page'] }}
+    >
       {/* Gutter 16 (space 5), section rhythm 24 (space 7) — `04 §6.1`. */}
       <Box padding={5}>
         <Stack gap={7}>{children}</Stack>
