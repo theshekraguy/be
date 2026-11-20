@@ -3,30 +3,33 @@
  * difference can be tested in Node. `client.ts` imports Expo; this file does not.
  *
  * POST is the historical default: JSON body, `content-type`, and an idempotency
- * header when the caller kept one. GET adds nothing else — a body on a read would
- * be a different request than the one the server implemented.
+ * header when the caller kept one. PATCH is the same shape — settings sends one
+ * (`05` AQ26) and usually has no idempotency key, because nothing is awarded.
+ * GET adds nothing else — a body on a read would be a different request than the
+ * one the server implemented.
  */
 
 export interface LearnerRequest {
-  readonly method?: 'GET' | 'POST';
+  readonly method?: 'GET' | 'POST' | 'PATCH';
   readonly body?: unknown;
   readonly idempotencyKey?: string;
   readonly accessToken?: string;
 }
 
 export interface BuiltRequest {
-  readonly method: 'GET' | 'POST';
+  readonly method: 'GET' | 'POST' | 'PATCH';
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string;
 }
 
 export function buildLearnerRequest(call: LearnerRequest): BuiltRequest {
   const method = call.method ?? 'POST';
-  const payload = method === 'POST' ? JSON.stringify(call.body) : undefined;
+  const sendsJson = method === 'POST' || method === 'PATCH';
+  const payload = sendsJson ? JSON.stringify(call.body) : undefined;
   return {
     method,
     headers: {
-      ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
+      ...(sendsJson ? { 'content-type': 'application/json' } : {}),
       ...(call.accessToken !== undefined ? { authorization: `Bearer ${call.accessToken}` } : {}),
       ...(call.idempotencyKey !== undefined ? { 'idempotency-key': call.idempotencyKey } : {}),
     },

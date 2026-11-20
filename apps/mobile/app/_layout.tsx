@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { HapticsProvider, ThemeProvider, AudioProvider, useTheme } from '@boro/ui';
+import { HapticsProvider, ThemeProvider, AudioProvider, detectLiteMode, useTheme } from '@boro/ui';
 import { FONT_ASSETS } from '../src/fonts/fonts';
+import { apiConfig } from '../src/api/config';
+import { getSettings } from '../src/api/client';
 import { playClip, stopClip } from '../src/platform/audio';
 import { playHaptic } from '../src/platform/haptics';
 import { analytics, startAnalyticsSession } from '../src/analytics/analytics';
+import { androidApiLevel, deviceInfo, liteChoice, themeChoice } from '../src/settings/device';
+import { SETTINGS_QUERY_KEY } from '../src/settings/state';
 
 // Held until the fonts are registered. Showing a frame of Latin fallback and then
 // swapping to Hind Siliguri is the FOUT `04 §4.1` bundles fonts to avoid.
@@ -38,9 +43,75 @@ function Screens(): React.ReactElement {
       edges={['top', 'bottom']}
       style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}
     >
+      {/* Light icons on the dark river; dark icons on the day page. */}
+      <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }} />
     </SafeAreaView>
   );
+}
+
+/**
+ * Theme and lite mode come from `GET /v1/me/settings`, the same cache the
+ * settings screen writes, so a save changes the running app. Until that read
+ * resolves they stay `system` and `auto`. Reduce motion is the OS flag
+ * (AQ26): it is not one of the synced rows.
+ *
+ * `auto` uses the Android API level and OS reduce-motion. Memory, the low-RAM
+ * flag and fps are not readable here; `deviceInfo` fills those as not low-end.
+ */
+function ThemedApp(): React.ReactElement {
+  const settings = useQuery({
+    queryKey: SETTINGS_QUERY_KEY,
+    queryFn: () => getSettings(apiConfig()),
+    retry: 1,
+  });
+  const device = useReadableDevice();
+  return (
+    <ThemeProvider
+      appearance={themeChoice(settings.data)}
+      lite={detectLiteMode(deviceInfo(liteChoice(settings.data), device))}
+      reduceMotion={device.reduceMotion === true}
+    >
+      <HapticsProvider play={playHaptic}>
+        <AudioProvider play={playClip} stop={stopClip}>
+          <Screens />
+        </AudioProvider>
+      </HapticsProvider>
+    </ThemeProvider>
+  );
+}
+
+function useReadableDevice(): {
+  readonly androidApiLevel: number | null;
+  readonly reduceMotion: boolean | null;
+} {
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const read = async (): Promise<void> => {
+      try {
+        const value = await AccessibilityInfo.isReduceMotionEnabled();
+        if (alive) setReduceMotion(value);
+      } catch {
+        // The platform did not answer. Null stays "not reduced" in deviceInfo.
+        if (alive) setReduceMotion(null);
+      }
+    };
+    void read();
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+      setReduceMotion(value);
+    });
+    return () => {
+      alive = false;
+      subscription.remove();
+    };
+  }, []);
+
+  return {
+    androidApiLevel: androidApiLevel(Platform.OS, Platform.Version),
+    reduceMotion,
+  };
 }
 
 export default function RootLayout(): React.ReactElement | null {
@@ -68,14 +139,7 @@ export default function RootLayout(): React.ReactElement | null {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider appearance="system">
-        <HapticsProvider play={playHaptic}>
-          <AudioProvider play={playClip} stop={stopClip}>
-            <StatusBar style="auto" />
-            <Screens />
-          </AudioProvider>
-        </HapticsProvider>
-      </ThemeProvider>
+      <ThemedApp />
     </QueryClientProvider>
   );
 }

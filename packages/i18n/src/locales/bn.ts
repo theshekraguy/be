@@ -291,6 +291,35 @@ export const bn = {
   'settings.notifications': 'নোটিফিকেশন',
   'settings.deleteAccount': 'অ্যাকাউন্ট মুছে ফেলো',
   'settings.exportData': 'আমার ডেটা নামাও',
+  /**
+   * TODO(copy): draft for the settings screen (T-057a, `03 §14`).
+   * The goal lines show the engine's XP target. `০১২৩` and `বাংলা` are the
+   * option's own writing, not a translation of it.
+   */
+  'settings.dailyGoal': 'দৈনিক লক্ষ্য',
+  'settings.goal.casual': 'হালকা — {{xp}} XP',
+  'settings.goal.regular': 'নিয়মিত — {{xp}} XP',
+  'settings.goal.serious': 'সিরিয়াস — {{xp}} XP',
+  'settings.goal.intense': 'জোরেশোরে — {{xp}} XP',
+  'settings.dataSaver.off': 'বন্ধ',
+  'settings.dataSaver.on': 'চালু',
+  'settings.dataSaver.wifiOnly': 'শুধু ওয়াই-ফাই',
+  'settings.audioQuality': 'অডিওর মান',
+  'settings.audioQuality.low': 'কম',
+  'settings.audioQuality.standard': 'সাধারণ',
+  'settings.audioQuality.high': 'উচ্চ',
+  'settings.audioVariety': 'ইংরেজি অডিও',
+  'settings.audioVariety.enGB': 'ব্রিটিশ ইংরেজি (en-GB)',
+  'settings.audioVariety.enUS': 'মার্কিন ইংরেজি (en-US)',
+  'settings.liteMode.auto': 'অটো',
+  'settings.liteMode.on': 'চালু',
+  'settings.liteMode.off': 'বন্ধ',
+  'settings.soundEffects': 'শব্দ',
+  'settings.numerals': 'সংখ্যা',
+  'settings.numerals.bengali': '০১২৩',
+  'settings.numerals.latin': '0123',
+  'settings.language.bn': 'বাংলা',
+  'settings.language.en': 'English',
 
   // ── account deletion & export (`03 ON-10`, T-058b) ──────────────────────────
   'account.entry': 'অ্যাকাউন্ট ও ডেটা',

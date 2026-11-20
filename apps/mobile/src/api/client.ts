@@ -36,6 +36,7 @@ import {
   SessionUser,
   SubmitAnswerResponse,
   TokenPair,
+  UserSettings,
   type ClaimChestRequest,
   type CompleteSessionRequest,
   type CreateSessionRequest,
@@ -43,6 +44,7 @@ import {
   type GradeCardRequest,
   type GuestStartRequest,
   type OnboardingRequest,
+  type UpdateSettingsRequest,
   type PlacementAnswerRequest,
   type RefreshRequest,
   type SubmitAnswerRequest,
@@ -69,7 +71,7 @@ export interface ApiConfig {
 interface Call<T> {
   readonly path: string;
   /** Absent means POST. GET is a read: no JSON body and no content-type. */
-  readonly method?: 'GET' | 'POST';
+  readonly method?: 'GET' | 'POST' | 'PATCH';
   readonly body?: unknown;
   readonly parse: (value: unknown) => T;
   readonly idempotencyKey?: string;
@@ -373,6 +375,31 @@ export function getMe(cfg: ApiConfig): Promise<SessionUser> {
     method: 'GET',
     path: '/v1/me',
     parse: (value) => SessionUser.parse(value),
+  });
+}
+
+/** `GET /v1/me/settings` (AQ26). Read once at startup for theme and lite mode. */
+export function getSettings(cfg: ApiConfig): Promise<UserSettings> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/me/settings',
+    parse: (value) => UserSettings.parse(value),
+  });
+}
+
+/**
+ * `PATCH /v1/me/settings`. The screen sends one field. Nothing is awarded, so
+ * there is no idempotency key (AQ26) — a replay writes the same values.
+ *
+ * TODO(spec): a failed call is not queued (I2). The settings screen rolls the
+ * cache back. Offline replay is a later task.
+ */
+export function patchSettings(cfg: ApiConfig, body: UpdateSettingsRequest): Promise<UserSettings> {
+  return asLearner(cfg, {
+    method: 'PATCH',
+    path: '/v1/me/settings',
+    body,
+    parse: (value) => UserSettings.parse(value),
   });
 }
 

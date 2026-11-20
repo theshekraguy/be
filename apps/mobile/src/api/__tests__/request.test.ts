@@ -28,6 +28,30 @@ describe('buildLearnerRequest', () => {
     });
   });
 
+  it('sends a PATCH as JSON, and adds an idempotency header only when one was kept', () => {
+    expect(
+      buildLearnerRequest({
+        method: 'PATCH',
+        body: { theme: 'dark' },
+        accessToken: 'tok',
+      }),
+    ).toEqual({
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: 'Bearer tok',
+      },
+      body: '{"theme":"dark"}',
+    });
+    expect(
+      buildLearnerRequest({
+        method: 'PATCH',
+        body: { haptics: false },
+        idempotencyKey: 'key',
+      }).headers['idempotency-key'],
+    ).toBe('key');
+  });
+
   it('sends a GET with no body and no content-type, even if a body was passed', () => {
     expect(
       buildLearnerRequest({

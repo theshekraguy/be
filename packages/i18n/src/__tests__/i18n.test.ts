@@ -48,6 +48,9 @@ describe('I1 — every learner-visible string exists in bn AND en', () => {
       // `{{current}}/{{total}}` only. Bangla digits are applied when it is
       // rendered, so the catalogue line has no letters of its own.
       'placement.progress',
+      // The option is the glyph or the language's own name (`03 §14`).
+      'settings.numerals.latin',
+      'settings.language.en',
     ];
     const bengali = /[ঀ-৿]/;
     for (const key of KEYS) {
@@ -58,7 +61,13 @@ describe('I1 — every learner-visible string exists in bn AND en', () => {
 
   it('keeps Bangla out of the English catalogue, except the taka sign and brand names', () => {
     const bengali = /[ঀ-৿]/;
-    const ALLOWED: readonly Key[] = ['app.name', 'rank.boro'];
+    const ALLOWED: readonly Key[] = [
+      'app.name',
+      'rank.boro',
+      // The option is the glyph or the language's own name (`03 §14`).
+      'settings.numerals.bengali',
+      'settings.language.bn',
+    ];
     for (const key of KEYS) {
       if (ALLOWED.includes(key)) continue;
       expect(bengali.test(en[key]), `en.${key} contains Bangla: ${en[key]}`).toBe(false);

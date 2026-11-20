@@ -1,9 +1,9 @@
 /**
  * Learner-facing copy for this app.
  *
- * Bangla numerals follow the locale, the same way the review screen does (P48):
- * the numeral setting in `04 §4.3` has no screen yet, and the home screen already
- * shows Bangla digits.
+ * Bangla numerals follow the locale (P48). The numerals setting is stored on the
+ * settings screen and not applied yet (T-057a), so this still uses the constant
+ * locale. The home screen already shows Bangla digits.
  */
 import {
   DEFAULT_LOCALE,

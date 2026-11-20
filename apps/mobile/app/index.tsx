@@ -159,9 +159,9 @@ export default function Home(): React.ReactElement {
     mutate();
   }, [isPending, mutate]);
 
-  // TODO(spec): the achievement and account links are omitted while this read is
-  // in flight, so a tap cannot skip onboarding. The brief only says to show the
-  // existing skeleton. A failed read falls through to home.
+  // TODO(spec): the achievement, settings and account links are omitted while this
+  // read is in flight, so a tap cannot skip onboarding. The brief only says to
+  // show the existing skeleton. A failed read falls through to home.
   if (gate === 'onboard') return <Redirect href="/onboarding" />;
   if (gate === 'loading') return <HomeSkeleton />;
 
@@ -238,6 +238,9 @@ export default function Home(): React.ReactElement {
 
       <Link href="/achievements" asChild>
         <Button variant="secondary" size="lg" label={t('home.achievements')} />
+      </Link>
+      <Link href="/settings" asChild>
+        <Button variant="plain" label={t('settings.title')} />
       </Link>
       <Link href="/account" asChild>
         <Button variant="plain" label={t('account.entry')} />

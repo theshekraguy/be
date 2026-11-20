@@ -245,6 +245,35 @@ export const en: Record<BnKey, string> = {
   'settings.notifications': 'Notifications',
   'settings.deleteAccount': 'Delete my account',
   'settings.exportData': 'Download my data',
+  /**
+   * TODO(copy): draft for the settings screen (T-057a, `03 §14`).
+   * The goal lines show the engine's XP target. `০১২৩` and `বাংলা` are the
+   * option's own writing, not a translation of it.
+   */
+  'settings.dailyGoal': 'Daily goal',
+  'settings.goal.casual': 'Casual — {{xp}} XP',
+  'settings.goal.regular': 'Regular — {{xp}} XP',
+  'settings.goal.serious': 'Serious — {{xp}} XP',
+  'settings.goal.intense': 'Intense — {{xp}} XP',
+  'settings.dataSaver.off': 'Off',
+  'settings.dataSaver.on': 'On',
+  'settings.dataSaver.wifiOnly': 'Wi-Fi only',
+  'settings.audioQuality': 'Audio quality',
+  'settings.audioQuality.low': 'Low',
+  'settings.audioQuality.standard': 'Standard',
+  'settings.audioQuality.high': 'High',
+  'settings.audioVariety': 'English audio',
+  'settings.audioVariety.enGB': 'British English (en-GB)',
+  'settings.audioVariety.enUS': 'American English (en-US)',
+  'settings.liteMode.auto': 'Auto',
+  'settings.liteMode.on': 'On',
+  'settings.liteMode.off': 'Off',
+  'settings.soundEffects': 'Sound effects',
+  'settings.numerals': 'Numerals',
+  'settings.numerals.bengali': '০১২৩',
+  'settings.numerals.latin': '0123',
+  'settings.language.bn': 'বাংলা',
+  'settings.language.en': 'English',
 
   // ── account deletion & export (`03 ON-10`, T-058b) ──────────────────────────
   'account.entry': 'Account & data',
