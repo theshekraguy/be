@@ -15,6 +15,7 @@ import {
 } from '@boro/schemas';
 import {
   SEED_IDS,
+  clearExerciseCardTarget,
   createDb,
   listAudit,
   listLessonVersions,
@@ -25,6 +26,7 @@ import {
   setExerciseTelemetry,
   type Database,
 } from '@boro/db';
+
 import { randomUUID } from 'node:crypto';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
 import { AuthController } from '../modules/auth/auth.controller.js';
@@ -409,6 +411,35 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
       expect(archived.statusCode).toBe(200);
       expect(SetContentStatusResponse.parse(archived.json()).publishedVersion).toBeNull();
       expect(await listLessonVersions(db, lessonId)).toEqual([]);
+    });
+
+    it('refuses lesson → live when an exercise has no card target (EXT-1 / DBQ11)', async () => {
+      const { lessonId, exerciseIds } = await seedLiveLesson(db, {
+        unitId: SEED_IDS.unit,
+        exerciseCount: 1,
+      });
+      const exerciseId = exerciseIds[0] as string;
+      await clearExerciseCardTarget(db, exerciseId);
+      const ownerC = cookieOf(await login((await admin('owner')).email));
+
+      expect((await patch(ownerC, 'lesson', lessonId, 'live', 'archived')).statusCode).toBe(200);
+      expect((await patch(ownerC, 'lesson', lessonId, 'archived', 'draft')).statusCode).toBe(200);
+      expect((await patch(ownerC, 'lesson', lessonId, 'draft', 'in_review')).statusCode).toBe(200);
+
+      const refused = await patch(ownerC, 'lesson', lessonId, 'in_review', 'live');
+      expect(refused.statusCode).toBe(422);
+      expect(refused.json()).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        fields: [{ path: `exercises.${exerciseId}`, code: 'exercise_target_missing' }],
+      });
+      expect(await listLessonVersions(db, lessonId)).toEqual([]);
+
+      const trail = AuditListResponse.parse(
+        (await get(`/v1/admin/audit?entityId=${lessonId}&action=content.status`, ownerC)).json(),
+      );
+      expect(trail.data.every((e) => (e.after as { status?: string }).status !== 'live')).toBe(
+        true,
+      );
     });
   });
 

@@ -10,6 +10,7 @@ import {
   applyWrongAttempt,
   buildLessonQueue,
   buildReviewQueue,
+  cardTargetOf,
   completeLesson,
   currentHearts,
   dailyGoalXp,
@@ -198,6 +199,12 @@ export class LearnService {
     // Refused before any write: an item this server cannot grade is never half-graded.
     assertServerGraded(row.type, req.itemId);
 
+    // EXT-1: refuse before hearts, grading or any write when there is nothing to remember.
+    const target = cardTargetOf({ senseId: row.senseId, skillId: row.skillId });
+    if (target === null) {
+      throw new AppError('EXERCISE_TARGET_MISSING', { meta: { exerciseId: row.id } });
+    }
+
     const reviewedAtMs = this.clock.now();
     const reviewedAt = new Date(reviewedAtMs).toISOString();
     const lesson = await findLiveLesson(this.db, session.lessonId);
@@ -237,9 +244,9 @@ export class LearnService {
       this.db,
       {
         userId,
-        targetType: row.senseId !== null ? 'word_sense' : 'skill',
-        wordSenseId: row.senseId,
-        skillId: row.senseId !== null ? null : row.skillId,
+        targetType: target.targetType,
+        wordSenseId: target.targetType === 'word_sense' ? target.wordSenseId : null,
+        skillId: target.targetType === 'skill' ? target.skillId : null,
         direction: 'recognition',
       },
       reviewedAt,

@@ -1,4 +1,10 @@
-import { CONTENT_QUALITY, canTransition, qualityFlags, type Clock } from '@boro/learning-engine';
+import {
+  CONTENT_QUALITY,
+  canTransition,
+  cardTargetOf,
+  qualityFlags,
+  type Clock,
+} from '@boro/learning-engine';
 import {
   bumpTokenVersion,
   findAdminByEmail,
@@ -9,11 +15,13 @@ import {
   loadLearnerSummary,
   type LearnerMatch,
   listContent as listContentRows,
+  listLessonExerciseTargets,
   listQualityItems,
   setContentStatus as setContentStatusRow,
   type AdminRole,
   type Database,
 } from '@boro/db';
+
 import {
   AdminContentListResponse,
   AuditListResponse,
@@ -138,6 +146,22 @@ export class AdminService {
         throw new ValidationError([{ path: 'to', code: 'no_such_transition' }]);
       }
       throw new ForbiddenError('FORBIDDEN');
+    }
+    // EXT-1 / DBQ11: refuse before any write when a lesson would go live with an
+    // exercise that has nothing to remember. The rule lives in the engine; db only fetches.
+    if (kind === 'lesson' && req.to === 'live') {
+      const items = await listLessonExerciseTargets(this.db, id);
+      const missing = items.filter(
+        (e) => cardTargetOf({ senseId: e.senseId, skillId: e.skillId }) === null,
+      );
+      if (missing.length > 0) {
+        throw new ValidationError(
+          missing.map((e) => ({
+            path: `exercises.${e.id}`,
+            code: 'exercise_target_missing',
+          })),
+        );
+      }
     }
     const out = await setContentStatusRow(this.db, {
       kind,

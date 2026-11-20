@@ -14,6 +14,7 @@ import {
 import {
   SEED_IDS,
   cardTargets,
+  clearExerciseCardTarget,
   createDb,
   createLessonSession,
   findOpenSession,
@@ -1078,6 +1079,48 @@ describeDb('T-008 · one exercise end to end', () => {
       const { res } = await submit(session.sessionId, SEED_IDS.exercise, 'a');
       expect(res.statusCode).toBe(403);
       expect(res.json()).toMatchObject({ code: 'OUT_OF_HEARTS' });
+      expect(await learnerReviews(db, LEARNER)).toHaveLength(0);
+    });
+
+    it('refuses EXERCISE_TARGET_MISSING before any write (EXT-1 / DBQ11)', async () => {
+      const { lessonId, exerciseIds } = await seedLiveLesson(db, {
+        unitId: SEED_IDS.unit,
+        exerciseCount: 1,
+      });
+      const exerciseId = exerciseIds[0] as string;
+      await clearExerciseCardTarget(db, exerciseId);
+
+      const created = await app.inject({
+        method: 'POST',
+        url: '/v1/learn/lesson-sessions',
+        headers: headers(randomUUID()),
+        payload: {
+          lessonId,
+          mode: 'normal',
+          clientStartedAt: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+        },
+      });
+      expect(created.statusCode, created.body).toBe(201);
+      const session = CreateSessionResponse.parse(created.json());
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${session.sessionId}/answers`,
+        headers: headers(randomUUID()),
+        payload: {
+          itemId: exerciseId,
+          answer: { kind: 'option', optionId: 'a' },
+          elapsedMs: 2400,
+          attemptNo: 1,
+          usedHint: false,
+          usedExplain: false,
+          clientTs: new Date().toISOString(),
+          tzOffsetMinutes: 360,
+        },
+      });
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toMatchObject({ code: 'EXERCISE_TARGET_MISSING' });
       expect(await learnerReviews(db, LEARNER)).toHaveLength(0);
     });
 

@@ -7,7 +7,7 @@ import { and, desc, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { adminRoles, auditLog } from '../schema/ops.js';
 import { userProfiles, userSettings, users } from '../schema/identity.js';
-import { lessons, units, words } from '../schema/curriculum.js';
+import { exercises, lessons, units, words } from '../schema/curriculum.js';
 import { publishLessonVersion } from './publish.js';
 
 export const ADMIN_ROLES = [
@@ -222,6 +222,31 @@ export type SetStatusOutcome =
       /** Set when a LESSON went live: the version just published (AQ24). */
       readonly publishedVersion: number | null;
     };
+
+/** The SRS-target columns for every exercise in a lesson (EXT-1 / DBQ11). Ring 3 only fetches. */
+export interface LessonExerciseTargetRow {
+  readonly id: string;
+  readonly senseId: string | null;
+  readonly skillId: string | null;
+}
+
+/**
+ * Every exercise belonging to a lesson, with the ids `cardTargetOf` needs.
+ * The publish gate in ring 2 decides; this query does not.
+ */
+export async function listLessonExerciseTargets(
+  db: Database,
+  lessonId: string,
+): Promise<LessonExerciseTargetRow[]> {
+  return db
+    .select({
+      id: exercises.id,
+      senseId: exercises.senseId,
+      skillId: exercises.skillId,
+    })
+    .from(exercises)
+    .where(eq(exercises.lessonId, lessonId));
+}
 
 const STATUS_TABLES = { unit: units, lesson: lessons, word: words } as const;
 

@@ -14,6 +14,7 @@ import {
 } from '@boro/schemas';
 import {
   SEED_IDS,
+  clearExerciseCardTarget,
   createDb,
   ensureHeartsState,
   learnerMistakes,
@@ -25,6 +26,7 @@ import {
   writeMistake,
   type Database,
 } from '@boro/db';
+
 import { randomUUID } from 'node:crypto';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
 import { IdempotencyInterceptor } from '../common/interceptors/idempotency.interceptor.js';
@@ -421,6 +423,28 @@ describeDb('T-045b · mistake ledger reads', () => {
     const res = await postAnswer(learner.token, exerciseId, 'a');
     expect(res.statusCode).toBe(404);
     expect(res.json()).toMatchObject({ code: 'MISTAKE_NOT_FOUND' });
+    expect(await learnerReviews(db, learner.userId)).toHaveLength(0);
+  });
+
+  it('refuses EXERCISE_TARGET_MISSING before any write (EXT-1 / DBQ11)', async () => {
+    const learner = await guest();
+    const exerciseId = await seedReviewExercise(db, { type: 'mcq_text', status: 'live' });
+    await clearExerciseCardTarget(db, exerciseId);
+    await db.transaction((tx) =>
+      writeMistake(tx as unknown as Database, learner.userId, {
+        exerciseId,
+        skillId: null,
+        wordId: null,
+        givenAnswer: { kind: 'option', optionId: 'b' },
+        correctAnswer: 'a',
+        localDate: '2026-11-04',
+        at: '2026-11-04T00:00:00.000Z',
+        decide: () => ({ kind: 'record' }),
+      }),
+    );
+    const res = await postAnswer(learner.token, exerciseId, 'a');
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ code: 'EXERCISE_TARGET_MISSING' });
     expect(await learnerReviews(db, learner.userId)).toHaveLength(0);
   });
 

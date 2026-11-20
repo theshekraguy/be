@@ -477,6 +477,10 @@ CREATE TABLE lesson_words (
 
 ### 4.4 Exercises
 
+A live exercise always targets a sense or a skill (DBQ11 / EXT-1); drafts may omit both.
+`skill_id` / `sense_id` stay nullable (`ON DELETE SET NULL`) — the rule is enforced at the
+publish gate and the answer path, not by a table CHECK.
+
 ```sql
 -- exercise_type is text + CHECK (not ENUM) because the catalogue grows (02 §5.2).
 -- The authoritative list lives in packages/schemas/src/exerciseTypes.ts and MUST match this CHECK.
@@ -2408,6 +2412,7 @@ found two things `§0` asserts that the DDL does not actually do.
 | **DBQ8** | **`streaks` has no column for the length a repair restores.** `07 §9.3` and `03 GM-4` restore `previousLengthForRepair + 1` within 48 h of a break, and the engine returns that value, but `§8` gave it nowhere to live — the first break would lose it and no repair could ever work. Found while building T-026's `complete`. | ✅ **Decided 2026-11-18 (founder): add it.** `0008_streak_repair_length.sql`, nullable `integer` with a `>= 0` CHECK. |
 | **DBQ9** | **A lesson session does not record its item queue.** Once `create` mixes due SRS cards into the lesson (`07 §5.2`), `answers` cannot check an item belongs to the session and `complete` cannot check every queued item was answered (P37). | ✅ **Decided 2026-11-18 — delegated to Claude (recommended default):** `0009_lesson_session_items.sql` adds `lesson_sessions.item_ids uuid[]`, written once at `create`. |
 | **DBQ10** | **The Mistake Ledger cannot check its exit spacing.** `03 RV-2`: an item leaves after "2 consecutive corrects at ≥ 1-day spacing"; `§7.3` stores the count but not when the last correct was. | ✅ **Decided 2026-11-19 — delegated to Claude (recommended default):** `0012_mistake_last_event_on.sql` adds `mistakes.last_event_on date`, the learner-local day of the last counted event (`24 §5` P58). |
+| **DBQ11** | **An exercise can go live (and be answered) with neither `sense_id` nor `skill_id`.** I3 requires every graded outcome to write exactly one SRS card; `srs_card_target_exactly_one` then rejects the insert and the learner sees a 500 / retry loop. A table CHECK is wrong: both FKs are `ON DELETE SET NULL`, and drafts are legitimately incomplete. | ✅ **Decided 2026-11-21 — delegated to Claude:** no table CHECK. Engine `cardTargetOf` (sense wins; null when neither). Publish gate refuses lesson → `live` with 422 `exercise_target_missing` (offending ids in `fields`). Answer / mistakes-retry throw `EXERCISE_TARGET_MISSING` (422) before any write. No migration, no backfill, no mobile change. |
 
 > **`uuidv7()` note, re-confirmed.** `§0`'s warning is correct: `select uuidv7()` still fails on
 > PostgreSQL 16.15 with `function uuidv7() does not exist`. The verification above was run on

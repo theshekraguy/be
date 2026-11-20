@@ -21,6 +21,7 @@ export {
 } from './seed/review.js';
 export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
 export {
+  clearExerciseCardTarget,
   seedJournal,
   seedLessonCompleted,
   seedLevel,
@@ -156,6 +157,7 @@ export {
   findAdminById,
   insertAudit,
   listAudit,
+  listLessonExerciseTargets,
   pageAudit,
   seedAdmin,
   listContent,
@@ -171,6 +173,7 @@ export type {
   ContentKind,
   ContentListRow,
   ContentStatusValue,
+  LessonExerciseTargetRow,
   SetStatusOutcome,
 } from './queries/admin.js';
 export {

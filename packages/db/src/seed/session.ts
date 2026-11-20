@@ -95,6 +95,17 @@ export async function setAccountCreatedAt(
 }
 
 /**
+ * Strips the SRS card target from an exercise (EXT-1). Used to plant the bad rows
+ * the publish gate and answer guard must refuse — not a learner mutation.
+ */
+export async function clearExerciseCardTarget(db: Database, exerciseId: string): Promise<void> {
+  await db
+    .update(exercises)
+    .set({ senseId: null, skillId: null, wordId: null })
+    .where(eq(exercises.id, exerciseId));
+}
+
+/**
  * Writes the quality-telemetry columns the nightly job would (`09 §5.2`). Tests set
  * them directly so the dashboard read can be exercised without that job. Not a
  * learner mutation: nothing here is a ledger.

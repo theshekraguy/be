@@ -1,11 +1,13 @@
 import {
   DEFAULT_SRS,
   MISTAKE_LEDGER,
+  cardTargetOf,
   deriveRating,
   scheduleCard,
   thresholds,
   type Clock,
 } from '@boro/learning-engine';
+
 import {
   IsoDateTime,
   MistakeAnswerResponse,
@@ -128,6 +130,12 @@ export class MistakesService {
     }
     assertServerGraded(exercise.type, exerciseId);
 
+    // EXT-1: refuse before grading or any write when the exercise has nothing to remember.
+    const target = cardTargetOf({ senseId: exercise.senseId, skillId: exercise.skillId });
+    if (target === null) {
+      throw new AppError('EXERCISE_TARGET_MISSING', { meta: { exerciseId: exercise.id } });
+    }
+
     // An offline retry keeps the moment it was done (P39), never a future one.
     const atMs = Math.min(Date.parse(req.clientTs), this.clock.now());
     const at = new Date(atMs).toISOString();
@@ -150,9 +158,9 @@ export class MistakesService {
       this.db,
       {
         userId,
-        targetType: exercise.senseId !== null ? 'word_sense' : 'skill',
-        wordSenseId: exercise.senseId,
-        skillId: exercise.senseId !== null ? null : exercise.skillId,
+        targetType: target.targetType,
+        wordSenseId: target.targetType === 'word_sense' ? target.wordSenseId : null,
+        skillId: target.targetType === 'skill' ? target.skillId : null,
         direction: 'recognition',
       },
       at,

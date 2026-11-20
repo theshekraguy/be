@@ -273,6 +273,8 @@ export type {
   ContentStatus,
   TransitionDecision,
 } from './content/workflow.js';
+export { cardTargetOf } from './content/cardTarget.js';
+export type { CardTargetRef } from './content/cardTarget.js';
 
 // billing
 export { ENTITLEMENTS, ENTITLEMENT_GRACE_MS, entitlementsFor } from './billing/entitlements.js';

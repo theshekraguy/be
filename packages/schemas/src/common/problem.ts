@@ -40,6 +40,11 @@ export const ProblemCode = z.enum([
   'SESSION_ITEM_NOT_IN_QUEUE',
   'OUT_OF_HEARTS',
   'EXERCISE_TYPE_UNSUPPORTED',
+  /**
+   * An answer for an exercise with neither `sense_id` nor `skill_id` (EXT-1 / DBQ11).
+   * Refused before any write so the learner never sees a raw DB 500.
+   */
+  'EXERCISE_TARGET_MISSING',
   /** `GET /v1/learn/explanations/{id}` — missing, not live, or a rule locale is absent (AQ28). */
   'EXPLANATION_NOT_FOUND',
 
@@ -145,6 +150,7 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
   SESSION_ITEM_NOT_IN_QUEUE: 422,
   OUT_OF_HEARTS: 403,
   EXERCISE_TYPE_UNSUPPORTED: 422,
+  EXERCISE_TARGET_MISSING: 422,
   EXPLANATION_NOT_FOUND: 404,
 
   SRS_CARD_NOT_FOUND: 404,
