@@ -14,6 +14,7 @@ import {
   currentHearts,
   dailyGoalXp,
   deriveRating,
+  explainDecision,
   heartsEnabled,
   localDate,
   mistakeStep,
@@ -43,12 +44,15 @@ import {
   AUDIO_EXERCISE_TYPES,
   CompleteSessionResponse,
   CreateSessionResponse,
+  Explanation,
+  ExplanationExample,
   ExerciseAnswerKey,
   PRODUCTION_EXERCISE_TYPES,
   SPEAKING_EXERCISE_TYPES,
   SubmitAnswerResponse,
   type CompleteSessionRequest,
   type CreateSessionRequest,
+  type ExplanationExample as ExplanationExampleValue,
   type Exercise,
   type QueueItem,
   type SubmitAnswerRequest,
@@ -56,6 +60,7 @@ import {
 import {
   bumpSessionCounters,
   completeLessonSession,
+  countSessionWrongs,
   findCardIdsForSenses,
   findSessionByIdempotencyKey,
   createLessonSession,
@@ -65,7 +70,9 @@ import {
   findOrCreateCard,
   listExercisesByIds,
   listLessonExercises,
+  listServableSkillExplanations,
   listSessionRatings,
+  loadLiveExplanation,
   recordReview,
   saveHeartsState,
   type CardRow,
@@ -79,6 +86,7 @@ import {
   type SessionRow,
   type StreakRow,
 } from '@boro/db';
+import { Logger } from '@nestjs/common';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
 import { ZodError, type ZodType } from 'zod';
 import { loadServableDue } from '../review/servable-due.js';
@@ -92,6 +100,8 @@ import { CLIENT_RENDERED_TYPES } from './clientTypes.js';
  * item the phone cannot draw or the server cannot score would block `complete`.
  */
 const LESSON_GRADABLE_TYPES: readonly string[] = CLIENT_RENDERED_TYPES;
+
+const explanationLog = new Logger('explanations');
 
 /**
  * The lesson session — ring 2.
@@ -306,14 +316,26 @@ export class LearnService {
 
     const recorded = await listSessionRatings(this.db, userId, sessionId);
     const tally = tallyAnswers(recorded.map((entry) => ({ correct: entry.rating > FSRS_AGAIN })));
+    // Counts include the review just appended. A replay does not recompute: the
+    // idempotency store returns this body (`05 §4.3`).
+    // TODO(spec): `02 §5.3` also injects an easier practice item on the second
+    // wrong of an item. Not this task — only the sheet is chosen here.
+    const explanation = await explanationForAnswer(this.db, {
+      userId,
+      sessionId,
+      startedAt: session.startedAt,
+      exerciseId: row.id,
+      skillId: row.skillId,
+      correct,
+    });
 
     return parseOwnResponse(SubmitAnswerResponse, {
       correct,
       matchKind: graded.result.kind,
       // `05 §4.4`: revealed only once the learner can no longer earn the item.
       ...missedReveal(graded),
-      explanationId: null,
-      autoOpenExplanation: false,
+      explanationId: explanation.explanationId,
+      autoOpenExplanation: explanation.autoOpenExplanation,
       hearts: heartsDto(hearts.enabled, heartsState, reviewedAtMs),
       comboMultiplier: tally.currentComboMultiplier,
       srsUpdate: {
@@ -461,6 +483,27 @@ export class LearnService {
               passed: checkpoint.passed,
               repairLessonIds: repairLessons(checkpoint, state.checkpoint?.candidates ?? []),
             },
+    });
+  }
+
+  /**
+   * `GET /v1/learn/explanations/{id}` (AQ28). Draft, missing, and a rule that is
+   * not in both locales are the same 404 — whether an unpublished sheet exists
+   * is not a learner's business. An invalid example is dropped, never a 500.
+   */
+  async getExplanation(id: string): Promise<Explanation> {
+    const row = await loadLiveExplanation(this.db, id);
+    const rule = bothLocales(row?.rule);
+    if (row === null || rule === null) {
+      throw new NotFoundError('EXPLANATION_NOT_FOUND', { meta: { explanationId: id } });
+    }
+    return parseOwnResponse(Explanation, {
+      id: row.id,
+      skillId: row.skillId,
+      tier: row.tier,
+      rule,
+      examples: acceptedExamples(row.examples, row.id),
+      bdErrorWarning: bothLocales(row.warning),
     });
   }
 
@@ -714,6 +757,84 @@ function toEngineHearts(row: HeartsRow): EngineHearts {
     lastRefillAtMs: Date.parse(row.lastRefillAt),
     unlimitedUntilMs: row.unlimitedUntil === null ? null : Date.parse(row.unlimitedUntil),
   };
+}
+
+/**
+ * Which explanation an answer carries (AQ28).
+ *
+ * No live tier 1 that GET would return → both fields off. Otherwise `explanationId`
+ * is tier 1, so the button can open it, unless this answer auto-opens the simpler
+ * sheet — then the id is tier 2, because that is the sheet the client opens.
+ * Counts are read after the review is appended, so they include this answer.
+ */
+async function explanationForAnswer(
+  db: Database,
+  args: {
+    readonly userId: string;
+    readonly sessionId: string;
+    readonly startedAt: string;
+    readonly exerciseId: string;
+    readonly skillId: string | null;
+    readonly correct: boolean;
+  },
+): Promise<{ readonly explanationId: string | null; readonly autoOpenExplanation: boolean }> {
+  if (args.skillId === null) {
+    return { explanationId: null, autoOpenExplanation: false };
+  }
+  const tiers = await listServableSkillExplanations(db, args.skillId);
+  const tier1 = tiers.find((tier) => tier.tier === 1);
+  if (tier1 === undefined) {
+    return { explanationId: null, autoOpenExplanation: false };
+  }
+  const tier2 = tiers.find((tier) => tier.tier === 2);
+  if (args.correct) {
+    return { explanationId: tier1.id, autoOpenExplanation: false };
+  }
+  const counts = await countSessionWrongs(db, {
+    userId: args.userId,
+    sessionId: args.sessionId,
+    startedAt: args.startedAt,
+    exerciseId: args.exerciseId,
+    skillId: args.skillId,
+  });
+  const decision = explainDecision({
+    correct: false,
+    wrongOnThisItemInSession: counts.wrongOnItem,
+    wrongOnThisSkillInSession: counts.wrongOnSkill,
+    hasTier1: true,
+    hasTier2: tier2 !== undefined,
+  });
+  if (decision.autoOpen && decision.tier === 2 && tier2 !== undefined) {
+    return { explanationId: tier2.id, autoOpenExplanation: true };
+  }
+  return { explanationId: tier1.id, autoOpenExplanation: decision.autoOpen };
+}
+
+/** Both languages, or null. An empty string is not a translation (I1). */
+function bothLocales(
+  text: { readonly bn?: string; readonly en?: string } | undefined,
+): { bn: string; en: string } | null {
+  if (text?.bn === undefined || text.bn.length === 0) return null;
+  if (text.en === undefined || text.en.length === 0) return null;
+  return { bn: text.bn, en: text.en };
+}
+
+/**
+ * `examples` jsonb is `[{ en, bn }]`. Anything else is dropped and logged.
+ * A bad entry must not 500 the sheet (AQ28).
+ */
+function acceptedExamples(raw: unknown, explanationId: string): ExplanationExampleValue[] {
+  if (!Array.isArray(raw)) {
+    explanationLog.warn({ explanationId }, 'explanation examples is not an array; dropping');
+    return [];
+  }
+  const kept: ExplanationExampleValue[] = [];
+  for (const entry of raw) {
+    const parsed = ExplanationExample.safeParse(entry);
+    if (parsed.success) kept.push(parsed.data);
+    else explanationLog.warn({ explanationId }, 'dropping an invalid explanation example');
+  }
+  return kept;
 }
 
 /**

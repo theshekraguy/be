@@ -40,6 +40,8 @@ export const ProblemCode = z.enum([
   'SESSION_ITEM_NOT_IN_QUEUE',
   'OUT_OF_HEARTS',
   'EXERCISE_TYPE_UNSUPPORTED',
+  /** `GET /v1/learn/explanations/{id}` — missing, not live, or a rule locale is absent (AQ28). */
+  'EXPLANATION_NOT_FOUND',
 
   // review
   'SRS_CARD_NOT_FOUND',
@@ -143,6 +145,7 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
   SESSION_ITEM_NOT_IN_QUEUE: 422,
   OUT_OF_HEARTS: 403,
   EXERCISE_TYPE_UNSUPPORTED: 422,
+  EXPLANATION_NOT_FOUND: 404,
 
   SRS_CARD_NOT_FOUND: 404,
   SRS_CARD_NOT_DUE: 409,

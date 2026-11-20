@@ -32,6 +32,8 @@ export {
   setExerciseTelemetry,
 } from './seed/session.js';
 export { seedCheckpointUnit } from './seed/checkpoint.js';
+export { seedSkillExplanation } from './seed/explanations.js';
+export type { SeededExplanation } from './seed/explanations.js';
 export type { CheckpointFixture } from './seed/checkpoint.js';
 export {
   bumpSessionCounters,
@@ -126,6 +128,16 @@ export { loadProgress } from './queries/progress.js';
 export { loadReport } from './queries/report.js';
 export type { ReportRows } from './queries/report.js';
 export { loadPath } from './queries/path.js';
+export {
+  countSessionWrongs,
+  listServableSkillExplanations,
+  loadLiveExplanation,
+} from './queries/explanations.js';
+export type {
+  ExplanationText,
+  LiveExplanationRow,
+  ServableExplanation,
+} from './queries/explanations.js';
 export { refreshExerciseQuality } from './queries/contentStats.js';
 export { findLearners, loadLearnerSummary } from './queries/learners.js';
 export type { LearnerMatch, LearnerRow, LearnerSummary } from './queries/learners.js';

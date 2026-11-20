@@ -2,6 +2,7 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { createDb, ping, type Database } from '@boro/db';
 import { systemClock } from '@boro/learning-engine';
 import { HealthController } from './modules/health/health.controller.js';
+import { ExplanationsController } from './modules/learn/explanations.controller.js';
 import { LearnController } from './modules/learn/learn.controller.js';
 import { LearnService } from './modules/learn/learn.service.js';
 import { LEARN_SERVICE } from './modules/learn/learn.tokens.js';
@@ -73,6 +74,7 @@ export class AppModule {
         AuthController,
         MeController,
         LearnController,
+        ExplanationsController,
         ReviewController,
         MistakesController,
         QuestsController,

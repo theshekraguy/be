@@ -265,6 +265,8 @@ export type { Forest, ScoredTree } from './forest/forestScore.js';
 // content workflow
 export { qualityFlags } from './content/quality.js';
 export type { QualityFlag, QualityStats } from './content/quality.js';
+export { explainDecision } from './content/explain.js';
+export type { ExplainDecision, ExplainInput } from './content/explain.js';
 export { CONTENT_TRANSITIONS, canTransition } from './content/workflow.js';
 export type {
   AdminRole as ContentAdminRole,

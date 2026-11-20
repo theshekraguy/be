@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Explanation, ExplanationExample } from '../learn/explanation.js';
 import {
   CompleteSessionResponse,
   CreateSessionRequest,
@@ -106,6 +107,32 @@ describe('expectedPairs (P71)', () => {
       expect(schema.shape.expectedPairs.safeParse({ l1: 1 }).success).toBe(false);
       expect(schema.shape.expectedPairs.safeParse(['r1']).success).toBe(false);
     }
+  });
+});
+
+describe('Explanation (AQ28)', () => {
+  const sheet = {
+    id: UUID,
+    skillId: UUID,
+    tier: 1 as const,
+    rule: { bn: 'নিয়ম', en: 'A rule' },
+    examples: [{ bn: 'উদাহরণ', en: 'An example' }],
+    bdErrorWarning: null,
+  };
+
+  it('requires both languages on the rule and keeps an example to en and bn', () => {
+    expect(Explanation.parse(sheet).bdErrorWarning).toBeNull();
+    expect(Explanation.parse({ ...sheet, tier: 2 }).tier).toBe(2);
+    expect(Explanation.safeParse({ ...sheet, rule: { en: 'A rule' } }).success).toBe(false);
+    expect(Explanation.safeParse({ ...sheet, tier: 3 }).success).toBe(false);
+    expect(Explanation.safeParse({ ...sheet, examples: [{ bn: '', en: 'x' }] }).success).toBe(
+      false,
+    );
+    // `06` allows an audio id on the stored example. The read contract does not.
+    expect(ExplanationExample.parse({ bn: 'ক', en: 'a', audioId: 'clip' })).toEqual({
+      bn: 'ক',
+      en: 'a',
+    });
   });
 });
 
