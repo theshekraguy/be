@@ -5,7 +5,7 @@
  * recorded yet, so a resumed attempt continues (AQ19). Nothing here talks to
  * the network.
  */
-import type { BnKey } from '@boro/i18n';
+import type { BnKey, Translator } from '@boro/i18n';
 import type { Band, PlacementAnswerRequest, SubmittedAnswer } from '@boro/schemas';
 import { ApiError } from '../api/errors';
 import { learnerCopy } from '../copy';
@@ -57,9 +57,9 @@ function countAtLeastZero(value: number): number {
   return Math.trunc(value);
 }
 
-/** `{{current}}/{{total}}`, with Bangla digits when the locale is `bn`. */
-export function progressLabel(current: number, total: number): string {
-  return learnerCopy('placement.progress', {
+/** `{{current}}/{{total}}`, in the translator's numeral setting. */
+export function progressLabel(current: number, total: number, copy: Translator): string {
+  return learnerCopy(copy, 'placement.progress', {
     current: countAtLeastZero(current),
     total: countAtLeastZero(total),
   });
@@ -90,10 +90,10 @@ export function placementErrorAction(err: unknown): PlacementErrorAction {
   return 'problem';
 }
 
-/** The result line: the localised band, then the sub-level in Bangla digits. */
-export function resultLabel(band: Band, subLevel: number): string {
-  return learnerCopy('placement.result', {
-    band: learnerCopy(bandLabelKey(band)),
+/** The result line: the localised band, then the sub-level in the numeral setting. */
+export function resultLabel(band: Band, subLevel: number, copy: Translator): string {
+  return learnerCopy(copy, 'placement.result', {
+    band: learnerCopy(copy, bandLabelKey(band)),
     subLevel: countAtLeastZero(subLevel),
   });
 }

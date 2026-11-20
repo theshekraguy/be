@@ -2,8 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Box, Button, OptionChip, Stack, Text, useTheme } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
+import { Box, Button, OptionChip, Stack, Text, useLocale, useTheme } from '@boro/ui';
 import { DailyGoal, LearningReason, type OnboardingRequest } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { postOnboarding } from '../src/api/client';
@@ -30,6 +29,7 @@ import { reviewErrorKey } from '../src/review/session';
  */
 export default function OnboardingScreen(): React.ReactElement {
   const theme = useTheme();
+  const { t } = useLocale();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [draft, dispatch] = useReducer(onboardingReducer, INITIAL_DRAFT);
@@ -168,6 +168,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Stack gap={3}>
       <Text token="body-m">{t(reviewErrorKey(error))}</Text>

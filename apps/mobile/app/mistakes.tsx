@@ -12,9 +12,9 @@ import {
   Text,
   TextSkeleton,
   spaceAt,
+  useLocale,
   useTheme,
 } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
 import type { Mistake } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getMistakes } from '../src/api/client';
@@ -46,6 +46,7 @@ const LOAD_MORE_AT = 0.5;
  * toward leaving the ledger (P58). Practise is a separate quiz.
  */
 export default function MistakeLedgerScreen(): React.ReactElement {
+  const { t } = useLocale();
   const ledger = useInfiniteQuery({
     queryKey: MISTAKES_LIST_KEY,
     queryFn: ({ pageParam }) => getMistakes(apiConfig(), pageParam),
@@ -132,20 +133,21 @@ function rowKey(row: Mistake): string {
 }
 
 function MistakeRow({ mistake }: { readonly mistake: Mistake }): React.ReactElement {
+  const copy = useLocale();
   return (
     <Card>
       <Stack gap={2}>
         <Text token="body-m">
-          {learnerCopy('mistakes.yourAnswer', { answer: mistake.givenAnswer })}
+          {learnerCopy(copy, 'mistakes.yourAnswer', { answer: mistake.givenAnswer })}
         </Text>
         <Text token="body-m">
-          {learnerCopy('mistakes.correctAnswer', { answer: mistake.expectedAnswer })}
+          {learnerCopy(copy, 'mistakes.correctAnswer', { answer: mistake.expectedAnswer })}
         </Text>
         <Text token="body-s" color="text/secondary">
-          {learnerDate(mistake.occurredAt)}
+          {learnerDate(copy, mistake.occurredAt)}
         </Text>
         <Text token="body-s" color="text/tertiary">
-          {mistakeProgressLabel(mistake.consecutiveCorrects)}
+          {mistakeProgressLabel(mistake.consecutiveCorrects, copy)}
         </Text>
       </Stack>
     </Card>
@@ -153,9 +155,10 @@ function MistakeRow({ mistake }: { readonly mistake: Mistake }): React.ReactElem
 }
 
 function EmptyLedger(): React.ReactElement {
+  const copy = useLocale();
   return (
     <Card>
-      <Text token="body-m">{mistakeEmptyCopy()}</Text>
+      <Text token="body-m">{mistakeEmptyCopy(copy)}</Text>
     </Card>
   );
 }
@@ -184,6 +187,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>

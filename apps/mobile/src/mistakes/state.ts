@@ -7,7 +7,7 @@
  * does, and sends `consecutiveCorrects`.
  */
 import { MISTAKE_LEDGER } from '@boro/learning-engine';
-import type { BnKey } from '@boro/i18n';
+import type { BnKey, Translator } from '@boro/i18n';
 import { learnerCopy } from '../copy';
 import { ApiError } from '../api/errors';
 import { isServerGraded } from '../exercise/types';
@@ -26,18 +26,18 @@ function nonNegative(value: number): number {
 
 /**
  * `{{done}} / {{total}} days`. The total is the engine constant, never a
- * literal 2. Bangla digits follow the locale (P48).
+ * literal 2. Numerals follow the translator (AQ26, P48).
  */
-export function mistakeProgressLabel(consecutiveCorrects: number): string {
-  return learnerCopy('mistakes.progress', {
+export function mistakeProgressLabel(consecutiveCorrects: number, copy: Translator): string {
+  return learnerCopy(copy, 'mistakes.progress', {
     done: nonNegative(consecutiveCorrects),
     total: MISTAKE_LEDGER.resolveAfterCorrects,
   });
 }
 
 /** The empty ledger. The count is the same constant the progress line uses. */
-export function mistakeEmptyCopy(): string {
-  return learnerCopy('mistakes.empty', { count: MISTAKE_LEDGER.resolveAfterCorrects });
+export function mistakeEmptyCopy(copy: Translator): string {
+  return learnerCopy(copy, 'mistakes.empty', { count: MISTAKE_LEDGER.resolveAfterCorrects });
 }
 
 /** The practise button is only offered when there is a row to practise. */

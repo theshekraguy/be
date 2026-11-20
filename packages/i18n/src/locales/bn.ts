@@ -347,8 +347,8 @@ export const bn = {
 
   // ── a11y labels, which are learner-visible too (`04 §7`) ────────────────────
   'a11y.heartsRemaining': '{{count}}টা হার্ট বাকি আছে',
-  /** Spoken name of the hilsha rank. `৫` is the fixed total (`07 §4.7`); `pips` follows P48. */
-  'a11y.rank': '{{rank}}, লেভেল {{pips}}/৫',
+  /** Spoken name of the hilsha rank. Both counts are numbers so the numeral setting applies (`04 §4.3`). The total is five pips (`07 §4.7`). */
+  'a11y.rank': '{{rank}}, লেভেল {{pips}}/{{total}}',
   'a11y.treeStage': 'গাছ {{stage}} নম্বর ধাপে',
   'a11y.playAudio': 'শব্দটা শোনো',
   'a11y.recordAnswer': 'উত্তর বলো',

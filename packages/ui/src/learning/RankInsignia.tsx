@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { translate, type BnKey } from '@boro/i18n';
+import type { BnKey } from '@boro/i18n';
 import { space, type SemanticToken, type TypeToken } from '@boro/tokens';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { HStack } from '../primitives/Stack.js';
@@ -114,7 +114,7 @@ export function RankInsignia({
   testID,
 }: RankInsigniaProps): ReactNode {
   const theme = useTheme();
-  const { locale, t } = useLocale();
+  const { t } = useLocale();
   const side = RANK_INSIGNIA_SIZES[size];
   const shape = RANK_SILHOUETTES[rank];
   const band = BAND[rank];
@@ -124,12 +124,9 @@ export function RankInsignia({
   const nameVisible = showName ?? size !== 'xs';
   const pipsVisible = size !== 'xs';
   const rankName = t(NAME_KEY[rank]);
-  // P48: Bangla digits whenever the locale is `bn`. The numeral setting has
-  // no screen yet, so this follows the locale the way the review screen does,
-  // not `useLocale`'s flag.
-  const label =
-    accessibilityLabel ??
-    translate('a11y.rank', { rank: rankName, pips }, { locale, banglaNumerals: locale === 'bn' });
+  // Both counts go through the translator, so they follow the numeral setting
+  // (`04 §4.3`), not the locale.
+  const label = accessibilityLabel ?? t('a11y.rank', { rank: rankName, pips, total: RANK_PIPS_OF });
 
   const pipSpan = RANK_PIPS_OF * PIP_DIAMETER + (RANK_PIPS_OF - 1) * PIP_GAP;
 

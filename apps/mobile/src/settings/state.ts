@@ -9,7 +9,7 @@
  * after the rollback rather than retried later.
  */
 import type { DailyGoal, UpdateSettingsRequest, UserSettings } from '@boro/schemas';
-import type { BnKey } from '@boro/i18n';
+import type { BnKey, Translator } from '@boro/i18n';
 import { dailyGoalXp } from '@boro/learning-engine';
 import { learnerCopy } from '../copy';
 
@@ -151,12 +151,13 @@ interface Labelled<T extends string> {
  * exactly `T`, in the order the row should show them.
  */
 function orderedLabels<T extends string>(
+  copy: Translator,
   keys: Record<T, BnKey>,
   values?: (value: T) => Readonly<Record<string, string | number>>,
 ): readonly Labelled<T>[] {
   return (Object.keys(keys) as T[]).map((value) => ({
     value,
-    label: learnerCopy(keys[value], values?.(value) ?? {}),
+    label: learnerCopy(copy, keys[value], values?.(value) ?? {}),
   }));
 }
 
@@ -296,12 +297,15 @@ export function settleSave(
 }
 
 /** Every row, in order, with the option that `GET` currently has selected. */
-export function presentSettings(settings: UserSettings): readonly SettingsRowView[] {
-  return SETTING_ROWS.map((id) => rowView(id, settings));
+export function presentSettings(
+  settings: UserSettings,
+  copy: Translator,
+): readonly SettingsRowView[] {
+  return SETTING_ROWS.map((id) => rowView(id, settings, copy));
 }
 
-function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
-  const title = learnerCopy(ROW_TITLE[id]);
+function rowView(id: SettingRowId, settings: UserSettings, copy: Translator): SettingsRowView {
+  const title = learnerCopy(copy, ROW_TITLE[id]);
   switch (id) {
     case 'dailyGoal':
       return {
@@ -310,7 +314,7 @@ function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
         control: {
           kind: 'choice',
           options: withSelected(
-            orderedLabels(GOAL_KEYS, (goal) => ({ xp: dailyGoalXp(goal) })),
+            orderedLabels(copy, GOAL_KEYS, (goal) => ({ xp: dailyGoalXp(goal) })),
             settings.dailyGoal,
           ),
         },
@@ -321,7 +325,7 @@ function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
         title,
         control: {
           kind: 'choice',
-          options: withSelected(orderedLabels(DATA_SAVER_KEYS), settings.dataSaver),
+          options: withSelected(orderedLabels(copy, DATA_SAVER_KEYS), settings.dataSaver),
         },
       };
     case 'audioQuality':
@@ -330,7 +334,7 @@ function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
         title,
         control: {
           kind: 'choice',
-          options: withSelected(orderedLabels(AUDIO_QUALITY_KEYS), settings.audioQuality),
+          options: withSelected(orderedLabels(copy, AUDIO_QUALITY_KEYS), settings.audioQuality),
         },
       };
     case 'audioVariety':
@@ -339,7 +343,7 @@ function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
         title,
         control: {
           kind: 'choice',
-          options: withSelected(orderedLabels(AUDIO_VARIETY_KEYS), settings.audioVariety),
+          options: withSelected(orderedLabels(copy, AUDIO_VARIETY_KEYS), settings.audioVariety),
         },
       };
     case 'theme':
@@ -348,7 +352,7 @@ function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
         title,
         control: {
           kind: 'choice',
-          options: withSelected(orderedLabels(THEME_KEYS), settings.theme),
+          options: withSelected(orderedLabels(copy, THEME_KEYS), settings.theme),
         },
       };
     case 'liteMode':
@@ -357,7 +361,7 @@ function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
         title,
         control: {
           kind: 'choice',
-          options: withSelected(orderedLabels(LITE_KEYS), settings.liteMode),
+          options: withSelected(orderedLabels(copy, LITE_KEYS), settings.liteMode),
         },
       };
     case 'numerals':
@@ -366,7 +370,7 @@ function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
         title,
         control: {
           kind: 'choice',
-          options: withSelected(orderedLabels(NUMERAL_KEYS), settings.numerals),
+          options: withSelected(orderedLabels(copy, NUMERAL_KEYS), settings.numerals),
         },
       };
     case 'locale':
@@ -375,7 +379,7 @@ function rowView(id: SettingRowId, settings: UserSettings): SettingsRowView {
         title,
         control: {
           kind: 'choice',
-          options: withSelected(orderedLabels(LOCALE_KEYS), settings.locale),
+          options: withSelected(orderedLabels(copy, LOCALE_KEYS), settings.locale),
         },
       };
     case 'soundEffects':

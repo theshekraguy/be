@@ -2,7 +2,7 @@
  * What the results screen says, and where its buttons go.
  * Pure: the screen renders the strings and the routes.
  */
-import { translate, type BnKey, type InterpolationValues, type Locale } from '@boro/i18n';
+import type { BnKey, InterpolationValues, Translator } from '@boro/i18n';
 import type { CheckpointResult, HeartsState } from '@boro/schemas';
 
 export interface Suggestion {
@@ -89,11 +89,8 @@ export interface CheckpointView {
   readonly repairs: readonly RepairLink[];
 }
 
-function copy(key: BnKey, locale: Locale, values: InterpolationValues = {}): string {
-  return translate(key, values, {
-    locale,
-    banglaNumerals: locale === 'bn',
-  });
+function copy(tr: Translator, key: BnKey, values: InterpolationValues = {}): string {
+  return tr.t(key, values);
 }
 
 function findLesson(path: CheckpointPath, id: string): CheckpointLessonRef | null {
@@ -109,9 +106,9 @@ function findLesson(path: CheckpointPath, id: string): CheckpointLessonRef | nul
  * The lesson's own title in the current locale. A null title falls back to
  * "Lesson {ordinal}" — the path's ordinal, not the lesson's place in the list.
  */
-function repairLabel(lesson: CheckpointLessonRef, locale: Locale): string {
-  if (lesson.title !== null) return lesson.title[locale];
-  return copy('lesson.checkpointLesson', locale, { n: lesson.ordinal });
+function repairLabel(lesson: CheckpointLessonRef, tr: Translator): string {
+  if (lesson.title !== null) return lesson.title[tr.locale];
+  return copy(tr, 'lesson.checkpointLesson', { n: lesson.ordinal });
 }
 
 /**
@@ -121,7 +118,7 @@ function repairLabel(lesson: CheckpointLessonRef, locale: Locale): string {
 function repairLinks(
   ids: readonly string[],
   path: CheckpointPath | null,
-  locale: Locale,
+  tr: Translator,
 ): RepairLink[] {
   if (path === null) return [];
   const links: RepairLink[] = [];
@@ -133,7 +130,7 @@ function repairLinks(
     seen.add(id);
     links.push({
       lessonId: lesson.id,
-      label: repairLabel(lesson, locale),
+      label: repairLabel(lesson, tr),
       href: `/lesson/${lesson.id}`,
     });
   }
@@ -148,17 +145,14 @@ function repairLinks(
 export function checkpointView(
   checkpoint: CheckpointResult | null,
   path: CheckpointPath | null,
-  locale: Locale,
+  tr: Translator,
 ): CheckpointView | null {
   if (checkpoint === null) return null;
   return {
-    heading: copy('lesson.checkpointHeading', locale),
-    scoreLabel: copy('lesson.checkpointScore', locale, { n: checkpoint.scorePercent }),
+    heading: copy(tr, 'lesson.checkpointHeading'),
+    scoreLabel: copy(tr, 'lesson.checkpointScore', { n: checkpoint.scorePercent }),
     passed: checkpoint.passed,
-    outcome: copy(
-      checkpoint.passed ? 'lesson.checkpointPassed' : 'lesson.checkpointFirmUp',
-      locale,
-    ),
-    repairs: checkpoint.passed ? [] : repairLinks(checkpoint.repairLessonIds, path, locale),
+    outcome: copy(tr, checkpoint.passed ? 'lesson.checkpointPassed' : 'lesson.checkpointFirmUp'),
+    repairs: checkpoint.passed ? [] : repairLinks(checkpoint.repairLessonIds, path, tr),
   };
 }

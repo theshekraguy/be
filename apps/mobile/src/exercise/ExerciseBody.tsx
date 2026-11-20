@@ -4,7 +4,6 @@
  * stays in the screen. This component does not grade.
  */
 import { useState, type ReactNode } from 'react';
-import { translate as t } from '@boro/i18n';
 import type { Exercise, SubmittedAnswer } from '@boro/schemas';
 import {
   AudioButton,
@@ -15,9 +14,9 @@ import {
   Stack,
   Text,
   TileTray,
+  useLocale,
   type BlankAnswer,
 } from '@boro/ui';
-import { learnerCopy } from '../copy';
 import {
   initialDraft,
   noteDictationPlay,
@@ -65,6 +64,7 @@ export function ExerciseBody({
   onAnswer,
 }: ExerciseBodyProps): ReactNode {
   const [draft, setDraft] = useState<AnswerDraft>(() => initialDraft(exercise));
+  const { t } = useLocale();
 
   const publish = (next: AnswerDraft): void => {
     if (disabled) return;
@@ -195,7 +195,7 @@ export function ExerciseBody({
           }}
         />
         <Text token="label-m" color="text/secondary" testID="dictation-replays">
-          {learnerCopy('lesson.replays', { n: draft.plays, max: exercise.maxReplays })}
+          {t('lesson.replays', { n: draft.plays, max: exercise.maxReplays })}
         </Text>
         <EnglishField
           text={draft.text}

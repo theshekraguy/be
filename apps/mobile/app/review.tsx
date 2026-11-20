@@ -1,8 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Box, Button, Card, Icon, Stack, Text, TextSkeleton, useTheme } from '@boro/ui';
-import { DEFAULT_LOCALE, translate as t } from '@boro/i18n';
+import { Box, Button, Card, Icon, Stack, Text, TextSkeleton, useLocale, useTheme } from '@boro/ui';
 import type { GradeCardRequest, GradeCardResponse, SubmittedAnswer } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getReviewQueue, gradeCard, newIdempotencyKey } from '../src/api/client';
@@ -29,6 +28,8 @@ import {
  * body across retries. It is never minted inside the mutation.
  */
 export default function ReviewScreen(): React.ReactElement {
+  const copy = useLocale();
+  const { t, locale } = copy;
   const queue = useQuery({
     queryKey: ['review-queue'],
     queryFn: () => getReviewQueue(apiConfig()),
@@ -145,11 +146,11 @@ export default function ReviewScreen(): React.ReactElement {
     <ReviewFrame>
       {/* `dueTotal` is the backlog; the header counts the cards this screen can show. */}
       <Text token="title-m" accessibilityRole="header">
-        {reviewCopy('review.todaysSet', DEFAULT_LOCALE, { count: playable.length })}
+        {reviewCopy(copy, 'review.todaysSet', { count: playable.length })}
       </Text>
       <Card>
         <Stack gap={4}>
-          <Text token="title-m">{card.exercise.prompt.bn}</Text>
+          <Text token="title-m">{card.exercise.prompt[locale]}</Text>
           <ExerciseBody
             key={cardId ?? card.itemId}
             exercise={card.exercise}
@@ -181,7 +182,7 @@ export default function ReviewScreen(): React.ReactElement {
                 <Text token="body-m">{t('lesson.correctAnswer', { answer: revealed })}</Text>
               ) : null}
               <Text token="body-m" color="text/secondary">
-                {reviewCopy('lesson.xpEarned', DEFAULT_LOCALE, { xp: data.xpAwarded })}
+                {reviewCopy(copy, 'lesson.xpEarned', { xp: data.xpAwarded })}
               </Text>
             </Stack>
           </Card>
@@ -226,12 +227,14 @@ function LoadingCard(): React.ReactElement {
 }
 
 function Done({ totalXp }: { readonly totalXp: number }): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   return (
     <Card>
       <Stack gap={3}>
         <Text token="title-m">{t('review.noneDue')}</Text>
         <Text token="body-l" color="text/secondary">
-          {reviewCopy('review.sessionXp', DEFAULT_LOCALE, { xp: totalXp })}
+          {reviewCopy(copy, 'review.sessionXp', { xp: totalXp })}
         </Text>
       </Stack>
     </Card>
@@ -245,6 +248,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>

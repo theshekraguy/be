@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import {
   checkpointView,
   feedbackKey,
@@ -86,15 +87,19 @@ const path: CheckpointPath = {
 };
 
 describe('checkpointView', () => {
+  const bnDigits = createTranslator('bn', true);
+  const bnLatin = createTranslator('bn', false);
+  const en = createTranslator('en', false);
+
   it('is absent for an ordinary lesson', () => {
-    expect(checkpointView(null, path, 'bn')).toBeNull();
+    expect(checkpointView(null, path, bnDigits)).toBeNull();
   });
 
   it('shows the score and a pass, and offers no repair lessons', () => {
     const view = checkpointView(
       { scorePercent: 75, passed: true, repairLessonIds: ['a', 'b'] },
       path,
-      'bn',
+      bnDigits,
     );
     expect(view).toEqual({
       heading: 'ইউনিট চেকপয়েন্ট',
@@ -109,7 +114,7 @@ describe('checkpointView', () => {
     const view = checkpointView(
       { scorePercent: 50, passed: false, repairLessonIds: ['c', 'missing', 'a'] },
       path,
-      'en',
+      en,
     );
     expect(view).toEqual({
       heading: 'Unit checkpoint',
@@ -127,7 +132,7 @@ describe('checkpointView', () => {
     const view = checkpointView(
       { scorePercent: 0, passed: false, repairLessonIds: ['b', 'b'] },
       path,
-      'bn',
+      bnDigits,
     );
     expect(view?.scoreLabel).toBe('০% প্রথম চেষ্টায় ঠিক');
     expect(view?.outcome).toBe('আরেকটু ঝালিয়ে নিই');
@@ -138,10 +143,20 @@ describe('checkpointView', () => {
     const view = checkpointView(
       { scorePercent: 40, passed: false, repairLessonIds: ['a'] },
       null,
-      'en',
+      en,
     );
     expect(view?.passed).toBe(false);
     expect(view?.repairs).toEqual([]);
     expect(view?.scoreLabel).toBe('40% right first time');
+  });
+
+  it('keeps Latin digits in Bangla when numerals are off', () => {
+    const view = checkpointView(
+      { scorePercent: 75, passed: false, repairLessonIds: ['b'] },
+      path,
+      bnLatin,
+    );
+    expect(view?.scoreLabel).toBe('75% প্রথম চেষ্টায় ঠিক');
+    expect(view?.repairs).toEqual([{ lessonId: 'b', label: 'পাঠ 12', href: '/lesson/b' }]);
   });
 });

@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import type { ProgressResponse } from '@boro/schemas';
 import {
   activeTree,
@@ -14,6 +18,10 @@ import {
   showStreakHint,
   streakFlame,
 } from '../state';
+
+const bnDigits = createTranslator('bn', true);
+const bnLatin = createTranslator('bn', false);
+const en = createTranslator('en', false);
 
 const quest = {
   id: 'q1',
@@ -119,18 +127,31 @@ describe('dueState', () => {
 
 describe('quests', () => {
   it('labels progress with Bangla digits and marks a reached target done', () => {
-    expect(questProgressLabel(1, 3)).toBe('অগ্রগতি ১ / ৩');
-    expect(questLine(quest).done).toBe(false);
-    expect(questLine({ ...quest, progress: 3 }).done).toBe(true);
-    expect(questLine({ ...quest, progress: 4 }).done).toBe(true);
-    expect(questLine({ ...quest, progress: 0, claimed: true }).done).toBe(true);
-    expect(questLine({ ...quest, progress: 0, target: 0 }).done).toBe(false);
-    expect(questLine({ ...quest, progress: -2, target: Number.NaN }).label).toBe('অগ্রগতি ০ / ০');
+    expect(questProgressLabel(1, 3, bnDigits)).toBe('অগ্রগতি ১ / ৩');
+    expect(questLine(quest, bnDigits).done).toBe(false);
+    expect(questLine({ ...quest, progress: 3 }, bnDigits).done).toBe(true);
+    expect(questLine({ ...quest, progress: 4 }, bnDigits).done).toBe(true);
+    expect(questLine({ ...quest, progress: 0, claimed: true }, bnDigits).done).toBe(true);
+    expect(questLine({ ...quest, progress: 0, target: 0 }, bnDigits).done).toBe(false);
+    expect(questLine({ ...quest, progress: -2, target: Number.NaN }, bnDigits).label).toBe(
+      'অগ্রগতি ০ / ০',
+    );
   });
 
   it('shows the title in the locale it was asked for', () => {
-    expect(questLine(quest, 'bn').title).toBe('তিনটা পাঠ');
-    expect(questLine(quest, 'en').title).toBe('Three lessons');
+    expect(questLine(quest, bnDigits).title).toBe('তিনটা পাঠ');
+    expect(questLine(quest, en).title).toBe('Three lessons');
+  });
+
+  it('follows the translator for numerals, and does not read DEFAULT_LOCALE', () => {
+    expect(questProgressLabel(1, 3, bnLatin)).toBe('অগ্রগতি 1 / 3');
+    expect(questProgressLabel(1, 3, en)).toBe('Progress 1 / 3');
+    expect(questLine(quest, bnLatin).label).toBe('অগ্রগতি 1 / 3');
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../state.ts'),
+      'utf8',
+    );
+    expect(source).not.toContain('DEFAULT_LOCALE');
   });
 
   it('offers the chest only when it is claimable and not yet opened', () => {

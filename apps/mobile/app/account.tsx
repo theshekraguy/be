@@ -3,8 +3,17 @@ import { ScrollView, Share, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { layout, textStyle, typography } from '@boro/tokens';
-import { Box, Button, Card, Stack, Text, TextSkeleton, spaceAt, useTheme } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
+import {
+  Box,
+  Button,
+  Card,
+  Stack,
+  Text,
+  TextSkeleton,
+  spaceAt,
+  useLocale,
+  useTheme,
+} from '@boro/ui';
 import type { DeletionRequest } from '@boro/schemas';
 import {
   DELETE_CONFIRM,
@@ -33,6 +42,7 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
  */
 export default function AccountScreen(): React.ReactElement {
   const theme = useTheme();
+  const { t } = useLocale();
   return (
     <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
       <Box padding={5}>
@@ -49,20 +59,22 @@ export default function AccountScreen(): React.ReactElement {
 }
 
 function ExportCard(): React.ReactElement {
-  const [sizeLabel, setSizeLabel] = useState<string | null>(null);
+  const copy = useLocale();
+  const { t } = copy;
+  const [exported, setExported] = useState<string | null>(null);
   const exp = useMutation({
     mutationFn: async () => exportJson(await getExport(apiConfig())),
     onSuccess: (json) => {
-      setSizeLabel(exportSizeLabel(json));
+      setExported(json);
       // The message is the bundle. Nothing here logs it (`05 §10`).
-      void shareBundle(json);
+      void shareBundle(json, t('account.exportShareTitle'));
     },
   });
   const { mutate, isPending, isError, error } = exp;
 
   const onExport = useCallback(() => {
     if (isPending) return;
-    setSizeLabel(null);
+    setExported(null);
     mutate();
   }, [isPending, mutate]);
 
@@ -73,12 +85,14 @@ function ExportCard(): React.ReactElement {
         <Text token="body-m" color="text/secondary">
           {t('account.exportLead')}
         </Text>
-        {exportSections().map((section) => (
+        {exportSections(copy).map((section) => (
           <Text key={section.id} token="body-m">
             {section.label}
           </Text>
         ))}
-        {sizeLabel !== null && !isPending ? <Text token="body-m">{sizeLabel}</Text> : null}
+        {exported !== null && !isPending ? (
+          <Text token="body-m">{exportSizeLabel(exported, copy)}</Text>
+        ) : null}
         {isPending ? (
           <TextSkeleton lineHeight={BODY_LINE} lines={2} gap={2} />
         ) : isError ? (
@@ -97,9 +111,9 @@ function ExportCard(): React.ReactElement {
 }
 
 /** Opens the OS share sheet. A dismissal is not a failed export. */
-async function shareBundle(json: string): Promise<void> {
+async function shareBundle(json: string, title: string): Promise<void> {
   try {
-    await Share.share({ message: json, title: t('account.exportShareTitle') });
+    await Share.share({ message: json, title });
   } catch {
     // The sheet was dismissed, or this device has nothing that can receive it.
     // The size is already on screen. The message is the bundle, so it is not logged.
@@ -107,6 +121,8 @@ async function shareBundle(json: string): Promise<void> {
 }
 
 function DeleteCard(): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   const router = useRouter();
   const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState('');
@@ -171,7 +187,7 @@ function DeleteCard(): React.ReactElement {
           editable={!isPending}
         />
         <Text token="body-s" color="text/tertiary">
-          {reasonCountLabel(reason)}
+          {reasonCountLabel(reason, copy)}
         </Text>
         {isError ? <ProblemCard error={error} onRetry={onDelete} /> : null}
         <Button
@@ -253,6 +269,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Stack gap={3}>
       <Text token="body-m">{t(reviewErrorKey(error))}</Text>

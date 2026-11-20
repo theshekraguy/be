@@ -2,10 +2,10 @@
  * What the home screen shows. Pure: the screen renders the strings and the routes.
  *
  * The streak length is the server's (`liveStreakLength`, P55). This file does not
- * recompute it. Counts go out through `learnerCopy`, so a Bangla locale gets Bangla
- * digits (P48).
+ * recompute it. Counts go out through the translator the caller passes, so
+ * numerals follow the learner's setting rather than the locale (AQ26, P48).
  */
-import { DEFAULT_LOCALE, type BnKey, type Locale } from '@boro/i18n';
+import type { BnKey, Translator } from '@boro/i18n';
 import type { ProgressResponse, TreeSpecies } from '@boro/schemas';
 import { learnerCopy } from '../copy';
 
@@ -87,9 +87,9 @@ function countAtLeastZero(value: number): number {
   return value;
 }
 
-/** `{{progress}} / {{target}}`, with Bangla digits when the locale is `bn`. */
-export function questProgressLabel(progress: number, target: number): string {
-  return learnerCopy('home.questProgress', {
+/** `{{progress}} / {{target}}`, in the translator's numeral setting. */
+export function questProgressLabel(progress: number, target: number, copy: Translator): string {
+  return learnerCopy(copy, 'home.questProgress', {
     progress: countAtLeastZero(progress),
     target: countAtLeastZero(target),
   });
@@ -97,17 +97,18 @@ export function questProgressLabel(progress: number, target: number): string {
 
 /**
  * One quest row. Done when the server says it was claimed, or the count has
- * reached a real target. A zero target is not a completed quest.
+ * reached a real target. A zero target is not a completed quest. The title is
+ * the quest's own text in `copy.locale`.
  */
-export function questLine(quest: QuestInput, locale: Locale = DEFAULT_LOCALE): QuestLine {
+export function questLine(quest: QuestInput, copy: Translator): QuestLine {
   const progress = countAtLeastZero(quest.progress);
   const target = countAtLeastZero(quest.target);
   const done = quest.claimed || (target > 0 && progress >= target);
   return {
     id: quest.id,
-    title: quest.title[locale],
+    title: quest.title[copy.locale],
     done,
-    label: questProgressLabel(progress, target),
+    label: questProgressLabel(progress, target, copy),
   };
 }
 

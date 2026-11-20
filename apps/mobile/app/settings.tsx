@@ -3,8 +3,17 @@ import { ScrollView, Switch } from 'react-native';
 import { Link } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { layout, typography } from '@boro/tokens';
-import { Box, Button, HStack, OptionChip, Stack, Text, TextSkeleton, useTheme } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
+import {
+  Box,
+  Button,
+  HStack,
+  OptionChip,
+  Stack,
+  Text,
+  TextSkeleton,
+  useLocale,
+  useTheme,
+} from '@boro/ui';
 import type { UserSettings } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getSettings, patchSettings } from '../src/api/client';
@@ -33,9 +42,10 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
  * Theme and lite mode are applied by the root layout, which reads this same
  * query, so the running app changes with the optimistic cache write.
  *
- * Language, numerals, data saver, audio quality, audio variety, sound effects
- * and haptics are stored and not applied yet. The copy layer still reads a
- * constant locale, and the haptics adapter is inert.
+ * Language and numerals are applied by the root `LocaleProvider`, which reads
+ * this same query, so the screen itself redraws in the new language at once.
+ * Data saver, audio quality, audio variety, sound effects and haptics are
+ * stored and not applied yet. The haptics adapter is inert.
  *
  * TODO(spec): a failed PATCH rolls back and is not written to the outbox (I2).
  * The brief leaves offline replay out of this task.
@@ -46,6 +56,8 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
  */
 export default function SettingsScreen(): React.ReactElement {
   const theme = useTheme();
+  const copy = useLocale();
+  const { t } = copy;
   const queryClient = useQueryClient();
   const settings = useQuery({
     queryKey: SETTINGS_QUERY_KEY,
@@ -100,7 +112,7 @@ export default function SettingsScreen(): React.ReactElement {
     body = (
       <Stack gap={7}>
         {isError ? <Text token="body-m">{t(SAVE_ERROR_KEY)}</Text> : null}
-        {presentSettings(data).map((row) => (
+        {presentSettings(data, copy).map((row) => (
           <SettingsControl key={row.id} row={row} disabled={isPending} onChange={onChange} />
         ))}
       </Stack>
@@ -235,6 +247,7 @@ function LoadError({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Stack gap={3}>
       <Text token="body-m">{t(reviewErrorKey(error))}</Text>

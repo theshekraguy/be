@@ -3,8 +3,9 @@
  *
  * Unlocked first, newest first. Locked rows keep the server's display order
  * (`listAchievements` orders by ordinal). Dates go out through `learnerDate`,
- * so a Bangla locale gets Bangla digits (P48).
+ * so they follow the translator's locale and numeral setting (AQ26, P48).
  */
+import type { Translator } from '@boro/i18n';
 import { learnerCopy, learnerDate } from '../copy';
 
 export interface UnlockStamp {
@@ -30,7 +31,7 @@ export function displayOrder<T extends UnlockStamp>(rows: readonly T[]): T[] {
 }
 
 /** The date the learner unlocked it, or the locked label. */
-export function achievementStatusText(unlockedAt: string | null): string {
-  if (unlockedAt === null) return learnerCopy('achievement.locked');
-  return learnerDate(unlockedAt);
+export function achievementStatusText(unlockedAt: string | null, copy: Translator): string {
+  if (unlockedAt === null) return learnerCopy(copy, 'achievement.locked');
+  return learnerDate(copy, unlockedAt);
 }

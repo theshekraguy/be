@@ -16,9 +16,9 @@ import {
   Text,
   TextSkeleton,
   spaceAt,
+  useLocale,
   useTheme,
 } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
 import type { PathResponse } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getPath } from '../src/api/client';
@@ -93,7 +93,9 @@ export default function PathScreen(): React.ReactElement {
 
 function PathList({ data }: { readonly data: PathResponse }): React.ReactElement {
   const theme = useTheme();
-  const rows = useMemo(() => pathRows(data.units), [data.units]);
+  const copy = useLocale();
+  const { t } = copy;
+  const rows = useMemo(() => pathRows(data.units, copy), [data.units, copy]);
   const currentId = data.currentLessonId;
   const currentIndex = currentRowIndex(rows, currentId);
   const listRef = useRef<FlashListRef<PathRow>>(null);
@@ -281,6 +283,7 @@ function ListBottomGap(): React.ReactElement {
 }
 
 function EmptyPath(): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Box paddingX={5} paddingY={4}>
       {/* TODO(spec): PA-1 does not say what an empty path shows. */}
@@ -305,6 +308,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>

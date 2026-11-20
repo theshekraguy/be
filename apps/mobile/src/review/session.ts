@@ -2,13 +2,7 @@
  * The pure part of the review screen. The screen renders; this decides which card
  * is shown, what the header counts, and which sentence a failed call becomes.
  */
-import {
-  problemCodeKey,
-  translate,
-  type BnKey,
-  type InterpolationValues,
-  type Locale,
-} from '@boro/i18n';
+import { problemCodeKey, type BnKey, type InterpolationValues, type Translator } from '@boro/i18n';
 import { expectedLabel } from '../exercise/answer';
 import { isServerGraded } from '../exercise/types';
 import { ApiError } from '../api/errors';
@@ -42,14 +36,12 @@ export function reviewFinished(index: number, playableCount: number): boolean {
 }
 
 /**
- * Counts and XP on this screen. Bangla numerals follow the locale itself.
- *
- * `04 §4.3` makes Bangla numerals a setting that defaults off, and that setting
- * has no screen yet. The brief asks for Bangla digits whenever the locale is `bn`,
- * so this passes `banglaNumerals` from the locale rather than from the setting.
+ * Counts and XP on this screen. Numerals follow the translator's setting, not
+ * the locale (AQ26, P48). Latin is what the provider passes until the learner
+ * chooses Bangla digits.
  */
-export function reviewCopy(key: BnKey, locale: Locale, values: InterpolationValues = {}): string {
-  return translate(key, values, { locale, banglaNumerals: locale === 'bn' });
+export function reviewCopy(copy: Translator, key: BnKey, values: InterpolationValues = {}): string {
+  return copy.t(key, values);
 }
 
 export interface AnswerOption {

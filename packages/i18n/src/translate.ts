@@ -50,12 +50,15 @@ export function translate(
 /** A translator bound to one locale and one numeral setting, for a render tree. */
 export interface Translator {
   readonly locale: Locale;
+  /** `04 §4.3`. Off unless the app passes the learner's setting. */
+  readonly banglaNumerals: boolean;
   readonly t: (key: BnKey, values?: InterpolationValues) => string;
 }
 
 export function createTranslator(locale: Locale, banglaNumerals = false): Translator {
   return {
     locale,
+    banglaNumerals,
     t: (key, values) => translate(key, values, { locale, banglaNumerals }),
   };
 }

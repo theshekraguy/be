@@ -6,13 +6,21 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { HapticsProvider, ThemeProvider, AudioProvider, detectLiteMode, useTheme } from '@boro/ui';
+import {
+  HapticsProvider,
+  LocaleProvider,
+  ThemeProvider,
+  AudioProvider,
+  detectLiteMode,
+  useTheme,
+} from '@boro/ui';
+import { DEFAULT_LOCALE } from '@boro/i18n';
 import { FONT_ASSETS } from '../src/fonts/fonts';
 import { apiConfig } from '../src/api/config';
 import { getSettings } from '../src/api/client';
 import { playClip, stopClip } from '../src/platform/audio';
 import { playHaptic } from '../src/platform/haptics';
-import { analytics, startAnalyticsSession } from '../src/analytics/analytics';
+import { analytics, setAnalyticsContext, startAnalyticsSession } from '../src/analytics/analytics';
 import { androidApiLevel, deviceInfo, liteChoice, themeChoice } from '../src/settings/device';
 import { SETTINGS_QUERY_KEY } from '../src/settings/state';
 
@@ -51,10 +59,11 @@ function Screens(): React.ReactElement {
 }
 
 /**
- * Theme and lite mode come from `GET /v1/me/settings`, the same cache the
- * settings screen writes, so a save changes the running app. Until that read
- * resolves they stay `system` and `auto`. Reduce motion is the OS flag
- * (AQ26): it is not one of the synced rows.
+ * Theme, lite mode, language and numerals come from `GET /v1/me/settings`, the
+ * same cache the settings screen writes, so a save changes the running app.
+ * Until that read resolves, theme and lite stay `system` and `auto`, the
+ * language is Bangla and numerals are Latin (`03 §14`). Reduce motion is the
+ * OS flag (AQ26): it is not one of the synced rows.
  *
  * `auto` uses the Android API level and OS reduce-motion. Memory, the low-RAM
  * flag and fps are not readable here; `deviceInfo` fills those as not low-end.
@@ -66,6 +75,13 @@ function ThemedApp(): React.ReactElement {
     retry: 1,
   });
   const device = useReadableDevice();
+  const locale = settings.data?.locale ?? DEFAULT_LOCALE;
+  const banglaNumerals = settings.data?.numerals === 'bengali';
+
+  useEffect(() => {
+    setAnalyticsContext({ locale });
+  }, [locale]);
+
   return (
     <ThemeProvider
       appearance={themeChoice(settings.data)}
@@ -74,7 +90,9 @@ function ThemedApp(): React.ReactElement {
     >
       <HapticsProvider play={playHaptic}>
         <AudioProvider play={playClip} stop={stopClip}>
-          <Screens />
+          <LocaleProvider locale={locale} banglaNumerals={banglaNumerals}>
+            <Screens />
+          </LocaleProvider>
         </AudioProvider>
       </HapticsProvider>
     </ThemeProvider>

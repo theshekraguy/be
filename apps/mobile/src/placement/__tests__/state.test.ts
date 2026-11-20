@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { PlacementAnswerRequest } from '@boro/schemas';
 import { ApiError } from '../../api/errors';
 import {
@@ -11,6 +12,10 @@ import {
   resultLabel,
   resumeItem,
 } from '../state';
+
+const bnDigits = createTranslator('bn', true);
+const bnLatin = createTranslator('bn', false);
+const en = createTranslator('en', false);
 
 const form = [
   { ordinal: 3, itemId: 'c' },
@@ -50,10 +55,12 @@ describe('progress', () => {
   });
 
   it('labels the place with Bangla digits and refuses a nonsense count', () => {
-    expect(progressLabel(3, 15)).toBe('৩/১৫');
-    expect(progressLabel(1, 1)).toBe('১/১');
-    expect(progressLabel(-1.8, Number.NaN)).toBe('০/০');
-    expect(progressLabel(Number.POSITIVE_INFINITY, 4)).toBe('০/৪');
+    expect(progressLabel(3, 15, bnDigits)).toBe('৩/১৫');
+    expect(progressLabel(1, 1, bnDigits)).toBe('১/১');
+    expect(progressLabel(-1.8, Number.NaN, bnDigits)).toBe('০/০');
+    expect(progressLabel(Number.POSITIVE_INFINITY, 4, bnDigits)).toBe('০/৪');
+    expect(progressLabel(3, 15, bnLatin)).toBe('3/15');
+    expect(progressLabel(3, 15, en)).toBe('3/15');
   });
 
   it('is a 0–1 fraction, empty until there is a real place, and full past the end', () => {
@@ -90,10 +97,12 @@ describe('resultLabel', () => {
     expect(bandLabelKey('beginner')).toBe('band.beginner');
     expect(bandLabelKey('medium')).toBe('band.medium');
     expect(bandLabelKey('advanced')).toBe('band.advanced');
-    expect(resultLabel('beginner', 1)).toBe('তুমি শুরুর ধাপ ১-এ আছ');
-    expect(resultLabel('medium', 3)).toBe('তুমি মাঝারি ধাপ ৩-এ আছ');
-    expect(resultLabel('advanced', 5)).toBe('তুমি উঁচু ধাপ ৫-এ আছ');
-    expect(resultLabel('beginner', Number.NaN)).toBe('তুমি শুরুর ধাপ ০-এ আছ');
+    expect(resultLabel('beginner', 1, bnDigits)).toBe('তুমি শুরুর ধাপ ১-এ আছ');
+    expect(resultLabel('medium', 3, bnDigits)).toBe('তুমি মাঝারি ধাপ ৩-এ আছ');
+    expect(resultLabel('advanced', 5, bnDigits)).toBe('তুমি উঁচু ধাপ ৫-এ আছ');
+    expect(resultLabel('beginner', Number.NaN, bnDigits)).toBe('তুমি শুরুর ধাপ ০-এ আছ');
+    expect(resultLabel('beginner', 1, bnLatin)).toBe('তুমি শুরুর ধাপ 1-এ আছ');
+    expect(resultLabel('medium', 3, en)).toBe('You are at Medium 3');
   });
 });
 

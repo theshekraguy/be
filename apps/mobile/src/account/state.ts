@@ -2,11 +2,11 @@
  * What the account screen decides. Pure: the screen renders and calls the API.
  *
  * The confirm word is the API's literal (`DeletionRequest.confirmText`). The
- * reason limit is the same schema's `.max(500)`. Counts go out through
- * `learnerCopy`, so a Bangla locale gets Bangla digits (P48).
+ * reason limit is the same schema's `.max(500)`. Counts go out through the
+ * translator the caller passes (AQ26, P48).
  */
 import { type DeletionRequest, type ExportBundle } from '@boro/schemas';
-import type { BnKey } from '@boro/i18n';
+import type { BnKey, Translator } from '@boro/i18n';
 import { isAuthRejection } from '../api/errors';
 import { learnerCopy } from '../copy';
 
@@ -44,9 +44,9 @@ export function deletionRequest(typed: string, reason: string): DeletionRequest 
   return { confirmText: DELETE_CONFIRM, reason: trimmed };
 }
 
-/** `{{count}} / {{max}}`, with Bangla digits when the locale is `bn`. */
-export function reasonCountLabel(reason: string): string {
-  return learnerCopy('account.reasonCount', { count: reason.length, max: REASON_MAX_CHARS });
+/** `{{count}} / {{max}}`, in the translator's numeral setting. */
+export function reasonCountLabel(reason: string, copy: Translator): string {
+  return learnerCopy(copy, 'account.reasonCount', { count: reason.length, max: REASON_MAX_CHARS });
 }
 
 /**
@@ -73,8 +73,8 @@ export interface ExportSectionLine {
 }
 
 /** In bundle order: progress, cards, journal, notes, certificates. */
-export function exportSections(): readonly ExportSectionLine[] {
-  return SECTION_KEYS.map((id) => ({ id, label: learnerCopy(id) }));
+export function exportSections(copy: Translator): readonly ExportSectionLine[] {
+  return SECTION_KEYS.map((id) => ({ id, label: learnerCopy(copy, id) }));
 }
 
 /** Pretty JSON for the share sheet. The screen must not log this — it is the bundle. */
@@ -88,11 +88,11 @@ export function exportByteLength(json: string): number {
 }
 
 /**
- * UTF-8 bytes, through `learnerCopy` so Bangla gets Bangla digits.
+ * UTF-8 bytes, through the translator so the numeral setting applies.
  *
  * TODO(spec): the brief asks for the bundle size and does not name the unit.
  * Bytes, rather than a rounded kilobyte figure, so a small file is not shown as 0.
  */
-export function exportSizeLabel(json: string): string {
-  return learnerCopy('account.exportSize', { bytes: exportByteLength(json) });
+export function exportSizeLabel(json: string, copy: Translator): string {
+  return learnerCopy(copy, 'account.exportSize', { bytes: exportByteLength(json) });
 }

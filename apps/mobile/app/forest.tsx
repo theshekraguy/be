@@ -13,9 +13,9 @@ import {
   Text,
   TextSkeleton,
   spaceAt,
+  useLocale,
   useTheme,
 } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
 import type { ForestResponse } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getForest } from '../src/api/client';
@@ -69,9 +69,10 @@ export default function ForestScreen(): React.ReactElement {
 
 function ForestList({ data }: { readonly data: ForestResponse }): React.ReactElement {
   const theme = useTheme();
-  const cards = useMemo(() => forestCards(data.trees), [data.trees]);
-  const score = forestScoreLabel(data.forestScore);
-  const words = maturedCountLabel(data.totalMaturedWords);
+  const copy = useLocale();
+  const cards = useMemo(() => forestCards(data.trees, copy), [data.trees, copy]);
+  const score = forestScoreLabel(data.forestScore, copy);
+  const words = maturedCountLabel(data.totalMaturedWords, copy);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
@@ -103,6 +104,7 @@ function ForestHeader({
   readonly score: string;
   readonly words: string;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Box paddingX={5} style={{ paddingTop: spaceAt(5), paddingBottom: spaceAt(4) }}>
       <Stack gap={3}>
@@ -117,6 +119,8 @@ function ForestHeader({
 }
 
 function TreeRow({ model }: { readonly model: TreeCardModel }): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   return (
     <View
       style={{
@@ -126,7 +130,7 @@ function TreeRow({ model }: { readonly model: TreeCardModel }): React.ReactEleme
       }}
     >
       <Link href={`/forest/${model.id}` as Href} asChild>
-        <Pressable accessibilityRole="link" accessibilityLabel={treeSummary(model)}>
+        <Pressable accessibilityRole="link" accessibilityLabel={treeSummary(model, copy)}>
           <Card>
             <Stack gap={2}>
               <Text token="title-s">{t(model.speciesKey)}</Text>
@@ -148,6 +152,7 @@ function TreeRow({ model }: { readonly model: TreeCardModel }): React.ReactEleme
 }
 
 function EmptyForest(): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Box paddingX={5}>
       <Text token="body-m">{t('forest.noTree')}</Text>
@@ -175,6 +180,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>

@@ -3,12 +3,12 @@
  *
  * Vigour is a word: thriving or resting. It is never a number, and the copy
  * never says the tree is dying (I4, `03 §7.6`). Counts and dates go through
- * `learnerCopy` / `learnerDate`, so Bangla gets Bangla digits (P48).
+ * the translator the caller passes (AQ26, P48).
  *
  * The journal filter only sees rows already loaded. The read has no forgotten
  * query — `TODO(api)` on `forgottenRows`.
  */
-import type { BnKey } from '@boro/i18n';
+import type { BnKey, Translator } from '@boro/i18n';
 import { C, MAX_STAGE } from '@boro/learning-engine';
 import type { TreeSpecies } from '@boro/schemas';
 import { layout, space, typography } from '@boro/tokens';
@@ -74,33 +74,37 @@ function atLeastZero(value: number): number {
 }
 
 /** `Stage n of 5`. The 5 is `MAX_STAGE`, not a literal in the screen. */
-export function stageLabel(stage: number): string {
-  return learnerCopy('forest.stageOf', { stage: atLeastZero(stage), total: MAX_STAGE });
+export function stageLabel(stage: number, copy: Translator): string {
+  return learnerCopy(copy, 'forest.stageOf', { stage: atLeastZero(stage), total: MAX_STAGE });
 }
 
-export function forestScoreLabel(score: number): string {
-  return learnerCopy('forest.score', { score: atLeastZero(score) });
+export function forestScoreLabel(score: number, copy: Translator): string {
+  return learnerCopy(copy, 'forest.score', { score: atLeastZero(score) });
 }
 
 /** A tree's journal length, or the forest's matured-word total. */
-export function maturedCountLabel(count: number): string {
-  return learnerCopy('forest.maturedWords', { count: atLeastZero(count) });
+export function maturedCountLabel(count: number, copy: Translator): string {
+  return learnerCopy(copy, 'forest.maturedWords', { count: atLeastZero(count) });
 }
 
 /**
  * `startedAt – completedAt`, or the growing word when the tree has no end.
  * The two facts are separate from sealed / active.
  */
-export function dateRangeLabel(startedAt: string, completedAt: string | null): string {
-  if (completedAt === null) return learnerCopy('forest.growing');
-  return learnerCopy('forest.dateRange', {
-    start: learnerDate(startedAt),
-    end: learnerDate(completedAt),
+export function dateRangeLabel(
+  startedAt: string,
+  completedAt: string | null,
+  copy: Translator,
+): string {
+  if (completedAt === null) return learnerCopy(copy, 'forest.growing');
+  return learnerCopy(copy, 'forest.dateRange', {
+    start: learnerDate(copy, startedAt),
+    end: learnerDate(copy, completedAt),
   });
 }
 
-export function learnedLabel(maturedAt: string): string {
-  return learnerCopy('forest.learned', { date: learnerDate(maturedAt) });
+export function learnedLabel(maturedAt: string, copy: Translator): string {
+  return learnerCopy(copy, 'forest.learned', { date: learnerDate(copy, maturedAt) });
 }
 
 export interface ForestTreeInput {
@@ -138,32 +142,32 @@ export function treesByOrdinal<T extends { readonly ordinal: number }>(trees: re
     .map((row) => row.tree);
 }
 
-export function treeCard(tree: ForestTreeInput): TreeCardModel {
+export function treeCard(tree: ForestTreeInput, copy: Translator): TreeCardModel {
   return {
     id: tree.id,
     speciesKey: SPECIES_KEY[tree.species],
-    stageLabel: stageLabel(tree.stage),
-    wordCountLabel: maturedCountLabel(tree.wordCount),
-    dateLabel: dateRangeLabel(tree.startedAt, tree.completedAt),
+    stageLabel: stageLabel(tree.stage, copy),
+    wordCountLabel: maturedCountLabel(tree.wordCount, copy),
+    dateLabel: dateRangeLabel(tree.startedAt, tree.completedAt, copy),
     statusKey: tree.sealed ? 'forest.status.sealed' : 'forest.status.active',
     vigourKey: vigourKey(tree.vigour),
   };
 }
 
 /** One card per tree, in `ordinal` order. GP and the vigour number are not on it. */
-export function forestCards(trees: readonly ForestTreeInput[]): TreeCardModel[] {
-  return treesByOrdinal(trees).map(treeCard);
+export function forestCards(trees: readonly ForestTreeInput[], copy: Translator): TreeCardModel[] {
+  return treesByOrdinal(trees).map((tree) => treeCard(tree, copy));
 }
 
 /** Spoken name of a card: the same lines the card shows, and no vigour figure. */
-export function treeSummary(model: TreeCardModel): string {
+export function treeSummary(model: TreeCardModel, copy: Translator): string {
   return [
-    learnerCopy(model.speciesKey),
+    learnerCopy(copy, model.speciesKey),
     model.stageLabel,
     model.wordCountLabel,
     model.dateLabel,
-    learnerCopy(model.statusKey),
-    learnerCopy(model.vigourKey),
+    learnerCopy(copy, model.statusKey),
+    learnerCopy(copy, model.vigourKey),
   ].join(', ');
 }
 

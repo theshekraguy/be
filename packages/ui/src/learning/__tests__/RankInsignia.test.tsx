@@ -161,15 +161,26 @@ describe('RankInsignia', () => {
     expect(circles(forced.container)).toHaveLength(0);
   });
 
-  it('speaks the rank with Bangla digits by default, and Latin digits in English', () => {
+  it('speaks the rank in the provider language, and Bangla digits only when numerals are on', () => {
     const bnRank = renderWithTheme(<RankInsignia rank={1} pips={3} size="sm" />);
-    expect(bnRank.getByRole('img').getAttribute('aria-label')).toBe('জাটকা, লেভেল ৩/৫');
+    expect(bnRank.getByRole('img').getAttribute('aria-label')).toBe('জাটকা, লেভেল 3/5');
 
-    const bnTop = renderWithTheme(<RankInsignia rank={4} pips={5} size="lg" />);
+    const digits = renderWithTheme(
+      <LocaleProvider locale="bn" banglaNumerals>
+        <RankInsignia rank={1} pips={3} size="sm" />
+      </LocaleProvider>,
+    );
+    expect(digits.getByRole('img').getAttribute('aria-label')).toBe('জাটকা, লেভেল ৩/৫');
+
+    const bnTop = renderWithTheme(
+      <LocaleProvider locale="bn" banglaNumerals>
+        <RankInsignia rank={4} pips={5} size="lg" />
+      </LocaleProvider>,
+    );
     expect(bnTop.getByRole('img').getAttribute('aria-label')).toBe('বড় ইলিশ, লেভেল ৫/৫');
 
     const en = renderWithTheme(
-      <LocaleProvider locale="en">
+      <LocaleProvider locale="en" banglaNumerals>
         <RankInsignia rank={1} pips={3} size="sm" />
       </LocaleProvider>,
     );

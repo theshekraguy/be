@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import type { UpdateSettingsRequest, UserSettings } from '@boro/schemas';
 import { learnerCopy } from '../../copy';
 import { presentSettings, SAVE_ERROR_KEY, SETTING_ROWS } from '../state';
@@ -35,7 +36,7 @@ describe('settings screen', () => {
       throw new Error('offline');
     });
     const fromGet = await api.getSettings();
-    const rows = presentSettings(fromGet);
+    const rows = presentSettings(fromGet, createTranslator('bn', true));
     expect(rows.map((row) => row.id)).toEqual([...SETTING_ROWS]);
     expect(rows.find((row) => row.id === 'theme')?.control).toMatchObject({
       kind: 'choice',
@@ -53,7 +54,10 @@ describe('settings screen', () => {
     expect(outcome.shownWhileSaving.theme).toBe(loaded.theme);
     expect(outcome.shownAfter).toBe(loaded);
     expect(outcome.errorKey).toBe(SAVE_ERROR_KEY);
-    expect(learnerCopy(outcome.errorKey ?? SAVE_ERROR_KEY)).toBe(learnerCopy('error.generic'));
+    const copy = createTranslator('bn', true);
+    expect(learnerCopy(copy, outcome.errorKey ?? SAVE_ERROR_KEY)).toBe(
+      learnerCopy(copy, 'error.generic'),
+    );
   });
 
   it('keeps the server settings after a one-field patch succeeds', async () => {

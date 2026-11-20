@@ -14,9 +14,10 @@ import {
   Text,
   TextSkeleton,
   Toast,
+  useLocale,
   useTheme,
 } from '@boro/ui';
-import { DEFAULT_LOCALE, problemCodeKey, translate as t } from '@boro/i18n';
+import { problemCodeKey } from '@boro/i18n';
 import type {
   CompleteSessionRequest,
   CompleteSessionResponse,
@@ -43,7 +44,7 @@ import {
   type MappedUnlock,
 } from '../../src/achievements/unlocks';
 import { apiConfig } from '../../src/api/config';
-import { learnerCopy } from '../../src/copy';
+import { learnerDate } from '../../src/copy';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
 import {
   answerRequest,
@@ -80,6 +81,7 @@ import { reviewErrorKey } from '../../src/review/session';
  * with the body across retries. They are never minted inside the mutation.
  */
 export default function LessonScreen(): React.ReactElement {
+  const { t } = useLocale();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   // One key and one body per screen visit, held across query retries: a retry is
@@ -399,6 +401,8 @@ function AnswerFeedback({
   readonly graded: SubmitAnswerResponse;
   readonly exercise: QueueItem['exercise'];
 }): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   const revealed = graded.correct ? null : expectedLabel(exercise, graded.expected);
   const due = graded.srsUpdate?.due;
   return (
@@ -415,7 +419,10 @@ function AnswerFeedback({
         ) : null}
         {due !== undefined ? (
           <Text token="body-m" color="text/secondary">
-            {`${t('review.nextDue')} · ${new Date(due).toLocaleString()}`}
+            {/* TODO(spec): the line used to append the device clock. The catalogue
+                has no time pattern, so this shows the calendar day in the
+                learner's locale and numeral setting. */}
+            {`${t('review.nextDue')} · ${learnerDate(copy, due)}`}
           </Text>
         ) : null}
       </Stack>
@@ -424,6 +431,8 @@ function AnswerFeedback({
 }
 
 function Results({ data }: { readonly data: CompleteSessionResponse }): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   const checkpoint = data.checkpoint;
   // Titles come from the same path query the map uses. Only a fail with repair
   // ids needs them; a pass, or a lesson that is not a checkpoint, does not fetch.
@@ -439,31 +448,29 @@ function Results({ data }: { readonly data: CompleteSessionResponse }): React.Re
     retry: 1,
   });
   const step = nextStep(data.nextSuggestion);
-  const view = checkpointView(checkpoint, path.data ?? null, DEFAULT_LOCALE);
+  const view = checkpointView(checkpoint, path.data ?? null, copy);
   const tree = data.tree;
   return (
     <Card>
       <Stack gap={3}>
         <Text token="title-m">{t('lesson.complete')}</Text>
         {view !== null ? <CheckpointBlock view={view} /> : null}
-        <Text token="body-l">{learnerCopy('lesson.xpEarned', { xp: data.xp.total })}</Text>
-        <Text token="body-l">{learnerCopy('lesson.pearlsEarned', { count: data.pearls })}</Text>
-        <Text token="body-l">
-          {learnerCopy('streak.days', { count: data.streak.currentLength })}
-        </Text>
+        <Text token="body-l">{t('lesson.xpEarned', { xp: data.xp.total })}</Text>
+        <Text token="body-l">{t('lesson.pearlsEarned', { count: data.pearls })}</Text>
+        <Text token="body-l">{t('streak.days', { count: data.streak.currentLength })}</Text>
         {tree !== null ? (
-          <Text token="body-l">{learnerCopy('lesson.gpEarned', { gp: tree.gpAwarded })}</Text>
+          <Text token="body-l">{t('lesson.gpEarned', { gp: tree.gpAwarded })}</Text>
         ) : null}
         {tree !== null && stageChanged(tree) ? (
           <Stack gap={2}>
             <Text token="body-l">{t('forest.stageUp')}</Text>
             <Text token="body-m" color="text/secondary">
-              {learnerCopy('a11y.treeStage', { stage: tree.stageAfter })}
+              {t('a11y.treeStage', { stage: tree.stageAfter })}
             </Text>
           </Stack>
         ) : null}
         <Text token="body-m" color="text/secondary">
-          {learnerCopy('lesson.dailyGoal', {
+          {t('lesson.dailyGoal', {
             earned: data.dailyGoal.earnedXp,
             target: data.dailyGoal.targetXp,
           })}
@@ -499,6 +506,7 @@ function CheckpointBlock({ view }: { readonly view: CheckpointView }): React.Rea
 }
 
 function OutOfHearts(): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>
@@ -510,6 +518,7 @@ function OutOfHearts(): React.ReactElement {
 }
 
 function HomeButton(): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Link href="/" asChild>
       <Button variant="slab" size="lg" label={t('lesson.goHome')} />
@@ -526,6 +535,7 @@ function ProblemCard({
   readonly onRetry: () => void;
   readonly home?: boolean;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>
@@ -594,13 +604,14 @@ function UnlockToasts({ ids }: { readonly ids: readonly string[] }): React.React
     setQueue((current) => advanceToast(current));
   }, []);
 
+  const { t } = useLocale();
   const current = queue.current;
   if (current === null) return null;
   const title = t(current.titleKey);
   return (
     <Toast
       key={current.id}
-      accessibilityLabel={learnerCopy('achievement.unlockedNamed', { title })}
+      accessibilityLabel={t('achievement.unlockedNamed', { title })}
       onDismiss={onDismiss}
     >
       <HStack gap={3} align="center">

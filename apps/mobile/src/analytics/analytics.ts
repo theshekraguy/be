@@ -10,7 +10,7 @@ import { randomUUID } from 'expo-crypto';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { BufferedSink, createEmitter, nullSink, type Emitter } from '@boro/analytics';
-import { DEFAULT_LOCALE, type Locale } from '@boro/i18n';
+import type { Locale } from '@boro/i18n';
 
 let sessionId: string | null = null;
 
@@ -24,8 +24,12 @@ export interface AnalyticsContext {
   readonly locale: Locale;
 }
 
-/** Overwritten as the learner signs in or changes language. */
-let context: AnalyticsContext = { userId: null, locale: DEFAULT_LOCALE };
+/**
+ * Overwritten as the learner signs in or changes language. `bn` is only the
+ * value until the root layout has read settings (`01 §9`); it is not a second
+ * locale store for copy.
+ */
+let context: AnalyticsContext = { userId: null, locale: 'bn' };
 
 export function setAnalyticsContext(next: Partial<AnalyticsContext>): void {
   context = { ...context, ...next };

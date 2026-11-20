@@ -14,9 +14,9 @@ import {
   Text,
   TextSkeleton,
   spaceAt,
+  useLocale,
   useTheme,
 } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
 import type { JournalEntry } from '@boro/schemas';
 import { apiConfig } from '../../src/api/config';
 import { getJournal } from '../../src/api/client';
@@ -49,6 +49,7 @@ const LOAD_MORE_AT = 0.5;
  * no word card on this screen.
  */
 export default function JournalScreen(): React.ReactElement {
+  const { t } = useLocale();
   const params = useLocalSearchParams<{ treeId: string | string[] }>();
   const treeId = singleParam(params.treeId);
   const journal = useInfiniteQuery({
@@ -133,6 +134,7 @@ function JournalList({
   readonly fetchNextPage: () => void;
 }): React.ReactElement {
   const theme = useTheme();
+  const { t } = useLocale();
   const [onlyForgotten, setOnlyForgotten] = useState(false);
   const onToggle = useCallback(() => {
     setOnlyForgotten((value) => !value);
@@ -189,6 +191,8 @@ function renderJournalRow({ item }: { readonly item: JournalEntry }): React.Reac
 }
 
 function JournalRow({ entry }: { readonly entry: JournalEntry }): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   return (
     <View style={{ paddingBottom: spaceAt(3), minHeight: journalRowEstimate(entry.forgotten) }}>
       {/* A tap does nothing. The word card is a later task. */}
@@ -198,7 +202,7 @@ function JournalRow({ entry }: { readonly entry: JournalEntry }): React.ReactEle
           {/* glossBn is Bangla, so Text takes lineHeightBn (CLAUDE.md §8). */}
           <Text token="body-m">{entry.glossBn}</Text>
           <Text token="body-s" color="text/secondary">
-            {learnedLabel(entry.maturedAt)}
+            {learnedLabel(entry.maturedAt, copy)}
           </Text>
           {entry.forgotten ? (
             <Text token="label-s" color="brand/text">
@@ -218,6 +222,7 @@ function ForgottenToggle({
   readonly on: boolean;
   readonly onToggle: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -243,10 +248,12 @@ function ForgottenToggle({
 
 /** Filter is on and nothing loaded matches. A line, not an error. */
 function ForgottenNone(): React.ReactElement {
+  const { t } = useLocale();
   return <Text token="body-m">{t('forest.forgottenNone')}</Text>;
 }
 
 function EmptyJournal(): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Text token="body-m">{t('forest.journalEmpty')}</Text>
@@ -274,6 +281,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>

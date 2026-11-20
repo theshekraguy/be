@@ -3,8 +3,7 @@ import { ScrollView } from 'react-native';
 import { Link } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { typography } from '@boro/tokens';
-import { Box, Button, Card, Icon, Stack, Text, TextSkeleton, useTheme } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
+import { Box, Button, Card, Icon, Stack, Text, TextSkeleton, useLocale, useTheme } from '@boro/ui';
 import type {
   MistakeAnswerResponse,
   QueueItem,
@@ -51,6 +50,7 @@ type RetryGrade =
   { readonly kind: 'graded'; readonly body: MistakeAnswerResponse } | { readonly kind: 'skipped' };
 
 export default function MistakeRetryScreen(): React.ReactElement {
+  const { t, locale } = useLocale();
   const queryClient = useQueryClient();
   const retry = useQuery({
     queryKey: MISTAKES_RETRY_KEY,
@@ -218,7 +218,7 @@ export default function MistakeRetryScreen(): React.ReactElement {
       </Text>
       <Card>
         <Stack gap={4}>
-          <Text token="title-m">{item.exercise.prompt.bn}</Text>
+          <Text token="title-m">{item.exercise.prompt[locale]}</Text>
           <ExerciseBody
             key={itemId ?? item.itemId}
             exercise={item.exercise}
@@ -271,16 +271,19 @@ export default function MistakeRetryScreen(): React.ReactElement {
 }
 
 function Summary({ walk }: { readonly walk: RetryWalk }): React.ReactElement {
+  const copy = useLocale();
   const summary = retrySummary(walk);
   return (
     <Card>
       <Stack gap={3}>
-        <Text token="body-l">{learnerCopy('mistakes.answered', { count: summary.answered })}</Text>
-        <Text token="body-m">
-          {learnerCopy('mistakes.correctCount', { count: summary.correct })}
+        <Text token="body-l">
+          {learnerCopy(copy, 'mistakes.answered', { count: summary.answered })}
         </Text>
         <Text token="body-m">
-          {learnerCopy('mistakes.clearedCount', { count: summary.cleared })}
+          {learnerCopy(copy, 'mistakes.correctCount', { count: summary.correct })}
+        </Text>
+        <Text token="body-m">
+          {learnerCopy(copy, 'mistakes.clearedCount', { count: summary.cleared })}
         </Text>
         <BackToLedger />
       </Stack>
@@ -289,10 +292,11 @@ function Summary({ walk }: { readonly walk: RetryWalk }): React.ReactElement {
 }
 
 function EmptySet(): React.ReactElement {
+  const copy = useLocale();
   return (
     <Card>
       <Stack gap={3}>
-        <Text token="body-m">{mistakeEmptyCopy()}</Text>
+        <Text token="body-m">{mistakeEmptyCopy(copy)}</Text>
         <BackToLedger />
       </Stack>
     </Card>
@@ -300,6 +304,7 @@ function EmptySet(): React.ReactElement {
 }
 
 function BackToLedger(): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Link href="/mistakes" replace asChild>
       <Button size="lg" label={t('mistakes.back')} />
@@ -338,6 +343,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>

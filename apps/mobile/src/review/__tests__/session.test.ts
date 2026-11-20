@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { ApiError } from '../../api/errors';
 import {
   expectedAnswerLabel,
@@ -78,17 +79,20 @@ describe('review progress', () => {
 });
 
 describe('reviewCopy', () => {
-  it("renders today's set in Bangla numerals when the locale is bn (07 §2.6)", () => {
-    expect(reviewCopy('review.todaysSet', 'bn', { count: 30 })).toBe('আজকের ৩০টা');
+  const bnDigits = createTranslator('bn', true);
+  const bnLatin = createTranslator('bn', false);
+  const en = createTranslator('en', false);
+
+  it('renders counts in Bangla digits only when the translator asks for them', () => {
+    expect(reviewCopy(bnDigits, 'review.todaysSet', { count: 30 })).toBe('আজকের ৩০টা');
+    expect(reviewCopy(bnLatin, 'review.todaysSet', { count: 30 })).toBe('আজকের 30টা');
+    expect(reviewCopy(en, 'review.todaysSet', { count: 30 })).toBe("Today's 30");
   });
 
-  it("renders today's set in Latin digits when the locale is en", () => {
-    expect(reviewCopy('review.todaysSet', 'en', { count: 30 })).toBe("Today's 30");
-  });
-
-  it("renders the session XP in the locale's digits", () => {
-    expect(reviewCopy('review.sessionXp', 'bn', { xp: 12 })).toBe('এই সেশনে ১২ XP');
-    expect(reviewCopy('review.sessionXp', 'en', { xp: 12 })).toBe('12 XP this session');
+  it('renders the session XP from the translator, not from the locale alone', () => {
+    expect(reviewCopy(bnDigits, 'review.sessionXp', { xp: 12 })).toBe('এই সেশনে ১২ XP');
+    expect(reviewCopy(bnLatin, 'review.sessionXp', { xp: 12 })).toBe('এই সেশনে 12 XP');
+    expect(reviewCopy(en, 'review.sessionXp', { xp: 12 })).toBe('12 XP this session');
   });
 });
 

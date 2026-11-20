@@ -301,7 +301,7 @@ export const en: Record<BnKey, string> = {
 
   // ── a11y ────────────────────────────────────────────────────────────────────
   'a11y.heartsRemaining': '{{count}} hearts remaining',
-  'a11y.rank': '{{rank}}, level {{pips}} of 5',
+  'a11y.rank': '{{rank}}, level {{pips}} of {{total}}',
   'a11y.treeStage': 'Tree at stage {{stage}}',
   'a11y.playAudio': 'Play the word',
   'a11y.recordAnswer': 'Say your answer',

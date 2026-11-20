@@ -15,15 +15,14 @@ import {
   Text,
   TextSkeleton,
   spaceAt,
+  useLocale,
   useTheme,
 } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
 import type { Achievement } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getAchievements } from '../src/api/client';
 import { achievementStatusText, displayOrder } from '../src/achievements/order';
 import { achievementTextKey } from '../src/achievements/unlocks';
-import { learnerCopy } from '../src/copy';
 import { sectionBroken, sectionPending } from '../src/home/state';
 import { reviewErrorKey } from '../src/review/session';
 
@@ -91,6 +90,7 @@ function renderAchievement({ item }: { readonly item: Achievement }): React.Reac
 }
 
 function Header(): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Box paddingY={2}>
       <Text token="title-m" accessibilityRole="header">
@@ -105,12 +105,13 @@ function RowGap(): React.ReactElement {
 }
 
 function AchievementCell({ item }: { readonly item: Achievement }): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   const titleKey = achievementTextKey(item.key, 'title');
   const descKey = achievementTextKey(item.key, 'desc');
-  const status = achievementStatusText(item.unlockedAt);
+  const status = achievementStatusText(item.unlockedAt, copy);
   const title = titleKey === null ? status : t(titleKey);
-  const label =
-    titleKey === null ? status : learnerCopy('achievement.badgeLabel', { title, status });
+  const label = titleKey === null ? status : t('achievement.badgeLabel', { title, status });
   return (
     <Stack gap={2} align="center" style={{ flex: 1 }}>
       <AchievementBadge
@@ -153,6 +154,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { MISTAKE_LEDGER } from '@boro/learning-engine';
 import { ApiError } from '../../api/errors';
 import {
@@ -16,25 +17,42 @@ import {
 } from '../state';
 
 describe('mistakeProgressLabel', () => {
+  const bnDigits = createTranslator('bn', true);
+  const bnLatin = createTranslator('bn', false);
+  const en = createTranslator('en', false);
+
   it('counts against the engine constant, in Bangla digits', () => {
     expect(MISTAKE_LEDGER.resolveAfterCorrects).toBe(2);
-    expect(mistakeProgressLabel(0)).toBe('০ / ২ দিন');
-    expect(mistakeProgressLabel(1)).toBe('১ / ২ দিন');
+    expect(mistakeProgressLabel(0, bnDigits)).toBe('০ / ২ দিন');
+    expect(mistakeProgressLabel(1, bnDigits)).toBe('১ / ২ দিন');
   });
 
   it('drops a negative, a fraction, or a non-number down to a whole zero', () => {
-    expect(mistakeProgressLabel(-1)).toBe('০ / ২ দিন');
-    expect(mistakeProgressLabel(1.9)).toBe('১ / ২ দিন');
-    expect(mistakeProgressLabel(Number.NaN)).toBe('০ / ২ দিন');
-    expect(mistakeProgressLabel(Number.POSITIVE_INFINITY)).toBe('০ / ২ দিন');
+    expect(mistakeProgressLabel(-1, bnDigits)).toBe('০ / ২ দিন');
+    expect(mistakeProgressLabel(1.9, bnDigits)).toBe('১ / ২ দিন');
+    expect(mistakeProgressLabel(Number.NaN, bnDigits)).toBe('০ / ২ দিন');
+    expect(mistakeProgressLabel(Number.POSITIVE_INFINITY, bnDigits)).toBe('০ / ২ দিন');
+  });
+
+  it('uses Latin digits in Bangla, and English when asked', () => {
+    expect(mistakeProgressLabel(1, bnLatin)).toBe('1 / 2 দিন');
+    expect(mistakeProgressLabel(1, en)).toBe('1 / 2 days');
   });
 });
 
 describe('mistakeEmptyCopy', () => {
+  const bnDigits = createTranslator('bn', true);
+  const bnLatin = createTranslator('bn', false);
+  const en = createTranslator('en', false);
+
   it('says mistakes leave after the same number of different days', () => {
-    expect(mistakeEmptyCopy()).toBe(
+    expect(mistakeEmptyCopy(bnDigits)).toBe(
       'ভুল এখানে জমা হয়। ২টা আলাদা দিনে ঠিক করলে সেটা খাতা থেকে চলে যায়',
     );
+    expect(mistakeEmptyCopy(bnLatin)).toBe(
+      'ভুল এখানে জমা হয়। 2টা আলাদা দিনে ঠিক করলে সেটা খাতা থেকে চলে যায়',
+    );
+    expect(mistakeEmptyCopy(en)).toContain('2');
   });
 });
 

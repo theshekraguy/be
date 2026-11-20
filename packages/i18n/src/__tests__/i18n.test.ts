@@ -210,7 +210,11 @@ describe('translate', () => {
   it('binds a translator to one locale and setting', () => {
     const t = createTranslator('bn', true);
     expect(t.locale).toBe('bn');
+    expect(t.banglaNumerals).toBe(true);
     expect(t.t('streak.days', { count: 30 })).toContain('৩০');
+    const latin = createTranslator('bn');
+    expect(latin.banglaNumerals).toBe(false);
+    expect(latin.t('streak.days', { count: 30 })).toContain('30');
   });
 });
 

@@ -2,11 +2,11 @@
  * The unit map, as a flat list. Pure: the screen renders the rows and scrolls.
  *
  * Teaching order is the order `GET /v1/learn/path` already returns (P60). A lesson
- * finished at least once is done; `current` and `locked` are not. Counts go out
- * through `learnerCopy`, so a Bangla locale gets Bangla digits (P48).
+ * finished at least once is done; `current` and `locked` are not. Counts and
+ * fallback titles go out through the translator the caller passes (AQ26, P48).
  */
 import type { PathNodeStatus } from '@boro/schemas';
-import { DEFAULT_LOCALE } from '@boro/i18n';
+import type { Translator } from '@boro/i18n';
 import { space, typography } from '@boro/tokens';
 import { learnerCopy } from '../copy';
 
@@ -111,17 +111,21 @@ function unitHeading(
   title: { readonly bn: string; readonly en: string } | null,
   ordinal: number,
   index: number,
+  copy: Translator,
 ): string {
-  if (title !== null) return title[DEFAULT_LOCALE];
-  return learnerCopy('path.unit', { n: unitNumber(ordinal, index) });
+  if (title !== null) return title[copy.locale];
+  return learnerCopy(copy, 'path.unit', { n: unitNumber(ordinal, index) });
 }
 
-function lessonTitle(title: { readonly bn: string; readonly en: string } | null): string | null {
+function lessonTitle(
+  title: { readonly bn: string; readonly en: string } | null,
+  copy: Translator,
+): string | null {
   if (title === null) return null;
-  return title[DEFAULT_LOCALE];
+  return title[copy.locale];
 }
 
-export function pathRows(units: readonly PathUnitSource[]): PathRow[] {
+export function pathRows(units: readonly PathUnitSource[], copy: Translator): PathRow[] {
   const rows: PathRow[] = [];
   let lessonIndex = 0;
   for (const [index, unit] of units.entries()) {
@@ -131,8 +135,8 @@ export function pathRows(units: readonly PathUnitSource[]): PathRow[] {
       key: `unit:${unit.id}`,
       unitId: unit.id,
       cefr: unit.cefr,
-      heading: unitHeading(unit.title, unit.ordinal, index),
-      doneLabel: learnerCopy('path.done', counts),
+      heading: unitHeading(unit.title, unit.ordinal, index, copy),
+      doneLabel: learnerCopy(copy, 'path.done', counts),
     });
     for (const lesson of unit.lessons) {
       rows.push({
@@ -140,7 +144,7 @@ export function pathRows(units: readonly PathUnitSource[]): PathRow[] {
         key: `lesson:${lesson.id}`,
         lessonId: lesson.id,
         status: lesson.status,
-        title: lessonTitle(lesson.title),
+        title: lessonTitle(lesson.title, copy),
         lessonIndex,
       });
       lessonIndex += 1;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { layout, space, typography } from '@boro/tokens';
 import {
   FOREST_QUERY_KEY,
@@ -6,23 +7,56 @@ import {
   JOURNAL_ROW_TAG_ESTIMATE,
   TREE_CARD_ESTIMATE,
   VIGOUR_THRIVING_AT,
-  dateRangeLabel,
-  forestCards,
-  forestScoreLabel,
+  dateRangeLabel as dateRangeOf,
+  forestCards as forestCardsOf,
+  forestScoreLabel as forestScoreOf,
   forgottenRows,
   journalEntries,
   journalQueryKey,
   journalRowEstimate,
-  learnedLabel,
-  maturedCountLabel,
+  learnedLabel as learnedOf,
+  maturedCountLabel as maturedOf,
   singleParam,
-  stageLabel,
-  treeSummary,
+  stageLabel as stageOf,
+  treeSummary as treeSummaryOf,
   treesByOrdinal,
   vigourKey,
   vigourWord,
   type ForestTreeInput,
+  type TreeCardModel,
 } from '../view';
+
+const bnDigits = createTranslator('bn', true);
+const bnLatin = createTranslator('bn', false);
+const en = createTranslator('en', false);
+
+function stageLabel(stage: number): string {
+  return stageOf(stage, bnDigits);
+}
+
+function forestScoreLabel(score: number): string {
+  return forestScoreOf(score, bnDigits);
+}
+
+function maturedCountLabel(count: number): string {
+  return maturedOf(count, bnDigits);
+}
+
+function dateRangeLabel(startedAt: string, completedAt: string | null): string {
+  return dateRangeOf(startedAt, completedAt, bnDigits);
+}
+
+function learnedLabel(maturedAt: string): string {
+  return learnedOf(maturedAt, bnDigits);
+}
+
+function forestCards(trees: readonly ForestTreeInput[]): TreeCardModel[] {
+  return forestCardsOf(trees, bnDigits);
+}
+
+function treeSummary(model: TreeCardModel): string {
+  return treeSummaryOf(model, bnDigits);
+}
 
 const body = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 const small = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
@@ -85,6 +119,19 @@ describe('labels use Bangla digits and never a negative', () => {
 
   it('says when the word was learned', () => {
     expect(learnedLabel('2026-03-22T18:30:00.000Z')).toBe('শেখা ২২ মার্চ ২০২৬');
+  });
+
+  it('follows the translator for language and numerals', () => {
+    expect(stageOf(2, bnLatin)).toBe('ধাপ 2 / 5');
+    expect(stageOf(2, en)).toBe('Stage 2 of 5');
+    expect(forestScoreOf(14, en)).toBe('Forest score 14');
+    expect(dateRangeOf('2026-03-22T18:00:00.000Z', '2026-05-05T00:00:00.000Z', bnLatin)).toBe(
+      '22 মার্চ 2026 থেকে 5 মে 2026',
+    );
+    expect(dateRangeOf('2026-03-22T18:00:00.000Z', '2026-05-05T00:00:00.000Z', en)).toBe(
+      '22 Mar 2026 to 5 May 2026',
+    );
+    expect(learnedOf('2026-03-22T18:30:00.000Z', en)).toBe('Learned 22 Mar 2026');
   });
 });
 

@@ -14,7 +14,6 @@ import {
   useLocale,
   useTheme,
 } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
 import type { PlacementAnswerRequest, PlacementResult, SubmittedAnswer } from '@boro/schemas';
 import { answerPlacement, startPlacement } from '../src/api/client';
 import { apiConfig } from '../src/api/config';
@@ -50,7 +49,8 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
 export default function PlacementScreen(): React.ReactElement {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { locale } = useLocale();
+  const copy = useLocale();
+  const { t, locale } = copy;
 
   const start = useMutation({
     mutationFn: () => startPlacement(apiConfig()),
@@ -251,7 +251,7 @@ export default function PlacementScreen(): React.ReactElement {
       <Stack gap={5}>
         {position !== null ? (
           <ProgressMeter
-            label={progressLabel(position.current, position.total)}
+            label={progressLabel(position.current, position.total, copy)}
             fraction={progressFraction(position.current, position.total)}
             current={position.current}
             total={position.total}
@@ -288,6 +288,7 @@ export default function PlacementScreen(): React.ReactElement {
 }
 
 function IntroCopy(): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Stack gap={3}>
       <Text token="title-m" accessibilityRole="header">
@@ -305,13 +306,15 @@ function ResultCard({
   readonly result: PlacementResult;
   readonly onHome: () => void;
 }): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   return (
     <Card>
       <Stack gap={3}>
         <Text token="title-m" accessibilityRole="header">
           {t('placement.resultHeading')}
         </Text>
-        <Text token="body-l">{resultLabel(result.band, result.subLevel)}</Text>
+        <Text token="body-l">{resultLabel(result.band, result.subLevel, copy)}</Text>
         {result.hitCeiling ? (
           <Text token="body-m" color="text/secondary">
             {t('placement.hitCeiling')}
@@ -399,6 +402,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Stack gap={3}>
       <Text token="body-m">{t(reviewErrorKey(error))}</Text>

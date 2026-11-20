@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { achievementStatusText, displayOrder } from '../order';
 
 describe('displayOrder', () => {
@@ -41,8 +42,15 @@ describe('displayOrder', () => {
 });
 
 describe('achievementStatusText', () => {
-  it('says locked, or the Bangla date', () => {
-    expect(achievementStatusText(null)).toBe('এখনো লক');
-    expect(achievementStatusText('2026-11-11T18:30:00.000Z')).toBe('১১ নভেম্বর ২০২৬');
+  const bnDigits = createTranslator('bn', true);
+  const bnLatin = createTranslator('bn', false);
+  const en = createTranslator('en', false);
+
+  it('says locked, or the date in the translator locale and numerals', () => {
+    expect(achievementStatusText(null, bnDigits)).toBe('এখনো লক');
+    expect(achievementStatusText('2026-11-11T18:30:00.000Z', bnDigits)).toBe('১১ নভেম্বর ২০২৬');
+    expect(achievementStatusText('2026-11-11T18:30:00.000Z', bnLatin)).toBe('11 নভেম্বর 2026');
+    expect(achievementStatusText(null, en)).toBe('Locked');
+    expect(achievementStatusText('2026-11-11T18:30:00.000Z', en)).toBe('11 Nov 2026');
   });
 });

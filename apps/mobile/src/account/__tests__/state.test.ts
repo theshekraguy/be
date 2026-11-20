@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { DeletionRequest, type ExportBundle } from '@boro/schemas';
 import { ApiError } from '../../api/errors';
 import { learnerCopy } from '../../copy';
@@ -72,9 +73,15 @@ describe('deletionRequest', () => {
 });
 
 describe('reasonCountLabel', () => {
-  it('counts characters against the limit, in Bangla digits', () => {
-    expect(reasonCountLabel('')).toBe('০ / ৫০০ অক্ষর');
-    expect(reasonCountLabel('abcd')).toBe('৪ / ৫০০ অক্ষর');
+  const bnDigits = createTranslator('bn', true);
+  const bnLatin = createTranslator('bn', false);
+  const en = createTranslator('en', false);
+
+  it('counts characters against the limit, in the translator numeral setting', () => {
+    expect(reasonCountLabel('', bnDigits)).toBe('০ / ৫০০ অক্ষর');
+    expect(reasonCountLabel('abcd', bnDigits)).toBe('৪ / ৫০০ অক্ষর');
+    expect(reasonCountLabel('abcd', bnLatin)).toBe('4 / 500 অক্ষর');
+    expect(reasonCountLabel('abcd', en)).toBe('4 / 500 characters');
   });
 });
 
@@ -88,22 +95,26 @@ describe('deleteAlreadyGone', () => {
 });
 
 describe('export', () => {
-  it('lists the five bundle sections, in order, in Bangla', () => {
-    expect(exportSections().map((section) => section.id)).toEqual([
+  const bnDigits = createTranslator('bn', true);
+  const en = createTranslator('en', false);
+
+  it('lists the five bundle sections, in order, in the translator language', () => {
+    expect(exportSections(bnDigits).map((section) => section.id)).toEqual([
       'account.section.progress',
       'account.section.cards',
       'account.section.journal',
       'account.section.notes',
       'account.section.certificates',
     ]);
-    expect(exportSections().map((section) => section.label)).toEqual([
-      learnerCopy('account.section.progress'),
-      learnerCopy('account.section.cards'),
-      learnerCopy('account.section.journal'),
-      learnerCopy('account.section.notes'),
-      learnerCopy('account.section.certificates'),
+    expect(exportSections(bnDigits).map((section) => section.label)).toEqual([
+      learnerCopy(bnDigits, 'account.section.progress'),
+      learnerCopy(bnDigits, 'account.section.cards'),
+      learnerCopy(bnDigits, 'account.section.journal'),
+      learnerCopy(bnDigits, 'account.section.notes'),
+      learnerCopy(bnDigits, 'account.section.certificates'),
     ]);
-    expect(exportSections()[0]?.label).toContain('অগ্রগতি');
+    expect(exportSections(bnDigits)[0]?.label).toContain('অগ্রগতি');
+    expect(exportSections(en)[0]?.label).toContain('Progress');
   });
 
   it('pretty-prints the bundle and labels its UTF-8 size', () => {
@@ -112,9 +123,10 @@ describe('export', () => {
     expect(json).toContain('\n');
     expect(exportByteLength('a')).toBe(1);
     expect(exportByteLength('ক')).toBe(3);
-    expect(exportSizeLabel('x')).toBe('আকার ১ বাইট');
-    expect(exportSizeLabel(json)).toBe(
-      learnerCopy('account.exportSize', { bytes: exportByteLength(json) }),
+    expect(exportSizeLabel('x', bnDigits)).toBe('আকার ১ বাইট');
+    expect(exportSizeLabel('x', createTranslator('bn', false))).toBe('আকার 1 বাইট');
+    expect(exportSizeLabel(json, bnDigits)).toBe(
+      learnerCopy(bnDigits, 'account.exportSize', { bytes: exportByteLength(json) }),
     );
   });
 });

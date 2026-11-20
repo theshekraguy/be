@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { DailyGoal, UpdateSettingsRequest, type UserSettings } from '@boro/schemas';
 import { dailyGoalXp } from '@boro/learning-engine';
 import { learnerCopy } from '../../copy';
@@ -16,6 +17,10 @@ import {
   settleSave,
   type SettingsChange,
 } from '../state';
+
+const bnDigits = createTranslator('bn', true);
+const bnLatin = createTranslator('bn', false);
+const en = createTranslator('en', false);
 
 const fixture = {
   locale: 'bn',
@@ -46,7 +51,7 @@ const changes = [
 describe('option lists', () => {
   it('lists every row in the brief order, with the XP target on each goal', () => {
     expect(SETTINGS_QUERY_KEY).toEqual(['me', 'settings']);
-    const rows = presentSettings(fixture);
+    const rows = presentSettings(fixture, bnDigits);
     expect(rows.map((row) => row.id)).toEqual([...SETTING_ROWS]);
 
     const goal = rows[0];
@@ -56,6 +61,7 @@ describe('option lists', () => {
     expect(goal.control.options.map((option) => option.label)).toEqual(
       DailyGoal.options.map((option) =>
         learnerCopy(
+          bnDigits,
           option === 'casual'
             ? 'settings.goal.casual'
             : option === 'regular'
@@ -70,18 +76,36 @@ describe('option lists', () => {
     expect(goal.control.options.find((option) => option.value === 'regular')?.label).toContain(
       '৫০',
     );
+    const latin = presentSettings(fixture, bnLatin);
+    const latinGoal = latin[0];
+    if (latinGoal?.control.kind === 'choice') {
+      expect(
+        latinGoal.control.options.find((option) => option.value === 'regular')?.label,
+      ).toContain('50');
+    }
+    const english = presentSettings(fixture, en);
+    expect(english[english.length - 1]?.title).toBe(learnerCopy(en, 'account.entry'));
+    const englishGoal = english[0];
+    if (englishGoal?.control.kind === 'choice') {
+      expect(
+        englishGoal.control.options.find((option) => option.value === 'casual')?.label,
+      ).toContain('Casual');
+    }
     expect(goal.control.options.find((option) => option.selected)?.value).toBe('regular');
 
     const account = rows[rows.length - 1];
     expect(account).toEqual({
       id: 'account',
-      title: learnerCopy('account.entry'),
+      title: learnerCopy(bnDigits, 'account.entry'),
       control: { kind: 'link' },
     });
   });
 
   it('selects nothing for a daily goal that is none of the four', () => {
-    const rows = presentSettings({ ...fixture, dailyGoal: null, haptics: false, theme: 'dark' });
+    const rows = presentSettings(
+      { ...fixture, dailyGoal: null, haptics: false, theme: 'dark' },
+      bnDigits,
+    );
     const goal = rows.find((row) => row.id === 'dailyGoal');
     const theme = rows.find((row) => row.id === 'theme');
     const haptics = rows.find((row) => row.id === 'haptics');
@@ -147,7 +171,7 @@ describe('one-field patch and rollback', () => {
     const failed = settleSave(save, { ok: false });
     expect(failed.settings).toBe(fixture);
     expect(failed.errorKey).toBe(SAVE_ERROR_KEY);
-    expect(learnerCopy(SAVE_ERROR_KEY)).toBe(learnerCopy('error.generic'));
+    expect(learnerCopy(bnDigits, SAVE_ERROR_KEY)).toBe(learnerCopy(bnDigits, 'error.generic'));
 
     const server = { ...fixture, theme: 'dark' as const, liteMode: 'on' as const };
     const ok = settleSave(save, { ok: true, settings: server });

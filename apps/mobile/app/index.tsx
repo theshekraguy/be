@@ -19,9 +19,9 @@ import {
   Text,
   TextSkeleton,
   spaceAt,
+  useLocale,
   useTheme,
 } from '@boro/ui';
-import { translate as t } from '@boro/i18n';
 import type {
   ClaimChestRequest,
   ClaimChestResponse,
@@ -39,7 +39,6 @@ import {
   newIdempotencyKey,
   type ApiError,
 } from '../src/api/client';
-import { learnerCopy } from '../src/copy';
 import { FOREST_QUERY_KEY } from '../src/forest/view';
 import {
   activeTree,
@@ -81,6 +80,7 @@ const PERCENT = 100;
  * A failed `/v1/me` is not: they can onboard later, and lessons stay reachable.
  */
 export default function Home(): React.ReactElement {
+  const { t } = useLocale();
   const tzOffsetMinutes = -new Date().getTimezoneOffset();
 
   const me = useQuery({
@@ -288,7 +288,8 @@ function QuerySlot<T>({
 }
 
 function DayHeader({ progress }: { readonly progress: ProgressResponse }): React.ReactElement {
-  const goalLabel = learnerCopy('lesson.dailyGoal', {
+  const { t } = useLocale();
+  const goalLabel = t('lesson.dailyGoal', {
     earned: progress.today.xp,
     target: progress.today.goalXp,
   });
@@ -298,9 +299,7 @@ function DayHeader({ progress }: { readonly progress: ProgressResponse }): React
       <Stack gap={1} grow>
         <HStack gap={2} align="center">
           <Icon name="flame" color={streakFlame(progress.streak.extendedToday)} />
-          <Text token="title-s">
-            {learnerCopy('streak.days', { count: progress.streak.currentLength })}
-          </Text>
+          <Text token="title-s">{t('streak.days', { count: progress.streak.currentLength })}</Text>
         </HStack>
         {showStreakHint(progress.streak.extendedToday) ? (
           <Text token="body-s" color="text/tertiary">
@@ -328,6 +327,7 @@ function ContinueCard({
 }: {
   readonly nextLessonId: string | null;
 }): React.ReactElement {
+  const { t } = useLocale();
   const state = continueState(nextLessonId);
   return (
     <Card>
@@ -351,6 +351,7 @@ function ContinueCard({
 }
 
 function DueCard({ count }: { readonly count: number }): React.ReactElement {
+  const { t } = useLocale();
   const state = dueState(count);
   return (
     <Card>
@@ -362,7 +363,7 @@ function DueCard({ count }: { readonly count: number }): React.ReactElement {
           </Text>
         ) : (
           <>
-            <Text token="body-m">{learnerCopy('home.dueCount', { count: state.count })}</Text>
+            <Text token="body-m">{t('home.dueCount', { count: state.count })}</Text>
             <Link href="/review" asChild>
               <Button variant="secondary" size="lg" label={t('nav.review')} />
             </Link>
@@ -379,6 +380,7 @@ function DueCard({ count }: { readonly count: number }): React.ReactElement {
 
 /** Tap opens `/forest`. The read is `FOREST_QUERY_KEY`, shared with that screen. */
 function TreeCard({ forest }: { readonly forest: ForestResponse }): React.ReactElement {
+  const { t } = useLocale();
   const tree = activeTree(forest);
   if (tree === null) {
     return (
@@ -398,15 +400,13 @@ function TreeCard({ forest }: { readonly forest: ForestResponse }): React.ReactE
           <Stack gap={3}>
             <Text token="title-s">{t(tree.speciesKey)}</Text>
             <Text token="body-m" color="text/secondary">
-              {learnerCopy('forest.stageLabel', { stage: tree.stage })}
+              {t('forest.stageLabel', { stage: tree.stage })}
             </Text>
             <FractionBar
               fraction={tree.within}
-              label={learnerCopy('a11y.treeStage', { stage: tree.stage })}
+              label={t('a11y.treeStage', { stage: tree.stage })}
             />
-            <Text token="body-m">
-              {learnerCopy('forest.maturedWords', { count: tree.maturedWords })}
-            </Text>
+            <Text token="body-m">{t('forest.maturedWords', { count: tree.maturedWords })}</Text>
           </Stack>
         </Card>
       </Pressable>
@@ -464,13 +464,15 @@ function QuestsCard({
   readonly onClaim: () => void;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
   const chest = chestState(data.chest);
   return (
     <Card>
       <Stack gap={3}>
         <Text token="title-s">{t('home.quests')}</Text>
         {data.quests.map((quest) => {
-          const line = questLine(quest);
+          const line = questLine(quest, copy);
           return (
             <Stack key={line.id} gap={1}>
               <HStack gap={2} align="center">
@@ -489,7 +491,7 @@ function QuestsCard({
           );
         })}
         {pearls !== null ? (
-          <Text token="body-m">{learnerCopy('lesson.pearlsEarned', { count: pearls })}</Text>
+          <Text token="body-m">{t('lesson.pearlsEarned', { count: pearls })}</Text>
         ) : null}
         {chest === 'opened' && pearls === null ? (
           <Text token="body-m" color="text/secondary">
@@ -517,6 +519,7 @@ function ProblemCard({
   readonly error: unknown;
   readonly onRetry: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Card>
       <Stack gap={3}>

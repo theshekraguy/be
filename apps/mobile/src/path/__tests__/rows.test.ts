@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTranslator } from '@boro/i18n';
 import { space, typography } from '@boro/tokens';
 import {
   LESSON_NODE_ESTIMATE,
@@ -10,10 +11,18 @@ import {
   pathRowKey,
   pathRowSize,
   pathRowType,
-  pathRows,
+  pathRows as buildRows,
   zigZagOffset,
   type PathUnitSource,
 } from '../rows';
+
+const bnDigits = createTranslator('bn', true);
+const bnLatin = createTranslator('bn', false);
+const en = createTranslator('en', false);
+
+function pathRows(units: readonly PathUnitSource[]) {
+  return buildRows(units, bnDigits);
+}
 
 const title = { bn: 'বাজার', en: 'The market' };
 
@@ -127,6 +136,26 @@ describe('pathRows', () => {
 
   it('is empty when there are no units', () => {
     expect(pathRows([])).toEqual([]);
+  });
+
+  it('uses the translator for titles and digits, not a constant locale', () => {
+    const one = [unit('u1', 2, [{ id: 'a', status: 'current', title }])];
+    const latin = buildRows(one, bnLatin);
+    const english = buildRows(one, en);
+    const bnHeader = latin[0];
+    const enHeader = english[0];
+    const bnLesson = latin[1];
+    const enLesson = english[1];
+    if (bnHeader?.kind === 'unit-header') {
+      expect(bnHeader.heading).toBe('ইউনিট 2');
+      expect(bnHeader.doneLabel).toBe('0 / 1 শেষ');
+    }
+    if (enHeader?.kind === 'unit-header') {
+      expect(enHeader.heading).toBe('Unit 2');
+      expect(enHeader.doneLabel).toBe('0 / 1 done');
+    }
+    if (bnLesson?.kind === 'lesson-node') expect(bnLesson.title).toBe('বাজার');
+    if (enLesson?.kind === 'lesson-node') expect(enLesson.title).toBe('The market');
   });
 });
 
