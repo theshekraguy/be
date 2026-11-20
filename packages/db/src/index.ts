@@ -123,6 +123,8 @@ export { findLearnerCard, findLiveExercise } from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
 export { loadProgress } from './queries/progress.js';
+export { loadReport } from './queries/report.js';
+export type { ReportRows } from './queries/report.js';
 export { loadPath } from './queries/path.js';
 export { refreshExerciseQuality } from './queries/contentStats.js';
 export { findLearners, loadLearnerSummary } from './queries/learners.js';

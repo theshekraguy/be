@@ -25,12 +25,14 @@ export {
   PEARL_COSTS,
   PEARLS,
   QUEST_METRICS,
+  REPORT,
+  REPORT_SKILL_KEYS,
   REVIEW_TYPES_LEARNING,
   REVIEW_TYPES_MATURE,
   REVIEW_TYPES_YOUNG_EXTRA,
   SPECIES_ORDER,
 } from './constants.js';
-export type { QuestMetric, Species } from './constants.js';
+export type { QuestMetric, ReportSkillKey, Species } from './constants.js';
 
 export { fixedClock, systemClock } from './clock.js';
 export type { Clock } from './clock.js';
@@ -168,6 +170,8 @@ export {
   resolveStreak,
 } from './gamify/streak.js';
 export type { DayActivity, RepairEligibility, StreakState } from './gamify/streak.js';
+export { buildReport, reportBounds } from './gamify/report.js';
+export type { Report, ReportInput, ReportPeriod } from './gamify/report.js';
 export {
   REVIEWS_TO_HEAL,
   applyWrongAttempt,

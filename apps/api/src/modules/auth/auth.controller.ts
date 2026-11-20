@@ -17,6 +17,8 @@ import {
   ExportRequest,
   ProgressQuery,
   type ProgressResponse,
+  ReportQuery,
+  type ReportResponse,
   type ExportBundle,
   GoogleSignInRequest,
   GuestStartRequest,
@@ -153,6 +155,20 @@ export class MeController {
     @Query(new ZodValidationPipe(ProgressQuery)) query: z.infer<typeof ProgressQuery>,
   ): Promise<ProgressResponse> {
     return this.auth.progress(learner, query.tzOffsetMinutes);
+  }
+
+  /** T-051, AQ27: weekly or monthly report. Read-only; guests included; nothing awarded. */
+  @Get('report')
+  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Weekly or monthly report: XP, study, words, streak, six-skill radar',
+  })
+  async report(
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Query(new ZodValidationPipe(ReportQuery)) query: z.infer<typeof ReportQuery>,
+  ): Promise<ReportResponse> {
+    return this.auth.report(learner, query.period, query.tzOffsetMinutes);
   }
 
   @Get('export')

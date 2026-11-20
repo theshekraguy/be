@@ -25,6 +25,7 @@ export * from './learn/sync.js';
 
 // gamification + forest
 export * from './gamify/progress.js';
+export * from './gamify/report.js';
 export * from './forest/forest.js';
 
 // auth

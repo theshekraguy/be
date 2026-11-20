@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import {
+  addDays,
+  buildReport,
   dailyGoalFromXp,
   dailyGoalXp,
   liveStreakLength,
   localDate,
   rankBadge,
+  REPORT,
+  reportBounds,
+  startOfLocalDayUtc,
   type Clock,
 } from '@boro/learning-engine';
 import type {
@@ -20,8 +25,9 @@ import type {
   SessionUser,
   TokenPair,
   UpdateSettingsRequest,
+  ReportPeriod,
 } from '@boro/schemas';
-import { ExportBundle, ProgressResponse, UserSettings } from '@boro/schemas';
+import { ExportBundle, ProgressResponse, ReportResponse, UserSettings } from '@boro/schemas';
 import {
   createAccount,
   findRefreshToken,
@@ -32,6 +38,7 @@ import {
   anonymiseUser,
   exportLearnerData,
   loadProgress,
+  loadReport,
   findUserByEmail,
   linkIdentity,
   findUserById,
@@ -486,6 +493,55 @@ export class AuthService {
     });
   }
 
+  /**
+   * `GET /v1/me/report` (T-051, AQ27). Read-only — nothing is awarded, so no
+   * idempotency key. Guests may call it. The arithmetic is `buildReport`.
+   */
+  async report(
+    learner: AuthenticatedLearner,
+    period: ReportPeriod,
+    tzOffsetMinutes: number,
+  ): Promise<ReportResponse> {
+    const today = localDate(this.clock.now(), tzOffsetMinutes);
+    const bounds = reportBounds(period, today);
+    const fromMs = startOfLocalDayUtc(bounds.from, tzOffsetMinutes);
+    const toMs = startOfLocalDayUtc(addDays(bounds.to, 1), tzOffsetMinutes);
+    // Milliseconds in an hour. The margin itself lives on `REPORT`, not here.
+    const marginMs = REPORT.fetchMarginHours * 3_600_000;
+    const rows = await loadReport(this.db, {
+      userId: learner.userId,
+      from: bounds.from,
+      to: bounds.to,
+      fromIso: new Date(fromMs).toISOString(),
+      toIso: new Date(toMs).toISOString(),
+      widenedFromIso: new Date(fromMs - marginMs).toISOString(),
+      widenedToIso: new Date(toMs + marginMs).toISOString(),
+    });
+    return parseReport(
+      buildReport({
+        period,
+        today,
+        tzOffsetMinutes,
+        xp: rows.xp,
+        sessions: rows.sessions.map((s) => ({
+          startedAtMs: new Date(s.startedAt).getTime(),
+          completedAtMs: new Date(s.completedAt).getTime(),
+          tzOffsetMinutes: s.tzOffsetMinutes,
+        })),
+        reviews: rows.reviews.map((r) => ({
+          reviewedAtMs: new Date(r.reviewedAt).getTime(),
+          rating: r.rating,
+        })),
+        wordSenseFirstReviews: rows.wordSenseFirstReviews.map((r) => ({
+          reviewedAtMs: new Date(r.reviewedAt).getTime(),
+        })),
+        wordSenseCards: rows.wordSenseCards,
+        abilities: rows.abilities,
+        streak: rows.streak,
+      }),
+    );
+  }
+
   async me(learner: AuthenticatedLearner): Promise<SessionUser> {
     return toSessionUser(await this.sessionUserRow(learner.userId));
   }
@@ -692,6 +748,18 @@ function parseExport(value: unknown): ExportBundle {
   if (!parsed.success) {
     throw new AppError('INTERNAL', {
       detail: 'The export does not match its own contract',
+      meta: { issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`) },
+    });
+  }
+  return parsed.data;
+}
+
+/** The server-built report must match the contract; a mismatch is our bug (P16). */
+function parseReport(value: unknown): ReportResponse {
+  const parsed = ReportResponse.safeParse(value);
+  if (!parsed.success) {
+    throw new AppError('INTERNAL', {
+      detail: 'Report does not match its own contract',
       meta: { issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.code}`) },
     });
   }

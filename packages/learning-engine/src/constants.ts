@@ -303,3 +303,40 @@ export const CONTENT_QUALITY = {
   tooHardBelow: 0.35,
   minDiscrimination: 0.3,
 } as const;
+
+/**
+ * `03 AS-6` / `AS-7`, AQ27. The in-app report window and the per-session minute cap.
+ *
+ * `skillPriorTheta` is the `ability_estimates.theta` column default (`06`) shown when
+ * a skill has no row. It is not the IRT update prior (`PRIOR` in `ability/irt.ts`).
+ */
+export const REPORT = {
+  weekDays: 7,
+  monthDays: 30,
+  /** Whole minutes. A longer session still counts as one lesson; the minutes stop here. */
+  sessionMinutesCap: 60,
+  skillPriorTheta: -1.5,
+  /**
+   * Hours the fetch widens the UTC window on both sides (AQ27). A session recorded at
+   * UTC−12 can sit on a local day that a UTC+14 request would place outside the exact
+   * window, and the reverse: 840 − (−720) minutes is 26 hours. The largest single
+   * offset is 14 h, which is not enough. The engine then cuts to the exact local day.
+   * The same margin bounds how far back a sense's first review is read.
+   */
+  fetchMarginHours: 26,
+} as const;
+
+/**
+ * Radar order, and the tie-break for `focusNext`: the lowest θ wins, and an equal θ
+ * keeps the skill earlier in this list (AQ27).
+ */
+export const REPORT_SKILL_KEYS = [
+  'grammar',
+  'vocabulary',
+  'listening',
+  'speaking',
+  'reading',
+  'writing',
+] as const;
+
+export type ReportSkillKey = (typeof REPORT_SKILL_KEYS)[number];
