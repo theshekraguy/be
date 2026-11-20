@@ -1,4 +1,4 @@
-import { canTransition, type Clock } from '@boro/learning-engine';
+import { CONTENT_QUALITY, canTransition, qualityFlags, type Clock } from '@boro/learning-engine';
 import {
   bumpTokenVersion,
   findAdminByEmail,
@@ -9,6 +9,7 @@ import {
   loadLearnerSummary,
   type LearnerMatch,
   listContent as listContentRows,
+  listQualityItems,
   setContentStatus as setContentStatusRow,
   type AdminRole,
   type Database,
@@ -16,11 +17,13 @@ import {
 import {
   AdminContentListResponse,
   AuditListResponse,
+  ContentQualityListResponse,
   SetContentStatusResponse,
   Uuid,
   type AdminContentKind,
   type AdminContentListQuery,
   type AuditQuery,
+  type ContentQualityQuery,
   type SetContentStatusRequest,
   LearnerDetail,
   LearnerSearchResponse,
@@ -238,6 +241,44 @@ export class AdminService {
     });
   }
 
+  /**
+   * Flagged live exercises, most attempts first (`20 §5.3` screen 2, `09 §5.2`).
+   * Reading it is not audited: it changes nothing. `flags` comes from the engine,
+   * and the SQL filter uses the same `CONTENT_QUALITY` cuts.
+   */
+  async listQuality(q: ContentQualityQuery): Promise<ContentQualityListResponse> {
+    this.secret();
+    const after = q.cursor === undefined ? null : decodeQualityCursor(q.cursor);
+    const rows = await listQualityItems(this.db, {
+      limit: q.limit + 1,
+      after,
+      flag: q.flag,
+      thresholds: CONTENT_QUALITY,
+    });
+    const page = rows.slice(0, q.limit);
+    const last = page[page.length - 1];
+    return ContentQualityListResponse.parse({
+      data: page.map((r) => ({
+        exerciseId: r.exerciseId,
+        lessonId: r.lessonId,
+        type: r.type,
+        attempts: r.attempts,
+        correctRate: r.correctRate,
+        medianElapsedMs: r.medianElapsedMs,
+        irtDiscrimination: r.irtDiscrimination,
+        flags: qualityFlags({
+          attempts: r.attempts,
+          correctRate: r.correctRate,
+          irtDiscrimination: r.irtDiscrimination,
+        }),
+      })),
+      nextCursor:
+        rows.length > q.limit && last !== undefined
+          ? encodeQualityCursor({ attempts: last.attempts, id: last.exerciseId })
+          : null,
+    });
+  }
+
   async audit(q: AuditQuery): Promise<AuditListResponse> {
     this.secret();
     const after = q.cursor === undefined ? null : decodeKeysetCursor(q.cursor);
@@ -343,6 +384,31 @@ export class AdminService {
 
 function encodeKeysetCursor(c: { at: string; id: string }): string {
   return Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+}
+
+function encodeQualityCursor(c: { attempts: number; id: string }): string {
+  return Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+}
+
+/** An unreadable cursor is the caller's mistake: 422, never a 500. */
+function decodeQualityCursor(raw: string): { attempts: number; id: string } {
+  try {
+    const c = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
+      attempts?: unknown;
+      id?: unknown;
+    };
+    if (
+      typeof c.attempts === 'number' &&
+      Number.isInteger(c.attempts) &&
+      typeof c.id === 'string' &&
+      Uuid.safeParse(c.id).success
+    ) {
+      return { attempts: c.attempts, id: c.id };
+    }
+  } catch {
+    // fall through
+  }
+  throw new AppError('VALIDATION_FAILED', { detail: 'cursor is not a keyset cursor' });
 }
 
 /** An unreadable cursor is the caller's mistake: 422, never a 500. */

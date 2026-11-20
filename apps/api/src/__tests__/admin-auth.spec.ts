@@ -2,11 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { Controller, Get, Module, UseGuards, VersioningType } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { systemClock } from '@boro/learning-engine';
+import { CONTENT_QUALITY, systemClock } from '@boro/learning-engine';
 import {
   AdminContentListResponse,
   AdminMeResponse,
   AuditListResponse,
+  ContentQualityListResponse,
   LearnerDetail,
   LearnerSearchResponse,
   AuthResponse,
@@ -20,6 +21,8 @@ import {
   seedAdmin,
   seedLiveLesson,
   seedMvp,
+  seedReviewExercise,
+  setExerciseTelemetry,
   type Database,
 } from '@boro/db';
 import { randomUUID } from 'node:crypto';
@@ -33,6 +36,7 @@ import { hashPassword } from '../modules/auth/password.js';
 import { AdminAuditController } from '../modules/admin/admin-audit.controller.js';
 import { AdminAuthController } from '../modules/admin/admin-auth.controller.js';
 import { AdminContentController } from '../modules/admin/admin-content.controller.js';
+import { AdminQualityController } from '../modules/admin/admin-quality.controller.js';
 import { AdminLearnersController } from '../modules/admin/admin-learners.controller.js';
 import { AdminGuard, AdminRoles } from '../modules/admin/admin.guard.js';
 import { AdminService } from '../modules/admin/admin.service.js';
@@ -75,6 +79,7 @@ async function build(db: Database, secret: string | null): Promise<NestFastifyAp
       AdminAuditController,
       AdminContentController,
       AdminLearnersController,
+      AdminQualityController,
       ProbeController,
     ],
     providers: [
@@ -554,6 +559,153 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
       // The old query-string route is gone: nothing reads a search from a URL.
       expect((await get('/v1/admin/learners?q=ab', adm)).statusCode).toBe(404);
       expect((await search(adm, 'a')).statusCode).toBe(422);
+    });
+  });
+
+  describe('GET /v1/admin/quality (T-072a)', () => {
+    /** attempts desc, then id desc — the list's total order. */
+    const byQualityOrder = (
+      a: { attempts: number; id: string },
+      b: { attempts: number; id: string },
+    ): number => {
+      if (a.attempts !== b.attempts) return b.attempts - a.attempts;
+      return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+    };
+
+    it('lets editors, analysts and readonly read it, and refuses support', async () => {
+      for (const role of [
+        'owner',
+        'admin',
+        'content_editor',
+        'content_reviewer',
+        'analyst',
+        'readonly',
+      ] as const) {
+        const cookie = cookieOf(await login((await admin(role)).email));
+        expect((await get('/v1/admin/quality', cookie)).statusCode).toBe(200);
+      }
+      const support = cookieOf(await login((await admin('support')).email));
+      expect((await get('/v1/admin/quality', support)).statusCode).toBe(403);
+      expect((await get('/v1/admin/quality', null)).statusCode).toBe(401);
+    });
+
+    it('returns each flag, pages without overlap, and hides an item under minAttempts', async () => {
+      const { minAttempts } = CONTENT_QUALITY;
+      const lesson = await seedLiveLesson(db, { unitId: SEED_IDS.unit, exerciseCount: 1 });
+      const easyId = lesson.exerciseIds[0] as string;
+      await setExerciseTelemetry(db, easyId, {
+        attemptsCount: 300,
+        correctRate: 0.99,
+        irtDiscrimination: 0.9,
+        medianElapsedMs: 1500,
+      });
+
+      const add = async (
+        attempts: number,
+        correctRate: number | null,
+        irtDiscrimination: number | null,
+        medianElapsedMs: number | null,
+        status?: 'draft',
+      ): Promise<string> => {
+        const id = await seedReviewExercise(db, { type: 'mcq_text', status: status ?? 'live' });
+        await setExerciseTelemetry(db, id, {
+          attemptsCount: attempts,
+          correctRate,
+          irtDiscrimination,
+          medianElapsedMs,
+        });
+        return id;
+      };
+
+      const bothId = await add(300, 0.99, 0.1, 4000);
+      const hardId = await add(200, 0.1, 0.9, 2000);
+      const hardTie = await add(200, 0.1, 0.9, 2100);
+      const discId = await add(80, 0.6, 0.1, 800);
+      const atMin = await add(minAttempts, 0.1, 0.9, null);
+      const under = await add(minAttempts - 1, 0.01, 0.01, 100);
+      const draft = await add(500, 0.01, 0.01, 100, 'draft');
+      const healthy = await add(400, 0.6, 0.9, 100);
+
+      const rc = cookieOf(await login((await admin('content_editor')).email));
+      const page = ContentQualityListResponse.parse(
+        (await get('/v1/admin/quality?limit=100', rc)).json(),
+      );
+      const listed = new Set(page.data.map((i) => i.exerciseId));
+      expect(listed.has(easyId)).toBe(true);
+      expect(listed.has(bothId)).toBe(true);
+      expect(listed.has(hardId)).toBe(true);
+      expect(listed.has(discId)).toBe(true);
+      expect(listed.has(atMin)).toBe(true);
+      expect(listed.has(under)).toBe(false);
+      expect(listed.has(draft)).toBe(false);
+      expect(listed.has(healthy)).toBe(false);
+
+      const easy = page.data.find((i) => i.exerciseId === easyId);
+      expect(easy).toMatchObject({
+        lessonId: lesson.lessonId,
+        type: 'mcq_text',
+        attempts: 300,
+        medianElapsedMs: 1500,
+        flags: ['too_easy'],
+      });
+      expect(easy?.correctRate).toBeCloseTo(0.99, 2);
+      expect(page.data.find((i) => i.exerciseId === bothId)?.flags).toEqual([
+        'too_easy',
+        'non_discriminating',
+      ]);
+      expect(page.data.find((i) => i.exerciseId === hardId)?.flags).toEqual(['too_hard']);
+      expect(page.data.find((i) => i.exerciseId === discId)?.flags).toEqual(['non_discriminating']);
+      expect(page.data.find((i) => i.exerciseId === atMin)?.lessonId).toBeNull();
+
+      const tooEasy = ContentQualityListResponse.parse(
+        (await get('/v1/admin/quality?flag=too_easy&limit=100', rc)).json(),
+      );
+      expect(tooEasy.data.every((i) => i.flags.includes('too_easy'))).toBe(true);
+      expect(tooEasy.data.some((i) => i.exerciseId === easyId)).toBe(true);
+      expect(tooEasy.data.some((i) => i.exerciseId === bothId)).toBe(true);
+      expect(tooEasy.data.some((i) => i.exerciseId === hardId)).toBe(false);
+      expect(tooEasy.data.some((i) => i.exerciseId === discId)).toBe(false);
+
+      const tooHardIds = [hardId, hardTie, atMin];
+      const tooHard = ContentQualityListResponse.parse(
+        (await get('/v1/admin/quality?flag=too_hard&limit=100', rc)).json(),
+      );
+      expect(tooHard.data.every((i) => i.flags.includes('too_hard'))).toBe(true);
+      expect(tooHard.data.some((i) => i.exerciseId === easyId)).toBe(false);
+
+      const nondisc = ContentQualityListResponse.parse(
+        (await get('/v1/admin/quality?flag=non_discriminating&limit=100', rc)).json(),
+      );
+      expect(nondisc.data.every((i) => i.flags.includes('non_discriminating'))).toBe(true);
+      expect(nondisc.data.some((i) => i.exerciseId === bothId)).toBe(true);
+      expect(nondisc.data.some((i) => i.exerciseId === discId)).toBe(true);
+      expect(nondisc.data.some((i) => i.exerciseId === easyId)).toBe(false);
+
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      for (let n = 0; n < 30; n += 1) {
+        const url = `/v1/admin/quality?flag=too_hard&limit=1${
+          cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`
+        }`;
+        const p = ContentQualityListResponse.parse((await get(url, rc)).json());
+        const row = p.data[0];
+        if (row === undefined) break;
+        seen.push(row.exerciseId);
+        if (p.nextCursor === null) break;
+        cursor = p.nextCursor;
+      }
+      expect(new Set(seen).size).toBe(seen.length);
+      const hardOrder = [
+        { id: hardId, attempts: 200 },
+        { id: hardTie, attempts: 200 },
+        { id: atMin, attempts: minAttempts },
+      ]
+        .sort(byQualityOrder)
+        .map((r) => r.id);
+      expect(seen.filter((id) => tooHardIds.includes(id))).toEqual(hardOrder);
+
+      expect((await get('/v1/admin/quality?flag=abandoned', rc)).statusCode).toBe(422);
+      expect((await get('/v1/admin/quality?cursor=not-a-cursor', rc)).statusCode).toBe(422);
     });
   });
 

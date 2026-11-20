@@ -42,3 +42,4 @@ export * from './admin/auth.js';
 export * from './admin/audit.js';
 export * from './admin/content.js';
 export * from './admin/learners.js';
+export * from './admin/quality.js';

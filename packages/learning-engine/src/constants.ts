@@ -291,3 +291,15 @@ export const CHECKPOINT = {
   passRatio: 0.7,
   repairLessons: 3,
 } as const;
+
+/**
+ * `09 §5.2` / `03 AD-6`: the content-quality dashboard. An exercise is not judged
+ * until it has been attempted `minAttempts` times. The rate cuts are strict, so a
+ * value sitting on the threshold is not flagged.
+ */
+export const CONTENT_QUALITY = {
+  minAttempts: 50,
+  tooEasyAbove: 0.95,
+  tooHardBelow: 0.35,
+  minDiscrimination: 0.3,
+} as const;

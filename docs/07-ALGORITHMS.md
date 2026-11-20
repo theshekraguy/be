@@ -1570,6 +1570,11 @@ export const C = {
   integrity: { voidAtSeverity: 8, reviewAtSeverity: 4, fastResponsePctl: 0.15,
                similarityThreshold: 0.95 },
 } as const;
+
+/** `09 §5.2`: content-quality dashboard. Nothing is flagged under minAttempts. */
+export const CONTENT_QUALITY = {
+  minAttempts: 50, tooEasyAbove: 0.95, tooHardBelow: 0.35, minDiscrimination: 0.3,
+} as const;
 ```
 
 ---

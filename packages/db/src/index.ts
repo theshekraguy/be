@@ -29,6 +29,7 @@ export {
   seedTitle,
   seedTypedLesson,
   setAccountCreatedAt,
+  setExerciseTelemetry,
 } from './seed/session.js';
 export { seedCheckpointUnit } from './seed/checkpoint.js';
 export type { CheckpointFixture } from './seed/checkpoint.js';
@@ -144,6 +145,8 @@ export {
   listContent,
   setContentStatus,
 } from './queries/admin.js';
+export { listQualityItems } from './queries/quality.js';
+export type { QualityFlagFilter, QualityListRow, QualityThresholds } from './queries/quality.js';
 export type {
   AdminRole,
   AdminRow,

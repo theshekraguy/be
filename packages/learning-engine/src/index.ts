@@ -17,10 +17,11 @@
 
 export {
   C,
+  CHECKPOINT,
+  CONTENT_QUALITY,
   FOREST_SCORE,
   GP_WEIGHTS,
   MISTAKE_LEDGER,
-  CHECKPOINT,
   PEARL_COSTS,
   PEARLS,
   QUEST_METRICS,
@@ -256,6 +257,8 @@ export { forestScore } from './forest/forestScore.js';
 export type { Forest, ScoredTree } from './forest/forestScore.js';
 
 // content workflow
+export { qualityFlags } from './content/quality.js';
+export type { QualityFlag, QualityStats } from './content/quality.js';
 export { CONTENT_TRANSITIONS, canTransition } from './content/workflow.js';
 export type {
   AdminRole as ContentAdminRole,

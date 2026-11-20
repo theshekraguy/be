@@ -95,6 +95,34 @@ export async function setAccountCreatedAt(
 }
 
 /**
+ * Writes the quality-telemetry columns the nightly job would (`09 §5.2`). Tests set
+ * them directly so the dashboard read can be exercised without that job. Not a
+ * learner mutation: nothing here is a ledger.
+ */
+export async function setExerciseTelemetry(
+  db: Database,
+  exerciseId: string,
+  stats: {
+    readonly attemptsCount: number;
+    readonly correctRate: number | null;
+    readonly irtDiscrimination: number | null;
+    readonly medianElapsedMs?: number | null;
+    readonly status?: 'draft' | 'in_review' | 'live' | 'archived';
+  },
+): Promise<void> {
+  await db
+    .update(exercises)
+    .set({
+      attemptsCount: stats.attemptsCount,
+      correctRate: stats.correctRate,
+      irtDiscrimination: stats.irtDiscrimination,
+      medianElapsedMs: stats.medianElapsedMs ?? null,
+      ...(stats.status === undefined ? {} : { status: stats.status }),
+    })
+    .where(eq(exercises.id, exerciseId));
+}
+
+/**
  * A live lesson with one item of each type the server grades (T-027): `mcq_text`,
  * `mcq_audio`, `match_pairs`, `tap_build`, `fill_blank` (with chips). Returns the
  * exercise id per type so a test can answer each one.

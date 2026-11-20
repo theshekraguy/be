@@ -3,6 +3,8 @@ import {
   AdminContentKind,
   AuditListResponse,
   AuditQuery,
+  ContentQualityListResponse,
+  ContentQualityQuery,
   SetContentStatusRequest,
   SetContentStatusResponse,
 } from '../index.js';
@@ -83,6 +85,56 @@ describe('admin content status contract (AQ22)', () => {
     ).toBe(false);
     expect(
       SetContentStatusResponse.safeParse({ kind: 'exam', id: ID, status: 'live' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('admin content quality contract (T-072a)', () => {
+  it('defaults the page to 50 and accepts one flag', () => {
+    expect(ContentQualityQuery.parse({}).limit).toBe(50);
+    expect(ContentQualityQuery.parse({ flag: 'too_hard', limit: '1' })).toMatchObject({
+      flag: 'too_hard',
+      limit: 1,
+    });
+    expect(ContentQualityQuery.safeParse({ flag: 'abandoned' }).success).toBe(false);
+    expect(ContentQualityQuery.safeParse({ limit: '0' }).success).toBe(false);
+    expect(ContentQualityQuery.safeParse({ limit: '101' }).success).toBe(false);
+  });
+
+  it('carries a flagged exercise, including a null lesson and a null rate', () => {
+    const page = ContentQualityListResponse.parse({
+      data: [
+        {
+          exerciseId: ID,
+          lessonId: null,
+          type: 'mcq_text',
+          attempts: 50,
+          correctRate: null,
+          medianElapsedMs: null,
+          irtDiscrimination: 0.1,
+          flags: ['non_discriminating'],
+        },
+      ],
+      nextCursor: null,
+    });
+    expect(page.data[0]?.flags).toEqual(['non_discriminating']);
+    expect(ContentQualityListResponse.safeParse({ data: [], nextCursor: null }).success).toBe(true);
+    expect(
+      ContentQualityListResponse.safeParse({
+        data: [
+          {
+            exerciseId: ID,
+            lessonId: ID,
+            type: 'not_a_type',
+            attempts: 50,
+            correctRate: 0.1,
+            medianElapsedMs: null,
+            irtDiscrimination: null,
+            flags: ['too_hard'],
+          },
+        ],
+        nextCursor: null,
+      }).success,
     ).toBe(false);
   });
 });
