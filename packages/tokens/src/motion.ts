@@ -34,6 +34,8 @@ export const duration = {
    * of the way. A tap dismisses it sooner.
    */
   toastDismiss: 4000,
+  /** The longest a celebration may hold the screen (`04 §2` rule 6: ≤ 1.2 s). */
+  celebrate: 1200,
 } as const;
 export type DurationToken = keyof typeof duration;
 

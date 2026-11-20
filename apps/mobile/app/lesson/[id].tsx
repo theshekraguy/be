@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Link, useLocalSearchParams, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Platform, ScrollView, View } from 'react-native';
+import { Link, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AchievementBadge,
+  BottomSheet,
   Box,
   Button,
   Card,
@@ -76,6 +77,7 @@ import {
   stageChanged,
   type CheckpointView,
 } from '../../src/lesson/results';
+import { nextRun, shownRun } from '../../src/lesson/run';
 import { reviewErrorKey } from '../../src/review/session';
 
 /**
@@ -111,6 +113,9 @@ export default function LessonScreen(): React.ReactElement {
   const [queueSession, setQueueSession] = useState<string | null>(null);
   const [hearts, setHearts] = useState<HeartsState | null>(null);
   const [stuck, setStuck] = useState(false);
+  const [run, setRun] = useState(0);
+  const [quitOpen, setQuitOpen] = useState(false);
+  const router = useRouter();
 
   if (session.data !== undefined && sessionId !== queueSession) {
     setQueueSession(sessionId);
@@ -214,6 +219,7 @@ export default function LessonScreen(): React.ReactElement {
     if (queue === null || graded === undefined || entry === undefined) return;
     if (consumed.current === graded) return;
     consumed.current = graded;
+    setRun((current) => nextRun(current, graded.correct, entry.attemptNo));
     if (graded.correct) {
       solvedRef.current.set(entry.item.itemId, {
         attempts: entry.attemptNo,
@@ -261,6 +267,24 @@ export default function LessonScreen(): React.ReactElement {
 
   // Hooks before any early return — the sheet state follows the graded answer.
   const explain = useExplanationSheet(graded, identity);
+
+  // `04 §6.9`: leaving a lesson asks first — ✕ and Android back alike. Results and
+  // error states have nothing to lose, so back works normally there.
+  const inExercise = results === undefined && entry !== undefined && !stuck;
+  useEffect(() => {
+    // The hardware back button is Android's; elsewhere there is nothing to intercept.
+    if (!inExercise || Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setQuitOpen(true);
+      return true;
+    });
+    return () => sub.remove();
+  }, [inExercise]);
+  const onQuit = useCallback(() => {
+    setQuitOpen(false);
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [router]);
 
   if (loading) {
     return (
@@ -332,14 +356,35 @@ export default function LessonScreen(): React.ReactElement {
   const awaiting = graded === undefined;
 
   return (
-    <LessonFrame>
+    <>
       <ExerciseShell
         prompt={entry.item.exercise.prompt}
         progress={displayedProgress(queue.solved, queue.total, graded?.correct === true)}
+        run={shownRun(run, graded, entry.attemptNo)}
         hearts={heartRowCount(hearts)}
+        onClose={() => setQuitOpen(true)}
         {...(awaiting ? {} : { ctaLabel: t('lesson.continue') })}
         ctaDisabled={awaiting && (draft === null || answerPending || answerFailed || !supported)}
         onCheck={awaiting ? onCheck : onContinue}
+        {...(graded !== undefined
+          ? {
+              feedbackTone: graded.correct ? ('success' as const) : ('danger' as const),
+              feedback: (
+                <AnswerFeedback
+                  graded={graded}
+                  exercise={entry.item.exercise}
+                  onExplain={explain.explanationId !== null ? explain.openSheet : null}
+                />
+              ),
+            }
+          : {})}
+        dockNote={
+          answerFailed && !outOfHearts ? (
+            <AnswerProblem error={answerErr} onRetry={onRetryAnswer} />
+          ) : !supported ? (
+            <HomeButton />
+          ) : null
+        }
       >
         <ExerciseBody
           key={identity ?? entry.item.itemId}
@@ -360,26 +405,13 @@ export default function LessonScreen(): React.ReactElement {
         />
       </ExerciseShell>
 
-      {graded !== undefined ? (
-        <AnswerFeedback
-          graded={graded}
-          exercise={entry.item.exercise}
-          onExplain={explain.explanationId !== null ? explain.openSheet : null}
-        />
-      ) : null}
-
       <LessonExplainSheet
         open={explain.open}
         explanationId={explain.explanationId}
         onClose={explain.closeSheet}
       />
-
-      {answerFailed && !outOfHearts ? (
-        <ProblemCard error={answerErr} onRetry={onRetryAnswer} />
-      ) : null}
-
-      {!supported ? <HomeButton /> : null}
-    </LessonFrame>
+      <QuitSheet open={quitOpen} onStay={() => setQuitOpen(false)} onQuit={onQuit} />
+    </>
   );
 }
 
@@ -434,26 +466,75 @@ function AnswerFeedback({
   const revealed = graded.correct ? null : revealedAnswerLabel(exercise, graded);
   const due = graded.srsUpdate?.due;
   const dueLine = due !== undefined ? nextReviewLabel(due, Date.now(), copy) : null;
+  const tone = graded.correct ? 'success/text' : 'danger/text';
+  // Lives in the tinted action dock (`04 §6.9`) — no card of its own.
   return (
-    <Card level="overlay">
-      <Stack gap={3}>
-        <Icon
-          name={graded.correct ? 'check' : 'close'}
-          size="lg"
-          color={graded.correct ? 'success/text' : 'danger/text'}
-        />
-        <Text token="title-s">{t(feedbackKey(graded.correct, graded.matchKind))}</Text>
-        {revealed !== null ? (
-          <Text token="body-l">{t('lesson.correctAnswer', { answer: revealed })}</Text>
-        ) : null}
-        {dueLine !== null ? (
-          <Text token="body-m" color="text/secondary">
-            {`${t('review.nextDue')} · ${dueLine}`}
-          </Text>
-        ) : null}
-        {onExplain !== null ? <ExplainButton onPress={onExplain} /> : null}
+    <Stack gap={3}>
+      <HStack gap={3} align="center">
+        <Icon name={graded.correct ? 'check' : 'close'} size="lg" color={tone} />
+        <Text token="title-m" color={tone}>
+          {t(feedbackKey(graded.correct, graded.matchKind))}
+        </Text>
+      </HStack>
+      {revealed !== null ? (
+        <Text token="body-l">{t('lesson.correctAnswer', { answer: revealed })}</Text>
+      ) : null}
+      {dueLine !== null ? (
+        <Text token="body-s" color="text/secondary">
+          {`${t('review.nextDue')} · ${dueLine}`}
+        </Text>
+      ) : null}
+      {onExplain !== null ? <ExplainButton onPress={onExplain} /> : null}
+    </Stack>
+  );
+}
+
+/** A failed answer, in the dock (`04 §6.11`) — retry here; ✕ is always the way out. */
+function AnswerProblem({
+  error,
+  onRetry,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  const { t } = useLocale();
+  return (
+    <HStack gap={3} align="center">
+      <Stack grow>
+        <Text token="body-m">{t(reviewErrorKey(error))}</Text>
       </Stack>
-    </Card>
+      <Button variant="secondary" size="md" label={t('error.retryShort')} onPress={onRetry} />
+    </HStack>
+  );
+}
+
+/** "পাঠ ছেড়ে যাবে?" — staying is the primary action (`04 §6.9`). */
+function QuitSheet({
+  open,
+  onStay,
+  onQuit,
+}: {
+  readonly open: boolean;
+  readonly onStay: () => void;
+  readonly onQuit: () => void;
+}): React.ReactElement {
+  const { t } = useLocale();
+  return (
+    <BottomSheet
+      visible={open}
+      onClose={onStay}
+      accessibilityLabel={t('lesson.quitTitle')}
+      testID="lesson-quit"
+    >
+      <Stack gap={4}>
+        <Text token="title-m">{t('lesson.quitTitle')}</Text>
+        <Text token="body-m" color="text/secondary">
+          {t('lesson.quitBody')}
+        </Text>
+        <Button variant="slab" size="lg" label={t('lesson.continue')} onPress={onStay} />
+        <Button variant="plain" size="lg" label={t('lesson.quitConfirm')} onPress={onQuit} />
+      </Stack>
+    </BottomSheet>
   );
 }
 

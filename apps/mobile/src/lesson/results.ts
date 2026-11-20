@@ -20,7 +20,7 @@ export interface NextStep {
  * `lesson` opens that lesson, or home when the server sent no id. `rest` goes home.
  */
 export function nextStep(suggestion: Suggestion): NextStep {
-  if (suggestion.kind === 'review') return { href: '/review', labelKey: 'nav.review' };
+  if (suggestion.kind === 'review') return { href: '/review/session', labelKey: 'nav.review' };
   if (suggestion.kind === 'mistake_ledger') {
     return { href: '/mistakes', labelKey: 'mistakes.entry' };
   }

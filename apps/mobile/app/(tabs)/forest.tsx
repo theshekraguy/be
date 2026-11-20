@@ -17,8 +17,8 @@ import {
   useTheme,
 } from '@boro/ui';
 import type { ForestResponse } from '@boro/schemas';
-import { apiConfig } from '../src/api/config';
-import { getForest } from '../src/api/client';
+import { apiConfig } from '../../src/api/config';
+import { getForest } from '../../src/api/client';
 import {
   FOREST_QUERY_KEY,
   TREE_CARD_ESTIMATE,
@@ -27,9 +27,9 @@ import {
   maturedCountLabel,
   treeSummary,
   type TreeCardModel,
-} from '../src/forest/view';
-import { sectionBroken, sectionPending } from '../src/home/state';
-import { reviewErrorKey } from '../src/review/session';
+} from '../../src/forest/view';
+import { sectionBroken, sectionPending } from '../../src/home/state';
+import { reviewErrorKey } from '../../src/review/session';
 
 const TITLE_LINE = typography['title-m'].lineHeightBn ?? typography['title-m'].lineHeight;
 const TITLE_S = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;

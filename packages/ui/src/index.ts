@@ -38,6 +38,14 @@ export { Toast } from './containers/Toast.js';
 export type { ToastProps } from './containers/Toast.js';
 export { BottomSheet } from './containers/BottomSheet.js';
 export type { BottomSheetProps } from './containers/BottomSheet.js';
+export { Banner } from './containers/Banner.js';
+export type { BannerProps } from './containers/Banner.js';
+export { ListRow } from './containers/ListRow.js';
+export type { ListRowProps } from './containers/ListRow.js';
+export { TabBar } from './navigation/TabBar.js';
+export type { TabBarItem, TabBarProps } from './navigation/TabBar.js';
+export { NavBar, StatusChip, TopBar } from './navigation/Bars.js';
+export type { NavBarProps, StatusChipProps, TopBarProps } from './navigation/Bars.js';
 export { ExplainSheet } from './containers/ExplainSheet.js';
 export type {
   ExplainSheetProps,
@@ -52,7 +60,9 @@ export { detectLiteMode } from './perf/liteMode.js';
 export type { DeviceInfo } from './perf/liteMode.js';
 
 export { ExerciseShell } from './learning/ExerciseShell.js';
-export type { ExerciseShellProps } from './learning/ExerciseShell.js';
+export type { DockTone, ExerciseShellProps } from './learning/ExerciseShell.js';
+export { RiverProgress, RIVER_RUN_THRESHOLD } from './learning/RiverProgress.js';
+export type { RiverProgressProps } from './learning/RiverProgress.js';
 export { HeartRow } from './learning/HeartRow.js';
 export type { HeartRowProps } from './learning/HeartRow.js';
 export { GoalRing, GOAL_RING_SIZES } from './learning/GoalRing.js';

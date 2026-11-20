@@ -6,4 +6,10 @@ export const opacity = {
    * Used as a multiplier on `bg/immersive`, not as a free-form rgba.
    */
   scrim: 0.55,
+  /**
+   * The lesson progress bar's sheen band (`04 §6.9`): `bg/surface` over the fill.
+   * Lower in dark theme, where the surface is dark and a strong band reads as a stripe.
+   */
+  sheenLight: 0.35,
+  sheenDark: 0.18,
 } as const;

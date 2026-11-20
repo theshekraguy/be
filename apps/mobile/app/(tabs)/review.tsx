@@ -1,0 +1,82 @@
+import { useRef } from 'react';
+import { ScrollView, View } from 'react-native';
+import { Link, useRouter, useScrollToTop } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { layout } from '@boro/tokens';
+import {
+  Button,
+  Card,
+  ListRow,
+  Stack,
+  Text,
+  TextSkeleton,
+  TopBar,
+  useLocale,
+  useTheme,
+} from '@boro/ui';
+import { apiConfig } from '../../src/api/config';
+import { getProgress } from '../../src/api/client';
+import { dueState } from '../../src/home/state';
+import { progressQueryKey } from '../../src/report/view';
+
+/**
+ * রিভিউ — a tab root (`04 §6.6`). What is due, with the one primary action to
+ * start it, and the Mistake Ledger. The review session itself is a full-screen
+ * flow at `/review/session`.
+ */
+export default function ReviewHub(): React.ReactElement {
+  const { t } = useLocale();
+  const theme = useTheme();
+  const router = useRouter();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
+  const tzOffsetMinutes = -new Date().getTimezoneOffset();
+
+  const progress = useQuery({
+    queryKey: progressQueryKey(tzOffsetMinutes),
+    queryFn: () => getProgress(apiConfig(), tzOffsetMinutes),
+    retry: 1,
+  });
+  const due = progress.data !== undefined ? dueState(progress.data.dueReviews) : null;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <TopBar title={t('nav.review')} testID="review-top" />
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{
+          paddingHorizontal: layout.gutterMobile,
+          paddingBottom: layout.sectionGap,
+          gap: layout.sectionGap,
+        }}
+      >
+        <Card>
+          {due === null ? (
+            <TextSkeleton lineHeight={layout.minTouchTarget} lines={2} gap={3} />
+          ) : due.kind === 'clear' ? (
+            <Text token="body-l" color="text/secondary">
+              {t('home.nothingDue')}
+            </Text>
+          ) : (
+            <Stack gap={4}>
+              <Text token="title-m">{t('home.dueCount', { count: due.count })}</Text>
+              <Link href="/review/session" asChild>
+                <Button variant="slab" size="lg" label={t('home.startReview')} />
+              </Link>
+            </Stack>
+          )}
+        </Card>
+
+        <Card>
+          <ListRow
+            icon="book"
+            label={t('mistakes.entry')}
+            detail={t('review.hubLedger')}
+            onPress={() => router.push('/mistakes')}
+            testID="review-ledger"
+          />
+        </Card>
+      </ScrollView>
+    </View>
+  );
+}

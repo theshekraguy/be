@@ -581,6 +581,130 @@ timer arc, your position) · `LiveStandingsStrip` (compact, always visible durin
 `ResultRow` · `GroupMissBadge` ("৮ জনের ৬ জন ভুল") · `MissedItemCard` · `PracticeCtaButton` (the report's
 primary action) · `HeadToHeadRecord` · `HostQuotaMeter`
 
+### 6.6 App shell — the tab bar (MVP)
+
+Founder review of the first phone build (2026-11-21): settings, achievements and account sat as a stack of
+buttons at the bottom of Home — undiscoverable, inconsistent (one bordered, the rest plain) and growing with
+every feature. `01 §5` already defines the information architecture; v0.1 builds it, minus Social (deferred to
+v0.2 with tournaments, `20 §2`).
+
+| Tab | Label (bn / en) | Icon | Root screen holds |
+|---|---|---|---|
+| 1 | বাড়ি / Home | `home` | Today: continue, goal, quests, due count, tree glance |
+| 2 | শেখো / Learn | `path` | The Path (unit map) |
+| 3 | রিভিউ / Review | `review` | Due cards (start session) + ভুল খাতা entry |
+| 4 | বন / Forest | `tree` | The forest list → tree journals |
+| 5 | আমি / Me | `profile` | Rank + report summary, achievements, settings, account & data |
+
+Rules:
+
+- **Always icon + label.** No icon-only tabs: a label is what makes a destination discoverable (§6.12).
+- `material` elevation (§6.3), hairline top edge, safe-area bottom inset. Active tab: icon and label in
+  `brand/text`, label `label-m` 600, a `brand/tint` pill behind the icon that slides with `spring.snap`
+  (§5.3 "Tab change"); inactive `text/secondary`. Selection haptic.
+- **Visible on the five roots only.** Full-screen flows (lesson, review session, mistakes retry, placement,
+  onboarding) and pushed detail screens (settings, account, a tree's journal, report) hide it — a flow has its
+  own exit (✕), a detail screen has a back arrow.
+- A tab re-tap scrolls its root to the top. Tab state survives switching (each tab is its own stack).
+- `xs` widths (< 360 dp): labels drop to `label-s`; never truncate to icon-only.
+
+### 6.7 Screen anatomy — three templates
+
+Every screen is one of three templates. Do not invent a fourth.
+
+| Template | Used by | Top | Body | Bottom |
+|---|---|---|---|---|
+| **Tab root** | the five roots | `TopBar`: screen title left, at most two status/actions right | scroll, gutter 16, section rhythm 24, **section headers** (`title-s`) group cards | tab bar |
+| **Flow** | lesson, review session, retry, placement, onboarding | `FlowBar`: ✕ (asks before quitting a lesson), progress, hearts | content block **vertically centred** in the space between bar and dock; scrolls only when taller than that space | **action dock** pinned to the bottom (safe area + keyboard aware) holding the one primary button |
+| **Detail** | settings, account, report, achievements, tree journal | `NavBar`: back arrow + title (`title-m`) | scroll, grouped `ListRow`s / cards with section headers | nothing (or one pinned primary action when the screen has one) |
+
+A screen never ends with its primary action stranded mid-screen above empty space: if a screen has one primary
+action, it lives in the bottom dock (Flow) or in the first card (Tab root), never floating after the content.
+
+### 6.8 Home (tab root)
+
+Order, top to bottom — the first screenful answers "what do I do now?" without scrolling:
+
+1. **Status strip** (part of the `TopBar`, right side, at most two items — §6.7): the streak flame + days and
+   the pearls. Each is a button with a visible number and opens a small sheet that **says what it is and how
+   to grow it** — nothing in the strip is decoration (§6.12).
+2. **Hero "continue" card** — the screen's single primary action: the unit and lesson name, a mini path of the
+   next 3 nodes, and the slab button "চালিয়ে যাও". Brand-tinted (`brand/tint` surface), the only tinted card.
+3. **আজ (Today)**: the daily goal ring with "২০ / ৫০ XP" beside it and the hilsha rank insignia (tap: what
+   the rank means), then the day's quests (hidden when none).
+4. **রিভিউ**: due count with a secondary "রিভিউ শুরু করো" when > 0, otherwise the calm "nothing due" line.
+5. **বন glance**: the growing tree, its stage and progress — tapping opens the Forest tab.
+
+No settings/achievements/account links on Home — they live in **আমি** (§6.6). No card has a different border
+treatment from its siblings: all cards are `raised` (§6.3) except the hero.
+
+### 6.9 The lesson (Flow template)
+
+```
+┌──────────────────────────────────┐
+│ ✕   [══════════🐟───────]   ♥ 5  │  FlowBar
+│                                  │
+│                                  │
+│      prompt (title-m)            │
+│      exercise body               │  centred block
+│                                  │
+│                                  │
+├──────────────────────────────────┤
+│  [        মিলিয়ে দেখো        ]   │  action dock
+└──────────────────────────────────┘
+```
+
+**The answer dock.** After "মিলিয়ে দেখো" the dock itself becomes the feedback panel: it grows upward with
+`spring.sheet`, tinted `success/tint` or `danger/tint`, with the icon, the verdict line, the correct answer (on a
+miss), the next-review line, the ℹ️ "বুঝিয়ে দাও" button when an explanation exists, and the slab button
+"চালিয়ে যাও" in the same place the check button was — the thumb never moves. The exercise above stays visible
+(answered state). Reduced motion / lite: the panel appears without the slide.
+
+**The progress bar — "স্রোত" (the current).** Not a thin line: a 14 dp pill track (`bg/surface-sunken`) whose
+fill (`brand/fill`) carries a lighter highlight band along its top third (the water's sheen) and a small hilsha
+silhouette riding at the fill's leading edge.
+
+- Advancing: the fill grows and the fish swims forward with `spring.flow`; it settles with a tiny tail-flick
+  (rotate ±6°, `spring.pop`). Transforms only (`scaleX` on the fill, `translateX` on the fish).
+- **টানা (run) state:** after 3 consecutive first-try correct answers in the session, the fill turns
+  `reward/fill` (mustard — শর্ষে ইলিশ) and a small "৩ টানা!" label floats up from the fish for ≤ 1.2 s (§2 rule 6).
+  A miss returns the fill to brand colour — calmly, no red, nothing taken away (I4). Purely visual: it
+  awards nothing.
+- Reduced motion / lite: no swim, sheen or float — the fill and fish jump to the new position.
+- The bar's accessible value is the percentage; the run label is announced politely.
+
+**Quitting.** ✕ opens a sheet: "পাঠ ছেড়ে যাবে? এখন পর্যন্ত যা শিখেছ তা থাকবে।" with "চালিয়ে যাও" (primary) and
+"ছেড়ে যাও" (plain). Android back does the same.
+
+### 6.10 আমি — Me (tab root)
+
+The home of everything about *you*, as grouped rows: a header with the rank insignia (`lg`) and stage name; a
+**report** card (this week's XP, lessons, minutes — tap for the full report); **অর্জন** (achievements, with the
+unlocked count); then a settings group (**সেটিংস**, **অ্যাকাউন্ট ও ডেটা**). Every row is a `ListRow`: icon,
+label, optional value, chevron — the same treatment for all of them.
+
+### 6.11 Errors and offline — one voice
+
+- **Offline is one banner, not N cards.** When a request fails with a network error or timeout, the app shows a
+  single `Banner` under the top bar of the current screen — "ইন্টারনেট নেই। যা আছে তা দেখাচ্ছি।" with one
+  "আবার চেষ্টা" action that refetches everything that failed. Sections keep their last data, or their
+  skeleton if they never loaded; they never each render their own "try again" card for a network failure.
+  The banner leaves on its own as soon as any request succeeds.
+- A **server** error (5xx / a stable problem code) on one section shows that section's inline error with its
+  own retry — one per screen at most; if several sections fail the same way, one card for the screen.
+- A failed **answer** in a lesson shows in the action dock (retry + a way to leave), never as a card that
+  stacks under the exercise.
+
+### 6.12 Discoverability — no hidden features
+
+1. Every tappable thing looks tappable (a button, a row with a chevron, a card with a visible affordance).
+   No gesture-only actions; a long-press or swipe always has a visible equivalent.
+2. Every number on screen has a label, and tapping a status number explains it.
+3. Icons in navigation always carry a text label.
+4. Empty states say what will appear here and how to make it appear (`EmptyState`: illustration + one line +
+   one action).
+5. A disabled control says why when tapped (a short toast), rather than doing nothing.
+
 ---
 
 ## 7. Performance budget (invariant I7)

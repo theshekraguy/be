@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   HapticsProvider,
   LocaleProvider,
   ThemeProvider,
   AudioProvider,
+  Banner,
   detectLiteMode,
+  useLocale,
   useTheme,
 } from '@boro/ui';
 import { DEFAULT_LOCALE } from '@boro/i18n';
@@ -23,6 +31,7 @@ import { playHaptic } from '../src/platform/haptics';
 import { analytics, setAnalyticsContext, startAnalyticsSession } from '../src/analytics/analytics';
 import { androidApiLevel, deviceInfo, liteChoice, themeChoice } from '../src/settings/device';
 import { SETTINGS_QUERY_KEY } from '../src/settings/state';
+import { connectivity, outcomeOf } from '../src/net/connectivity';
 
 // Held until the fonts are registered. Showing a frame of Latin fallback and then
 // swapping to Hind Siliguri is the FOUT `04 §4.1` bundles fonts to avoid.
@@ -34,6 +43,16 @@ void SplashScreen.preventAutoHideAsync();
  * refetch, and a failed query retries twice before surfacing.
  */
 const queryClient = new QueryClient({
+  // Every request reports whether it reached the server, so the app shows ONE
+  // offline banner instead of a "try again" card per section (`04 §6.11`).
+  queryCache: new QueryCache({
+    onError: (err) => connectivity.report(outcomeOf(err)),
+    onSuccess: () => connectivity.report('ok'),
+  }),
+  mutationCache: new MutationCache({
+    onError: (err) => connectivity.report(outcomeOf(err)),
+    onSuccess: () => connectivity.report('ok'),
+  }),
   defaultOptions: {
     queries: { staleTime: 60_000, retry: 2, refetchOnWindowFocus: false },
   },
@@ -53,8 +72,31 @@ function Screens(): React.ReactElement {
     >
       {/* Light icons on the dark river; dark icons on the day page. */}
       <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />
+      <OfflineBanner />
       <Stack screenOptions={{ headerShown: false }} />
     </SafeAreaView>
+  );
+}
+
+/**
+ * The one offline notice for the whole app (`04 §6.11`). Sections keep their last
+ * data or their skeleton; this line says why, and one tap retries every read
+ * that failed. It leaves by itself as soon as any request succeeds.
+ */
+function OfflineBanner(): React.ReactElement | null {
+  const { t } = useLocale();
+  const offline = useSyncExternalStore(connectivity.subscribe, connectivity.isOffline);
+  if (!offline) return null;
+  return (
+    <Banner
+      icon="offline"
+      message={t('error.offlineBanner')}
+      actionLabel={t('error.retryShort')}
+      onAction={() => {
+        void queryClient.refetchQueries({ predicate: (q) => q.state.status === 'error' });
+      }}
+      testID="offline-banner"
+    />
   );
 }
 

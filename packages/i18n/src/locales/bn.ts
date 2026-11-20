@@ -29,6 +29,34 @@ export const bn = {
   'nav.forest': 'বন',
   'nav.profile': 'প্রোফাইল',
   'nav.english': 'ইংরেজি',
+  /** The tab bar (`04 §6.6`) — always shown with its icon. */
+  'nav.home': 'বাড়ি',
+  'nav.me': 'আমি',
+  'nav.back': 'ফিরে যাও',
+  // ── the app shell (`04 §6.6`–§6.12). TODO(copy): drafts, founder to review ──────
+  'lesson.quit': 'পাঠ ছেড়ে যাও',
+  'lesson.quitTitle': 'পাঠ ছেড়ে যাবে?',
+  'lesson.quitBody': 'এখন পর্যন্ত যা শিখেছ, তা থেকে যাবে।',
+  'lesson.quitConfirm': 'ছেড়ে যাও',
+  /** The progress bar's run label (`04 §6.9`). Display only — it awards nothing. */
+  'lesson.run': '{{count}} টানা!',
+  /** The one offline banner (`04 §6.11`). */
+  'error.offlineBanner': 'ইন্টারনেট নেই। যা আছে তা-ই দেখাচ্ছি',
+  'error.retryShort': 'আবার চেষ্টা',
+  'home.today': 'আজ',
+  'home.heroPosition': 'পাঠ {{n}} / {{count}}',
+  'home.startReview': 'রিভিউ শুরু করো',
+  'home.pearls': '{{count}}টা মুক্তা',
+  /** Status-chip explainers (`04 §6.12`: every number explains itself). */
+  'home.streakExplain':
+    'প্রতিদিন অন্তত একটা পাঠ বা রিভিউ করলে স্ট্রিক এক দিন বাড়ে। একদিন বাদ গেলে স্ট্রিক থামে — যা অর্জন করেছ, তার কিছুই কমে না।',
+  'home.pearlsExplain': 'পাঠ শেষ করলে আর আজকের কোয়েস্টের সিন্দুক খুললে মুক্তা জমে।',
+  'home.rankExplain':
+    'তোমার ইলিশ তোমার দক্ষতা দেখায়, XP নয়। পাঠ আর রিভিউতে দক্ষতা বাড়লে ইলিশ বড় হয় — কখনো ছোট হয় না।',
+  'me.reportWeek': 'এই সপ্তাহ',
+  'me.reportLine': '{{xp}} XP · {{lessons}}টা পাঠ · {{minutes}} মিনিট',
+  'me.achievementsCount': '{{count}}টা খোলা',
+  'review.hubLedger': 'যেগুলো ভুল হয়েছিল, সেগুলো আবার করে পাকা করো',
 
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'শুরু করো',

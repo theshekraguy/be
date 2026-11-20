@@ -3,20 +3,20 @@ import { ScrollView } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Box, Button, Card, Icon, Stack, Text, TextSkeleton, useLocale, useTheme } from '@boro/ui';
 import type { GradeCardRequest, GradeCardResponse, SubmittedAnswer } from '@boro/schemas';
-import { apiConfig } from '../src/api/config';
-import { getReviewQueue, gradeCard, newIdempotencyKey } from '../src/api/client';
-import type { ApiError } from '../src/api/client';
-import { ExerciseBody } from '../src/exercise/ExerciseBody';
-import { ANSWER_SCROLL_TAPS } from '../src/exercise/keyboard';
-import { answerRequest, elapsedMs, revealedAnswerLabel } from '../src/exercise/answer';
-import { feedbackKey } from '../src/lesson/results';
+import { apiConfig } from '../../src/api/config';
+import { getReviewQueue, gradeCard, newIdempotencyKey } from '../../src/api/client';
+import type { ApiError } from '../../src/api/client';
+import { ExerciseBody } from '../../src/exercise/ExerciseBody';
+import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
+import { answerRequest, elapsedMs, revealedAnswerLabel } from '../../src/exercise/answer';
+import { feedbackKey } from '../../src/lesson/results';
 import {
   nextProgress,
   playableCards,
   reviewCopy,
   reviewErrorKey,
   reviewFinished,
-} from '../src/review/session';
+} from '../../src/review/session';
 
 /**
  * Today's due cards, one at a time, in the types this screen can draw.

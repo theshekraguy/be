@@ -20,9 +20,9 @@ import {
   useTheme,
 } from '@boro/ui';
 import type { PathResponse } from '@boro/schemas';
-import { apiConfig } from '../src/api/config';
-import { getPath } from '../src/api/client';
-import { sectionBroken, sectionPending } from '../src/home/state';
+import { apiConfig } from '../../src/api/config';
+import { getPath } from '../../src/api/client';
+import { sectionBroken, sectionPending } from '../../src/home/state';
 import {
   LESSON_NODE_ESTIMATE,
   UNIT_HEADER_ESTIMATE,
@@ -35,8 +35,8 @@ import {
   type LessonNodeRow,
   type PathRow,
   type UnitHeaderRow,
-} from '../src/path/rows';
-import { reviewErrorKey } from '../src/review/session';
+} from '../../src/path/rows';
+import { reviewErrorKey } from '../../src/review/session';
 
 const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
 const BODY_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;

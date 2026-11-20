@@ -10,11 +10,13 @@ import {
   continueState,
   dueState,
   goalFraction,
+  heroLesson,
   questLine,
   questProgressLabel,
   rankProps,
   sectionBroken,
   sectionPending,
+  sectionView,
   showQuestsCard,
   showStreakHint,
   streakFlame,
@@ -131,7 +133,7 @@ describe('showQuestsCard', () => {
     expect(showQuestsCard([])).toBe(false);
     expect(showQuestsCard([quest])).toBe(true);
     const screen = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../../../app/index.tsx'),
+      join(dirname(fileURLToPath(import.meta.url)), '../../../app/(tabs)/index.tsx'),
       'utf8',
     );
     expect(screen).toContain('showQuestsCard(data.quests)');
@@ -231,5 +233,69 @@ describe('section loading', () => {
     expect(sectionBroken(true, { ok: true })).toBe(true);
     expect(sectionBroken(false, undefined)).toBe(true);
     expect(sectionBroken(false, { ok: true })).toBe(false);
+  });
+});
+
+describe('sectionView (04 §6.11 — one offline voice)', () => {
+  it('keeps data on screen whatever the refetch did', () => {
+    expect(
+      sectionView({ hasData: true, isPending: false, isError: true, networkFailure: true }),
+    ).toBe('data');
+    expect(
+      sectionView({ hasData: true, isPending: false, isError: true, networkFailure: false }),
+    ).toBe('data');
+  });
+  it('keeps the skeleton offline and while loading', () => {
+    expect(
+      sectionView({ hasData: false, isPending: true, isError: false, networkFailure: false }),
+    ).toBe('skeleton');
+    expect(
+      sectionView({ hasData: false, isPending: false, isError: true, networkFailure: true }),
+    ).toBe('skeleton');
+  });
+  it('shows its own error card only for a server error with nothing loaded', () => {
+    expect(
+      sectionView({ hasData: false, isPending: false, isError: true, networkFailure: false }),
+    ).toBe('error');
+  });
+});
+
+describe('heroLesson (04 §6.8)', () => {
+  const t = (bn: string): { bn: string; en: string } => ({ bn, en: bn });
+  const path = {
+    units: [
+      {
+        title: t('U1'),
+        lessons: [
+          { id: 'a', title: t('A') },
+          { id: 'b', title: t('B') },
+        ],
+      },
+      {
+        title: t('U2'),
+        lessons: [
+          { id: 'c', title: t('C') },
+          { id: 'd', title: null },
+          { id: 'e', title: t('E') },
+          { id: 'f', title: t('F') },
+        ],
+      },
+    ],
+  };
+  it('names the unit and lesson and previews up to three nodes', () => {
+    expect(heroLesson(path, 'c')).toEqual({
+      unitTitle: t('U2'),
+      lessonTitle: t('C'),
+      position: 1,
+      count: 4,
+      upcoming: ['next', 'later', 'later'],
+    });
+    expect(heroLesson(path, 'b')?.upcoming).toEqual(['next']);
+    expect(heroLesson(path, 'd')?.lessonTitle).toBeNull();
+  });
+  it('is null without a path, without a next lesson, or for an unknown id', () => {
+    expect(heroLesson(undefined, 'c')).toBeNull();
+    expect(heroLesson(path, null)).toBeNull();
+    expect(heroLesson(path, 'zz')).toBeNull();
   });
 });

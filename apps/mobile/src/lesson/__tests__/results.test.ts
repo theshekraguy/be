@@ -19,7 +19,7 @@ const heartsOn = {
 describe('nextStep', () => {
   it('opens review, the named lesson, or home', () => {
     expect(nextStep({ kind: 'review', lessonId: null })).toEqual({
-      href: '/review',
+      href: '/review/session',
       labelKey: 'nav.review',
     });
     expect(nextStep({ kind: 'lesson', lessonId: 'lsn-1' })).toEqual({

@@ -186,3 +186,71 @@ export function sectionPending(data: unknown, isPending: boolean, isFetching: bo
 export function sectionBroken(isError: boolean, data: unknown): boolean {
   return isError || data === undefined;
 }
+
+export type SectionView = 'skeleton' | 'data' | 'error';
+
+/**
+ * What a home section draws (`04 §6.11`). Data already on screen stays on screen —
+ * a failed refetch never swaps it for an error card. With nothing loaded, a
+ * network failure keeps the skeleton (the app's one offline banner explains it);
+ * only a server error gets the section's own retry card.
+ */
+export function sectionView(args: {
+  readonly hasData: boolean;
+  readonly isPending: boolean;
+  readonly isError: boolean;
+  readonly networkFailure: boolean;
+}): SectionView {
+  if (args.hasData) return 'data';
+  if (args.isError && !args.networkFailure) return 'error';
+  return 'skeleton';
+}
+
+export interface HeroLesson {
+  readonly unitTitle: { readonly bn: string; readonly en: string } | null;
+  readonly lessonTitle: { readonly bn: string; readonly en: string } | null;
+  /** 1-based place of the next lesson in its unit, and the unit's size. */
+  readonly position: number;
+  readonly count: number;
+  /** The next lesson and up to two after it in the unit — the hero's mini path. */
+  readonly upcoming: readonly ('next' | 'later')[];
+}
+
+interface HeroPathLesson {
+  readonly id: string;
+  readonly title: { readonly bn: string; readonly en: string } | null;
+}
+interface HeroPathUnit {
+  readonly title: { readonly bn: string; readonly en: string } | null;
+  readonly lessons: readonly HeroPathLesson[];
+}
+
+/** How many path nodes the hero card previews (the next one included). */
+export const HERO_PREVIEW_NODES = 3;
+
+/**
+ * The hero "continue" card's names (`04 §6.8`): which unit and lesson come next.
+ * Null when the path is not loaded yet or does not contain the lesson — the card
+ * then shows the plain continue button, never a wrong name.
+ */
+export function heroLesson(
+  path: { readonly units: readonly HeroPathUnit[] } | undefined,
+  nextLessonId: string | null,
+): HeroLesson | null {
+  if (path === undefined || nextLessonId === null) return null;
+  for (const unit of path.units) {
+    const at = unit.lessons.findIndex((lesson) => lesson.id === nextLessonId);
+    if (at === -1) continue;
+    const lesson = unit.lessons[at];
+    if (lesson === undefined) return null;
+    const shown = Math.min(HERO_PREVIEW_NODES, unit.lessons.length - at);
+    return {
+      unitTitle: unit.title,
+      lessonTitle: lesson.title,
+      position: at + 1,
+      count: unit.lessons.length,
+      upcoming: Array.from({ length: shown }, (_, i) => (i === 0 ? 'next' : 'later')),
+    };
+  }
+  return null;
+}

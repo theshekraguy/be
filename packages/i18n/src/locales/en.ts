@@ -26,6 +26,30 @@ export const en: Record<BnKey, string> = {
   'nav.forest': 'Forest',
   'nav.profile': 'Profile',
   'nav.english': 'English',
+  'nav.home': 'Home',
+  'nav.me': 'Me',
+  'nav.back': 'Back',
+  'lesson.quit': 'Quit lesson',
+  'lesson.quitTitle': 'Leave the lesson?',
+  'lesson.quitBody': 'What you have learned so far stays.',
+  'lesson.quitConfirm': 'Leave',
+  'lesson.run': '{{count}} in a row!',
+  'error.offlineBanner': 'No internet. Showing what is saved',
+  'error.retryShort': 'Try again',
+  'home.today': 'Today',
+  'home.heroPosition': 'Lesson {{n}} of {{count}}',
+  'home.startReview': 'Start review',
+  'home.pearls': '{{count}} pearls',
+  'home.streakExplain':
+    'Your streak grows by a day when you do at least one lesson or review that day. Miss a day and it pauses — nothing you have earned goes down.',
+  'home.pearlsExplain':
+    'You collect pearls by finishing lessons and opening the daily quest chest.',
+  'home.rankExplain':
+    'Your hilsa shows your skill, not your XP. It grows as your lessons and reviews show more skill — it never shrinks.',
+  'me.reportWeek': 'This week',
+  'me.reportLine': '{{xp}} XP · {{lessons}} lessons · {{minutes}} min',
+  'me.achievementsCount': '{{count}} unlocked',
+  'review.hubLedger': 'Redo what you got wrong until it sticks',
 
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'Start',

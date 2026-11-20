@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { formatNumber } from '@boro/i18n';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { Icon } from '../primitives/Icon.js';
 import { HStack } from '../primitives/Stack.js';
@@ -29,11 +30,16 @@ export interface HeartRowProps {
    * A number — how many are left.
    */
   readonly hearts: number | 'unlimited' | null;
+  /**
+   * One heart and the count ("♥ 5") — the lesson flow bar's form (`04 §6.9`),
+   * where five icons would crowd the progress bar.
+   */
+  readonly compact?: boolean;
   readonly testID?: string;
 }
 
-export function HeartRow({ hearts, testID }: HeartRowProps): ReactNode {
-  const { t } = useLocale();
+export function HeartRow({ hearts, compact = false, testID }: HeartRowProps): ReactNode {
+  const { t, locale, banglaNumerals } = useLocale();
   if (hearts === null) return null;
 
   const id = testID !== undefined ? { testID } : {};
@@ -58,6 +64,19 @@ export function HeartRow({ hearts, testID }: HeartRowProps): ReactNode {
           {t('hearts.empty')}
         </Text>
       </HStack>
+    );
+  }
+
+  if (compact) {
+    return (
+      <View accessibilityLabel={t('a11y.heartsRemaining', { count })} {...id}>
+        <HStack gap={1} align="center">
+          <Icon name="heart" size="sm" color="danger/fill" />
+          <Text token="label-m" color="danger/text">
+            {formatNumber(count, { locale, banglaNumerals })}
+          </Text>
+        </HStack>
+      </View>
     );
   }
 
