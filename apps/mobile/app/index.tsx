@@ -75,7 +75,8 @@ const PERCENT = 100;
 
 /**
  * Home (`01 §5`): streak, the daily goal and hilsha rank, the next lesson, what
- * is due, the growing tree, and today's three quests, then a link to achievements.
+ * is due, the growing tree, and today's three quests, then links to achievements
+ * and the report.
  * Each read stands alone, so one failure does not blank the others.
  *
  * The chest claim mints one idempotency key when the tap happens and holds it
@@ -245,6 +246,9 @@ export default function Home(): React.ReactElement {
 
       <Link href="/achievements" asChild>
         <Button variant="secondary" size="lg" label={t('home.achievements')} />
+      </Link>
+      <Link href="/report" asChild>
+        <Button variant="secondary" size="lg" label={t('home.report')} />
       </Link>
       <Link href="/settings" asChild>
         <Button variant="plain" label={t('settings.title')} />

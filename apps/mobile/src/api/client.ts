@@ -32,6 +32,7 @@ import {
   PlacementStartResponse,
   Problem,
   ProgressResponse,
+  ReportResponse,
   ReviewQueueResponse,
   SessionUser,
   SubmitAnswerResponse,
@@ -47,6 +48,7 @@ import {
   type UpdateSettingsRequest,
   type PlacementAnswerRequest,
   type RefreshRequest,
+  type ReportPeriod,
   type SubmitAnswerRequest,
 } from '@boro/schemas';
 import { deleteAlreadyGone } from '../account/state';
@@ -185,6 +187,27 @@ export function getProgress(cfg: ApiConfig, tzOffsetMinutes: number): Promise<Pr
     method: 'GET',
     path,
     parse: (value) => ProgressResponse.parse(value),
+  });
+}
+
+/**
+ * `GET /v1/me/report`. Read-only (AQ27): nothing is awarded, so there is no
+ * idempotency key and no outbox entry. The offset is the learner's, the same
+ * one progress sends.
+ */
+export function getReport(
+  cfg: ApiConfig,
+  period: ReportPeriod,
+  tzOffsetMinutes: number,
+): Promise<ReportResponse> {
+  const path = `/v1/me/report?${new URLSearchParams({
+    period,
+    tzOffsetMinutes: String(tzOffsetMinutes),
+  }).toString()}`;
+  return asLearner(cfg, {
+    method: 'GET',
+    path,
+    parse: (value) => ReportResponse.parse(value),
   });
 }
 

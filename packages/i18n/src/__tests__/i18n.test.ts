@@ -51,6 +51,8 @@ describe('I1 — every learner-visible string exists in bn AND en', () => {
       // The option is the glyph or the language's own name (`03 §14`).
       'settings.numerals.latin',
       'settings.language.en',
+      // The total's name is the loanword (`01 §9`). Digits are applied at render.
+      'report.xp',
     ];
     const bengali = /[ঀ-৿]/;
     for (const key of KEYS) {

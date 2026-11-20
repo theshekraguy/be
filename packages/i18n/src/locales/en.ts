@@ -171,6 +171,8 @@ export const en: Record<BnKey, string> = {
   'home.claimChest': 'Open the chest',
   'home.chestOpened': 'The chest is open',
   'home.achievements': 'Achievements',
+  /** TODO(copy) */
+  'home.report': 'Report',
 
   // ── the unit map (`03 PA-1`) ────────────────────────────────────────────────
   'path.see': 'See the path',
@@ -363,4 +365,52 @@ export const en: Record<BnKey, string> = {
   'achievement.bookworm.desc': 'Finish 5 reading passages',
   'achievement.grammar-explorer.title': 'Grammar Explorer',
   'achievement.grammar-explorer.desc': 'Practise 10 grammar topics',
+
+  // ── report (`03 AS-6`, `AS-7`) ──────────────────────────────────────────────
+  /** TODO(copy) */
+  'report.title': 'Report',
+  /** TODO(copy) */
+  'report.week': 'Week',
+  /** TODO(copy) */
+  'report.month': 'Month',
+  /** TODO(copy) */
+  'report.xp': 'XP',
+  /** TODO(copy) */
+  'report.daysActive': 'Days active',
+  /** TODO(copy) */
+  'report.lessons': 'Lessons',
+  /** TODO(copy) */
+  'report.minutes': 'Minutes studied',
+  /** TODO(copy) */
+  'report.reviews': 'Reviews',
+  /** TODO(copy) */
+  'report.accuracy': 'Accuracy',
+  /** TODO(copy) */
+  'report.wordsLearned': 'Words learned',
+  /** TODO(copy) */
+  'report.wordsMature': 'Words mature',
+  /** TODO(copy) */
+  'report.streak': 'Streak',
+  /** TODO(copy) */
+  'report.heatmap': 'Daily XP',
+  /** TODO(copy) */
+  'report.day': '{{date}}: {{xp}} XP',
+  /** TODO(copy) */
+  'report.skills': 'Skills',
+  /** TODO(copy) */
+  'report.skill.grammar': 'Grammar',
+  /** TODO(copy) */
+  'report.skill.vocabulary': 'Vocabulary',
+  /** TODO(copy) */
+  'report.skill.listening': 'Listening',
+  /** TODO(copy) */
+  'report.skill.speaking': 'Speaking',
+  /** TODO(copy) */
+  'report.skill.reading': 'Reading',
+  /** TODO(copy) */
+  'report.skill.writing': 'Writing',
+  /** TODO(copy) */
+  'report.notStarted': '{{skill}}, not started',
+  /** TODO(copy): the brief's line. */
+  'report.focusNext': 'Focus next on: {{skill}}',
 };

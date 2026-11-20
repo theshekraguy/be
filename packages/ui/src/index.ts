@@ -49,6 +49,8 @@ export { HeartRow } from './learning/HeartRow.js';
 export type { HeartRowProps } from './learning/HeartRow.js';
 export { GoalRing, GOAL_RING_SIZES } from './learning/GoalRing.js';
 export type { GoalRingProps, GoalRingSize } from './learning/GoalRing.js';
+export { SkillRadar } from './learning/SkillRadar.js';
+export type { SkillRadarProps, SkillRadarAxis } from './learning/SkillRadar.js';
 export {
   AchievementBadge,
   BADGE_SIZES,

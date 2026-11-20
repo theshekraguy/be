@@ -24,7 +24,7 @@ export default defineConfig({
        *   nothing.
        *
        * What actually verifies this app: the font-manifest and HarfBuzz shaping
-       * tests here, the pure lesson/exercise/home/account/path/mistakes/onboarding/placement/forest/settings modules (held at 70% below), `pnpm
+       * tests here, the pure lesson/exercise/home/account/path/mistakes/onboarding/placement/forest/settings/report modules (held at 70% below), `pnpm
        * --filter @boro/mobile build` (a real Metro bundle plus
        * `scripts/check-bundle.mjs`), and a physical Android phone. The global
        * floor stays 0: screens and Expo adapters still cannot run in Node, and
@@ -54,6 +54,7 @@ export default defineConfig({
         'src/settings/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/settings/device.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/settings/screen.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/report/view.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/copy.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/platform/audio.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
       },

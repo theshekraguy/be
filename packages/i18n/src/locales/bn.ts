@@ -207,6 +207,8 @@ export const bn = {
   'home.claimChest': 'সিন্দুক খোলো',
   'home.chestOpened': 'সিন্দুক খোলা হয়েছে',
   'home.achievements': 'অর্জন',
+  /** TODO(copy) */
+  'home.report': 'রিপোর্ট',
 
   // ── the unit map (`03 PA-1`) ────────────────────────────────────────────────
   'path.see': 'পথ দেখো',
@@ -410,6 +412,54 @@ export const bn = {
   'achievement.bookworm.desc': '৫টা পড়ার লেখা শেষ করো',
   'achievement.grammar-explorer.title': 'ব্যাকরণ অভিযাত্রী',
   'achievement.grammar-explorer.desc': '১০টা ব্যাকরণ বিষয় অনুশীলন করো',
+
+  // ── report (`03 AS-6`, `AS-7`) ──────────────────────────────────────────────
+  /** TODO(copy) */
+  'report.title': 'রিপোর্ট',
+  /** TODO(copy) */
+  'report.week': 'সপ্তাহ',
+  /** TODO(copy) */
+  'report.month': 'মাস',
+  /** TODO(copy): the total's name is the loanword XP (`01 §9`). */
+  'report.xp': 'XP',
+  /** TODO(copy) */
+  'report.daysActive': 'সক্রিয় দিন',
+  /** TODO(copy) */
+  'report.lessons': 'পাঠ',
+  /** TODO(copy) */
+  'report.minutes': 'পড়ার মিনিট',
+  /** TODO(copy) */
+  'report.reviews': 'রিভিউ',
+  /** TODO(copy) */
+  'report.accuracy': 'নির্ভুলতা',
+  /** TODO(copy) */
+  'report.wordsLearned': 'নতুন শব্দ',
+  /** TODO(copy) */
+  'report.wordsMature': 'পাকা শব্দ',
+  /** TODO(copy) */
+  'report.streak': 'স্ট্রিক',
+  /** TODO(copy) */
+  'report.heatmap': 'দৈনিক XP',
+  /** TODO(copy) */
+  'report.day': '{{date}}-এ {{xp}} XP',
+  /** TODO(copy) */
+  'report.skills': 'দক্ষতা',
+  /** TODO(copy) */
+  'report.skill.grammar': 'ব্যাকরণ',
+  /** TODO(copy) */
+  'report.skill.vocabulary': 'শব্দভাণ্ডার',
+  /** TODO(copy) */
+  'report.skill.listening': 'শোনা',
+  /** TODO(copy) */
+  'report.skill.speaking': 'বলা',
+  /** TODO(copy) */
+  'report.skill.reading': 'পড়া',
+  /** TODO(copy) */
+  'report.skill.writing': 'লেখা',
+  /** TODO(copy) */
+  'report.notStarted': '{{skill}}, এখনো শুরু হয়নি',
+  /** TODO(copy): the brief's line. */
+  'report.focusNext': 'এরপর এটায় মন দাও: {{skill}}',
 } as const;
 
 export type BnKey = keyof typeof bn;
