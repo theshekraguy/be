@@ -330,7 +330,7 @@ Task: Fix <bug>.
 
 ## 8. Testing requirements in practice
 
-### 8.1 Coverage floors (CI-enforced)
+### 8.1 Coverage floors (CI-enforced — `tools/ci/local-ci.sh`, `24 §5` P63)
 
 | Package | Floor |
 |---|---|

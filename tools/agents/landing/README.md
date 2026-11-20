@@ -5,25 +5,26 @@ How Claude Code lands PRs on `main` when the founder has given standing permissi
 
 | Script | Does |
 |---|---|
-| `land.sh <PR>` | **Squash-merges** one PR with a clean message: subject = PR title + ` (#N)`, body = the bodies of the PR's own commits with any AI attribution line removed (`CLAUDE.md §11`). If that combined body fails commitlint, the newest commit's body is used instead. Refuses unless every check passed, and lints the exact message with the repo's commitlint first. `BODY_FILE=<file>` overrides the body. |
+| `land.sh <PR>` | **Squash-merges** one PR with a clean message: subject = PR title + ` (#N)`, body = the bodies of the PR's own commits with any AI attribution line removed (`CLAUDE.md §11`). If that combined body fails commitlint, the newest commit's body is used instead. Refuses unless the PR's head commit carries a `local-ci: success` status (`tools/ci/local-ci.sh`), and lints the exact message with the repo's commitlint first. `BODY_FILE=<file>` overrides the body. |
 | `catchup.sh <worktree> <branch>` | Merges `origin/main` into a PR branch (a merge, never a force-push), resolves **doc-table** conflicts with `union.py`, sorts `05 §16` AQ rows with `tidy05.py`, typechecks, format-checks and pushes. Stops on any non-doc conflict — resolve those by hand. |
-| `waitland.sh <PR>` | Waits for the PR's CI to finish, then `land.sh`. |
-| `drive.sh <PR>:<worktree>:<branch> …` | For each in turn: `catchup.sh`, wait for CI, `land.sh`. Stops at the first failure, so nothing lands red. |
+| `waitland.sh <PR> <worktree>` | Runs `tools/ci/local-ci.sh` on the worktree, then `land.sh`. |
+| `drive.sh <PR>:<worktree>:<branch> …` | For each in turn: `catchup.sh`, `local-ci.sh`, `land.sh`. Stops at the first failure, so nothing lands red. |
 | `union.py <file…>` | Resolves conflicts that are only table rows (or `05 §4` endpoint lines): keeps both sides; a row with the same key (first cell) on both sides is one row, this branch's wins. Refuses anything else. |
 | `tidy05.py` | Removes a duplicated `/v1/me/progress` endpoint line and sorts AQ13+ rows in `docs/05-ARCHITECTURE.md`. |
 
-## Why squash, and why the one tolerated failure
+## CI runs locally (P63)
+
+GitHub Actions is off: the founder chose a free setup on 2026-11-20 (`24 §5` P63). `tools/ci/local-ci.sh <worktree> [PR]` runs every job the workflows ran (format, lint, typecheck, the ring rule, token contrast, schema sync, git hygiene, branch name and PR title, a fresh database with every migration applied twice, partitions, `db:verify`, the append-only check, all tests with their coverage floors, the Android bundle budget) and posts the verdict as a `local-ci` commit status on the commit it tested. Commit statuses are free API calls, not Actions minutes. A push moves the head, so a pass on an older commit never lets a PR land.
+
+## Why squash
 
 A squash puts exactly one clean commit on `main`, so a branch whose older commits carry an
 AI `Co-authored-by` trailer never brings it into history, and no branch is force-pushed.
-That is also why `land.sh` tolerates exactly one failing check — `branch name · commit
-messages` — after re-checking the branch name itself and linting the squash message: the
-commits that failed it are the ones a squash discards.
+It is also why local CI does not lint each commit: only the squash message reaches `main`,
+and `land.sh` lints exactly that.
 
 ## Things that went wrong once (so the scripts handle them)
 
-- `gh pr checks` exits non-zero when any check failed; under `pipefail` that killed the
-  script before the tolerance branch ran. The pipeline ends in `|| true`.
 - A squash subject is `title (#N)`; commitlint's 100-character header limit applies to it.
   Shorten the PR title (`gh pr edit N --title …`) rather than the rule.
 - A branch stacked on a PR that has since been squash-merged still carries that PR's

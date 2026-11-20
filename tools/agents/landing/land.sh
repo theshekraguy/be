@@ -2,7 +2,7 @@
 # Squash-merges one PR with a clean message: subject = PR title (#N), body = the body of
 # the PR's own feature commits, minus any AI attribution line (CLAUDE.md §11).
 # If that combined body fails commitlint, the newest commit's body is used instead.
-# BODY_FILE overrides both. Refuses unless every check passed. Deletes the remote
+# BODY_FILE overrides both. Refuses unless local-ci passed on the PR's head commit. Deletes the remote
 # branch only after GitHub says MERGED.
 set -euo pipefail
 
@@ -63,19 +63,16 @@ land_main() {
   state=$(gh pr view "$n" --json state -q .state)
   if [ "$state" = "MERGED" ]; then echo "#$n already merged"; exit 0; fi
 
-  local bad
-  bad=$(gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 != "pass" && $2 != "skipping" {print $1": "$2}' || true)
-  # A PR whose OLD commits carry an AI trailer fails "branch name · commit messages", but a
-  # squash never lands those commits. Tolerate exactly that one check: the branch name is
-  # re-checked here and the squash message is linted below with the same rules.
-  if [ "$bad" = "branch name · commit messages: fail" ]; then
-    local hb
-    hb=$(gh pr view "$n" --json headRefName -q .headRefName)
-    node "$repo/tools/git/check-branch-name.mjs" "$hb" || { echo "#$n branch name refused"; exit 2; }
-    echo "#$n: tolerating the commit-message check (old trailers; the squash message is linted)"
-    bad=""
+  # The gate is `tools/ci/local-ci.sh` (GitHub Actions is off — `24 §5` P63): the PR's
+  # CURRENT head commit must carry `local-ci: success`. A push after the run moves the
+  # head, so a stale pass never counts.
+  local sha ci
+  sha=$(gh pr view "$n" --json headRefOid -q .headRefOid)
+  ci=$(gh api "repos/{owner}/{repo}/commits/$sha/status"     -q '[.statuses[] | select(.context == "local-ci")][0].state // "missing"')
+  if [ "$ci" != "success" ]; then
+    echo "#$n not green: local-ci is '$ci' on ${sha:0:7} — run tools/ci/local-ci.sh <worktree> $n"
+    exit 2
   fi
-  if [ -n "$bad" ]; then echo "#$n not green:"; echo "$bad"; exit 2; fi
 
   local title head base
   title=$(gh pr view "$n" --json title -q .title)
