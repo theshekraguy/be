@@ -265,6 +265,7 @@ All of these were mine unless marked. Each has a test now.
 | Every screen drew under the Android status bar | SDK 54+ is edge to edge with no opt-out, and nothing reserved the inset. Found on a physical Android 14 phone; the root layout now wraps the stack in `SafeAreaView` (top + bottom) |
 | A wrong answer never showed the right one | `05 §4.4` reveals `expected` once the item cannot be earned; the T-008 screen ignored it. Found on the same phone; it now says "সঠিক উত্তর: …" |
 | The "Bangla never resolves to a Latin family" test went vacuous | Once faces carried a weight suffix, set membership was false for every input — it would have passed while Bangla rendered in Inter |
+| Content text was stored under two Bangla locales | `06 §2` says `translations.locale` is `'bn-BD'`; path titles, the journal gloss, quest titles and the dev seeds used `'bn'` while explanations and vocab packs used `'bn-BD'`, so one gloss written by the pipeline would have shown on one screen and been missing on another. Every content read and seed now uses `CONTENT_LOCALE` (`packages/db/src/contentLocale.ts`); the app's UI locale (`'bn' \| 'en'`) is unchanged. Found in the T-049a review; a journal-gloss test now fails on `'bn'` |
 
 ---
 

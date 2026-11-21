@@ -16,6 +16,7 @@ import { courses, exercises, lessons, units, wordSenses, words } from '../schema
 import { quests } from '../schema/gamification.js';
 import { translations } from '../schema/translations.js';
 import { users } from '../schema/identity.js';
+import { CONTENT_LOCALE } from '../contentLocale.js';
 
 /** Fixed ids so a re-run updates rather than duplicates, and tests can hardcode them. */
 export const SEED_IDS = {
@@ -144,7 +145,7 @@ export async function seedMvp(db: Database): Promise<SeedResult> {
     .values({
       entityType: 'word_sense',
       entityId: SEED_IDS.sense,
-      locale: 'bn',
+      locale: CONTENT_LOCALE.bn,
       field: 'gloss',
       value: 'ইলিশ',
       status: 'live',
@@ -399,8 +400,8 @@ export async function seedQuestFixtures(db: Database): Promise<void> {
       })
       .onConflictDoUpdate({ target: quests.id, set: { status: 'live', target: q.target } });
     for (const [locale, value] of [
-      ['bn', q.bn],
-      ['en', q.en],
+      [CONTENT_LOCALE.bn, q.bn],
+      [CONTENT_LOCALE.en, q.en],
     ] as const) {
       if (value === null) continue;
       await db

@@ -20,6 +20,7 @@ import {
   type RewardWrites,
   type Tx,
 } from './completion.js';
+import { CONTENT_LOCALE } from '../contentLocale.js';
 
 export interface QuestPoolRow {
   readonly id: string;
@@ -87,7 +88,7 @@ export async function assignDailyQuests(
         sql`(SELECT count(*) FROM ${translations} t
               WHERE t.entity_type = 'quest' AND t.entity_id = ${quests.id}
                 AND t.field = 'title' AND t.status = 'live'
-                AND t.locale IN ('bn', 'en')) = 2`,
+                AND t.locale IN (${CONTENT_LOCALE.bn}, ${CONTENT_LOCALE.en})) = 2`,
       ),
     )
     .orderBy(asc(quests.id));
@@ -160,9 +161,9 @@ async function listAssigned(
       rewardPearls: quests.rewardPearls,
       claimedAt: userQuests.claimedAt,
       titleBn: sql<string>`(SELECT value FROM ${translations} t WHERE t.entity_type = 'quest'
-        AND t.entity_id = ${quests.id} AND t.field = 'title' AND t.locale = 'bn')`,
+        AND t.entity_id = ${quests.id} AND t.field = 'title' AND t.locale = ${CONTENT_LOCALE.bn})`,
       titleEn: sql<string>`(SELECT value FROM ${translations} t WHERE t.entity_type = 'quest'
-        AND t.entity_id = ${quests.id} AND t.field = 'title' AND t.locale = 'en')`,
+        AND t.entity_id = ${quests.id} AND t.field = 'title' AND t.locale = ${CONTENT_LOCALE.en})`,
     })
     .from(userQuests)
     .innerJoin(quests, eq(quests.id, userQuests.questId))

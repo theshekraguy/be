@@ -9,6 +9,7 @@ import type { Database } from '../client.js';
 import { lessons, units } from '../schema/curriculum.js';
 import { lessonProgress } from '../schema/learning.js';
 import { translations } from '../schema/translations.js';
+import { CONTENT_LOCALE, CONTENT_LOCALES } from '../contentLocale.js';
 
 export interface PathLessonRow {
   readonly id: string;
@@ -90,12 +91,12 @@ export async function loadPath(
           inArray(translations.entityType, ['unit', 'lesson']),
           inArray(translations.entityId, ids),
           eq(translations.field, 'title'),
-          inArray(translations.locale, ['bn', 'en']),
+          inArray(translations.locale, [...CONTENT_LOCALES]),
         ),
       );
     for (const t of tr) {
       const entry = titles.get(t.id) ?? {};
-      if (t.locale === 'bn') entry.bn = t.value;
+      if (t.locale === CONTENT_LOCALE.bn) entry.bn = t.value;
       else entry.en = t.value;
       titles.set(t.id, entry);
     }

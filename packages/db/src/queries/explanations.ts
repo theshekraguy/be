@@ -10,9 +10,10 @@ import type { Database } from '../client.js';
 import { exercises, skillExplanations } from '../schema/curriculum.js';
 import { srsReviews } from '../schema/learning.js';
 import { translations } from '../schema/translations.js';
+import { CONTENT_LOCALE, CONTENT_LOCALES } from '../contentLocale.js';
 
 /** The locales an explanation is allowed to be served in (AQ28). `bn-BD`, not `bn`. */
-const EXPLANATION_LOCALES = ['bn-BD', 'en'] as const;
+const EXPLANATION_LOCALES = CONTENT_LOCALES;
 
 const EXPLANATION_FIELDS = ['rule', 'bd_error_warning'] as const;
 
@@ -62,7 +63,7 @@ export async function listServableSkillExplanations(
   const servable: ServableExplanation[] = [];
   for (const [id, entry] of localesById) {
     if (entry.tier !== 1 && entry.tier !== 2) continue;
-    if (!entry.locales.has('bn-BD') || !entry.locales.has('en')) continue;
+    if (!entry.locales.has(CONTENT_LOCALE.bn) || !entry.locales.has(CONTENT_LOCALE.en)) continue;
     servable.push({ id, tier: entry.tier });
   }
   return servable;
@@ -128,8 +129,8 @@ export async function loadLiveExplanation(
   for (const text of texts) {
     const slot = text.field === 'rule' ? rule : text.field === 'bd_error_warning' ? warning : null;
     if (slot === null) continue;
-    if (text.locale === 'bn-BD') slot.bn = text.value;
-    else if (text.locale === 'en') slot.en = text.value;
+    if (text.locale === CONTENT_LOCALE.bn) slot.bn = text.value;
+    else if (text.locale === CONTENT_LOCALE.en) slot.en = text.value;
   }
 
   return {

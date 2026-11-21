@@ -1,6 +1,7 @@
 export { createDb, createSql, ping, wrapSql } from './client.js';
 export type { Database, DbConfig, Sql } from './client.js';
 export * as schema from './schema/index.js';
+export { CONTENT_LOCALE, CONTENT_LOCALES } from './contentLocale.js';
 export {
   SEED_IDS,
   SEED_QUESTS,

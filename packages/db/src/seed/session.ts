@@ -13,6 +13,7 @@ import { userProfiles, users } from '../schema/identity.js';
 import { lessonProgress } from '../schema/learning.js';
 import { translations } from '../schema/translations.js';
 import { seedReviewSense } from './review.js';
+import { CONTENT_LOCALE } from '../contentLocale.js';
 
 const MCQ_PAYLOAD = {
   skillKey: 'vocabulary',
@@ -326,10 +327,11 @@ export async function seedTitle(
   entityId: string,
   title: { readonly bn: string; readonly en: string },
 ): Promise<void> {
-  for (const locale of ['bn', 'en'] as const) {
+  for (const key of ['bn', 'en'] as const) {
+    const locale = CONTENT_LOCALE[key];
     await db
       .insert(translations)
-      .values({ entityType, entityId, locale, field: 'title', value: title[locale] })
+      .values({ entityType, entityId, locale, field: 'title', value: title[key] })
       .onConflictDoUpdate({
         target: [
           translations.entityType,
@@ -337,7 +339,7 @@ export async function seedTitle(
           translations.locale,
           translations.field,
         ],
-        set: { value: title[locale] },
+        set: { value: title[key] },
       });
   }
 }

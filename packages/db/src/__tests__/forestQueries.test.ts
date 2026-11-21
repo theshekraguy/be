@@ -4,6 +4,10 @@ import { createDb, type Database } from '../client.js';
 import { seedLearner, seedMvp } from '../seed/mvp.js';
 import { seedJournal } from '../seed/session.js';
 import { listJournal, loadForest } from '../queries/forest.js';
+import { CONTENT_LOCALE } from '../contentLocale.js';
+import { treeWordJournal } from '../schema/gamification.js';
+import { translations } from '../schema/translations.js';
+import { eq } from 'drizzle-orm';
 
 /** Forest reads against a REAL Postgres; skips loudly without one. */
 const DATABASE_URL = process.env['DATABASE_URL'];
@@ -53,6 +57,25 @@ describeDb('forest queries', () => {
     });
     expect(next?.map((r) => r.wordId)).toEqual([wordIds[0]]);
     expect(next?.[0]?.cardState).toBeNull();
+  });
+
+  it('shows the Bangla gloss written under the content locale (bn-BD)', async () => {
+    const userId = await seedLearner(db, randomUUID());
+    const { treeId } = await seedJournal(db, userId, 1);
+    const [row] = await db
+      .select({ senseId: treeWordJournal.senseId })
+      .from(treeWordJournal)
+      .where(eq(treeWordJournal.treeId, treeId));
+    if (row?.senseId == null) throw new Error('no journal sense');
+    await db.insert(translations).values({
+      entityType: 'word_sense',
+      entityId: row.senseId,
+      locale: CONTENT_LOCALE.bn,
+      field: 'gloss',
+      value: 'নদী',
+    });
+    const page = await listJournal(db, { userId, treeId, limit: 5, after: null });
+    expect(page?.[0]?.glossBn).toBe('নদী');
   });
 
   it("returns null for a tree that is not the learner's", async () => {

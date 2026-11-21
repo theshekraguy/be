@@ -8,6 +8,7 @@ import { words } from '../schema/curriculum.js';
 import { treeWordJournal, trees, userForests } from '../schema/gamification.js';
 import { srsCards } from '../schema/learning.js';
 import { translations } from '../schema/translations.js';
+import { CONTENT_LOCALE } from '../contentLocale.js';
 
 /** `timestamptz` comes back as Postgres text; the contract is ISO 8601. */
 const iso = (v: string): string => new Date(v).toISOString();
@@ -105,7 +106,7 @@ export async function listJournal(
       and(
         eq(translations.entityType, 'word_sense'),
         eq(translations.entityId, treeWordJournal.senseId),
-        eq(translations.locale, 'bn'),
+        eq(translations.locale, CONTENT_LOCALE.bn),
         eq(translations.field, 'gloss'),
       ),
     )
