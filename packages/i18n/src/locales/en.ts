@@ -320,6 +320,13 @@ export const en: Record<BnKey, string> = {
   'settings.numerals.latin': '0123',
   'settings.language.bn': 'বাংলা',
   'settings.language.en': 'English',
+  /** TODO(copy): section headers for the grouped settings screen (`04 §6.7`). */
+  'settings.section.learning': 'Learning',
+  'settings.section.data': 'Data & audio',
+  'settings.section.display': 'Appearance',
+  'settings.section.feedback': 'Sound & haptics',
+  'settings.section.language': 'Language',
+  'settings.section.account': 'Account',
 
   // ── account deletion & export (`03 ON-10`, T-058b) ──────────────────────────
   'account.entry': 'Account & data',

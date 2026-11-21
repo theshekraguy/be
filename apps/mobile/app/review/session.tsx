@@ -1,15 +1,35 @@
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Box, Button, Card, Icon, Stack, Text, TextSkeleton, useLocale, useTheme } from '@boro/ui';
-import type { GradeCardRequest, GradeCardResponse, SubmittedAnswer } from '@boro/schemas';
+import {
+  Box,
+  Button,
+  Card,
+  ExerciseShell,
+  HStack,
+  Icon,
+  Stack,
+  Text,
+  TextSkeleton,
+  useLocale,
+  useTheme,
+} from '@boro/ui';
+import type {
+  GradeCardRequest,
+  GradeCardResponse,
+  QueueItem,
+  SubmittedAnswer,
+} from '@boro/schemas';
 import { apiConfig } from '../../src/api/config';
 import { getReviewQueue, gradeCard, newIdempotencyKey } from '../../src/api/client';
 import type { ApiError } from '../../src/api/client';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
-import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
 import { answerRequest, elapsedMs, revealedAnswerLabel } from '../../src/exercise/answer';
+import { AnswerProblem } from '../../src/flow/AnswerProblem';
+import { QuitSheet, useQuitConfirmation } from '../../src/flow/quit';
+import { sectionPending, sectionView } from '../../src/home/state';
 import { feedbackKey } from '../../src/lesson/results';
+import { isNetworkFailure } from '../../src/net/connectivity';
 import {
   nextProgress,
   playableCards,
@@ -19,18 +39,20 @@ import {
 } from '../../src/review/session';
 
 /**
- * Today's due cards, one at a time, in the types this screen can draw.
+ * Today's due cards, one at a time — a Flow screen (`04 §6.7`, §6.9), in the
+ * types this screen can draw.
  *
  * A card this screen cannot draw is skipped, not graded. Hearts stay off
  * (`02 §5.4`) and a miss is not asked again — that requeue belongs to the lesson.
  * The result is a state change, not a motion.
  *
  * One idempotency key per card, minted when the card is shown and held with the
- * body across retries. It is never minted inside the mutation.
+ * body across retries. It is never minted inside the mutation. Offline is the
+ * app's one banner (`04 §6.11`); a failed answer retries in the dock.
  */
 export default function ReviewScreen(): React.ReactElement {
   const copy = useLocale();
-  const { t, locale } = copy;
+  const { t } = copy;
   const queue = useQuery({
     queryKey: ['review-queue'],
     queryFn: () => getReviewQueue(apiConfig()),
@@ -114,9 +136,19 @@ export default function ReviewScreen(): React.ReactElement {
     reset();
   }, [data, index, totalXp, reset]);
 
-  const loading = queue.data === undefined && (queue.isPending || queue.isFetching);
+  const loadView = sectionView({
+    hasData: queue.data !== undefined,
+    isPending: sectionPending(queue.data, queue.isPending, queue.isFetching),
+    isError: queue.isError,
+    networkFailure: isNetworkFailure(queue.error),
+  });
 
-  if (loading) {
+  const finished =
+    reviewFinished(index, playable.length) || (queue.data !== undefined && card === undefined);
+  const inExercise = loadView === 'data' && !finished && card !== undefined;
+  const quit = useQuitConfirmation(inExercise);
+
+  if (loadView === 'skeleton') {
     return (
       <ReviewFrame>
         <LoadingCard />
@@ -124,7 +156,7 @@ export default function ReviewScreen(): React.ReactElement {
     );
   }
 
-  if (queue.isError || queue.data === undefined) {
+  if (loadView === 'error' || queue.data === undefined) {
     return (
       <ReviewFrame>
         <ProblemCard error={queue.error} onRetry={() => void queue.refetch()} />
@@ -132,7 +164,7 @@ export default function ReviewScreen(): React.ReactElement {
     );
   }
 
-  if (reviewFinished(index, playable.length) || card === undefined) {
+  if (finished || card === undefined) {
     return (
       <ReviewFrame>
         <Done totalXp={totalXp} />
@@ -140,80 +172,87 @@ export default function ReviewScreen(): React.ReactElement {
     );
   }
 
-  const revealed =
-    data !== undefined && !data.correct ? revealedAnswerLabel(card.exercise, data) : null;
+  const awaiting = data === undefined;
+  const progress = playable.length === 0 ? 1 : (index + (awaiting ? 0 : 1)) / playable.length;
 
   return (
-    <ReviewFrame>
-      {/* `dueTotal` is the backlog; the header counts the cards this screen can show. */}
-      <Text token="title-m" accessibilityRole="header">
-        {reviewCopy(copy, 'review.todaysSet', { count: playable.length })}
-      </Text>
-      <Card>
-        <Stack gap={4}>
-          <Text token="title-m">{card.exercise.prompt[locale]}</Text>
-          <ExerciseBody
-            key={cardId ?? card.itemId}
-            exercise={card.exercise}
-            disabled={isPending || data !== undefined}
-            settled={
-              data === undefined
-                ? null
-                : {
-                    correct: data.correct,
-                    ...(data.expected !== undefined ? { expected: data.expected } : {}),
-                    ...(data.expectedPairs !== undefined
-                      ? { expectedPairs: data.expectedPairs }
-                      : {}),
-                  }
+    <>
+      <ExerciseShell
+        prompt={card.exercise.prompt}
+        progress={progress}
+        hearts={null}
+        onClose={quit.requestQuit}
+        {...(awaiting ? {} : { ctaLabel: t('lesson.next') })}
+        ctaDisabled={awaiting && (draft === null || isPending || isError)}
+        onCheck={awaiting ? onCheck : onNext}
+        {...(data !== undefined
+          ? {
+              feedbackTone: data.correct ? ('success' as const) : ('danger' as const),
+              feedback: <AnswerFeedback graded={data} exercise={card.exercise} />,
             }
-            onAnswer={onAnswer}
-          />
-        </Stack>
-      </Card>
-
-      {data !== undefined ? (
-        <>
-          <Card level="overlay">
-            <Stack gap={3}>
-              <Icon
-                name={data.correct ? 'check' : 'close'}
-                size="lg"
-                color={data.correct ? 'success/text' : 'danger/text'}
-              />
-              <Text token="title-s">{t(feedbackKey(data.correct, data.matchKind))}</Text>
-              {revealed !== null ? (
-                <Text token="body-m">{t('lesson.correctAnswer', { answer: revealed })}</Text>
-              ) : null}
-              <Text token="body-m" color="text/secondary">
-                {reviewCopy(copy, 'lesson.xpEarned', { xp: data.xpAwarded })}
-              </Text>
-            </Stack>
-          </Card>
-          <Button label={t('lesson.next')} size="lg" onPress={onNext} />
-        </>
-      ) : (
-        <Button
-          label={t('lesson.check')}
-          size="lg"
-          disabled={draft === null || isPending}
-          onPress={onCheck}
+          : {})}
+        dockNote={
+          isError && data === undefined ? (
+            <AnswerProblem error={error} onRetry={onRetryGrade} />
+          ) : null
+        }
+      >
+        <ExerciseBody
+          key={cardId ?? card.itemId}
+          exercise={card.exercise}
+          disabled={isPending || data !== undefined}
+          settled={
+            data === undefined
+              ? null
+              : {
+                  correct: data.correct,
+                  ...(data.expected !== undefined ? { expected: data.expected } : {}),
+                  ...(data.expectedPairs !== undefined
+                    ? { expectedPairs: data.expectedPairs }
+                    : {}),
+                }
+          }
+          onAnswer={onAnswer}
         />
-      )}
+      </ExerciseShell>
+      <QuitSheet open={quit.open} onStay={quit.stay} onQuit={quit.quit} />
+    </>
+  );
+}
 
-      {isError && data === undefined ? <ProblemCard error={error} onRetry={onRetryGrade} /> : null}
-    </ReviewFrame>
+function AnswerFeedback({
+  graded,
+  exercise,
+}: {
+  readonly graded: GradeCardResponse;
+  readonly exercise: QueueItem['exercise'];
+}): React.ReactElement {
+  const copy = useLocale();
+  const { t } = copy;
+  const revealed = graded.correct ? null : revealedAnswerLabel(exercise, graded);
+  const tone = graded.correct ? 'success/text' : 'danger/text';
+  return (
+    <Stack gap={3}>
+      <HStack gap={3} align="center">
+        <Icon name={graded.correct ? 'check' : 'close'} size="lg" color={tone} />
+        <Text token="title-m" color={tone}>
+          {t(feedbackKey(graded.correct, graded.matchKind))}
+        </Text>
+      </HStack>
+      {revealed !== null ? (
+        <Text token="body-l">{t('lesson.correctAnswer', { answer: revealed })}</Text>
+      ) : null}
+      <Text token="body-m" color="text/secondary">
+        {reviewCopy(copy, 'lesson.xpEarned', { xp: graded.xpAwarded })}
+      </Text>
+    </Stack>
   );
 }
 
 function ReviewFrame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
   const theme = useTheme();
   return (
-    <ScrollView
-      keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
-      style={{ backgroundColor: theme.colors['bg/page'] }}
-    >
-      {/* Gutter 16 (space 5), section rhythm 24 (space 7) — `04 §6.1`. */}
+    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
       <Box padding={5}>
         <Stack gap={7}>{children}</Stack>
       </Box>
@@ -225,7 +264,6 @@ function LoadingCard(): React.ReactElement {
   return (
     <Card>
       <Stack gap={4}>
-        {/* title-m and body-m Bangla line heights, so the question does not reflow in. */}
         <TextSkeleton lineHeight={28} lines={2} />
         <TextSkeleton lineHeight={26} lines={4} gap={3} />
       </Stack>

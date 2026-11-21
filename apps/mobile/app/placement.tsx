@@ -1,16 +1,16 @@
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { radius, typography } from '@boro/tokens';
+import { typography } from '@boro/tokens';
 import {
   Box,
   Button,
   Card,
+  ExerciseShell,
   Stack,
   Text,
   TextSkeleton,
-  spaceAt,
   useLocale,
   useTheme,
 } from '@boro/ui';
@@ -22,11 +22,13 @@ import { ExerciseBody } from '../src/exercise/ExerciseBody';
 import { ANSWER_SCROLL_TAPS } from '../src/exercise/keyboard';
 import { elapsedMs } from '../src/exercise/answer';
 import { isServerGraded } from '../src/exercise/types';
+import { AnswerProblem } from '../src/flow/AnswerProblem';
+import { QuitSheet, useQuitConfirmation } from '../src/flow/quit';
+import { isNetworkFailure } from '../src/net/connectivity';
 import {
   placementAnswerBody,
   placementErrorAction,
   progressFraction,
-  progressLabel,
   progressPosition,
   resultLabel,
   resumeItem,
@@ -37,11 +39,13 @@ const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].l
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 
 /**
- * Placement (`03 ON-4`, `20 §6.2`, AQ19). An intro, then one item at a time,
- * then the result. The learner is never told whether an item was right.
+ * Placement (`03 ON-4`, `20 §6.2`, AQ19). An intro, then a Flow question loop
+ * (`04 §6.7`, §6.9), then the result. The learner is never told whether an item
+ * was right. Hearts stay off; progress is the form place.
  *
  * Online-only in v0.1. These calls award nothing, so there is no outbox entry
  * (I2). A network error stays on the current item; the server resumes the attempt.
+ * Offline is the app's one banner (`04 §6.11`); a failed answer retries in the dock.
  *
  * There is no global gate. A learner who leaves mid-test is not sent back here
  * from home. The unfinished attempt can be opened again only from a future
@@ -50,8 +54,7 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
 export default function PlacementScreen(): React.ReactElement {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const copy = useLocale();
-  const { t, locale } = copy;
+  const { t } = useLocale();
 
   const start = useMutation({
     mutationFn: () => startPlacement(apiConfig()),
@@ -205,6 +208,9 @@ export default function PlacementScreen(): React.ReactElement {
     answerMutate(body);
   }, [answerPending, answerMutate]);
 
+  const inQuestion = result === null && data !== undefined && item !== null;
+  const quit = useQuitConfirmation(inQuestion);
+
   if (result !== null) {
     return (
       <Frame>
@@ -218,12 +224,15 @@ export default function PlacementScreen(): React.ReactElement {
   }
 
   if (data === undefined) {
+    // A network failure keeps the Start button: the banner says why (`04 §6.11`), and
+    // a mutation does not retry on reconnect, so a skeleton here would never resolve.
+    const showStartRetry = startFailed && !isNetworkFailure(startError);
     return (
       <Frame>
         <IntroCopy />
         {startPending ? (
           <LoadingCard />
-        ) : startFailed ? (
+        ) : showStartRetry ? (
           <ProblemCard error={startError} onRetry={onRetryStart} />
         ) : (
           <Button size="lg" label={t('placement.start')} onPress={onStart} />
@@ -246,21 +255,25 @@ export default function PlacementScreen(): React.ReactElement {
   const position = progressPosition(data.items, item.ordinal);
   const supported = isServerGraded(item.exercise.type);
   const blocked = !supported || draft === null || answerPending || answerFailed || showHold;
+  const progress = position === null ? 0 : progressFraction(position.current, position.total);
 
   return (
-    <Frame>
-      <Stack gap={5}>
-        {position !== null ? (
-          <ProgressMeter
-            label={progressLabel(position.current, position.total, copy)}
-            fraction={progressFraction(position.current, position.total)}
-            current={position.current}
-            total={position.total}
-          />
-        ) : null}
-        <Text token="body-l" accessibilityRole="header">
-          {item.exercise.prompt[locale]}
-        </Text>
+    <>
+      <ExerciseShell
+        prompt={item.exercise.prompt}
+        progress={progress}
+        hearts={null}
+        onClose={quit.requestQuit}
+        ctaDisabled={blocked}
+        onCheck={onCheck}
+        dockNote={
+          answerFailed || showHold ? (
+            <AnswerProblem error={answerFailed ? answerError : null} onRetry={onRetryAnswer} />
+          ) : !supported ? (
+            <Button variant="plain" label={t('lesson.goHome')} onPress={onLeave} />
+          ) : null
+        }
+      >
         <ExerciseBody
           key={itemKey ?? item.itemId}
           exercise={item.exercise}
@@ -268,23 +281,9 @@ export default function PlacementScreen(): React.ReactElement {
           settled={null}
           onAnswer={onAnswer}
         />
-        <Button
-          variant="slab"
-          size="lg"
-          label={t('lesson.check')}
-          disabled={blocked}
-          onPress={onCheck}
-        />
-      </Stack>
-      {answerFailed || showHold ? (
-        <ProblemCard error={answerFailed ? answerError : null} onRetry={onRetryAnswer} />
-      ) : null}
-      {!supported ? (
-        // TODO(spec): the server drops items it cannot grade. A type this client
-        // cannot render has no answer to send.
-        <Button variant="plain" label={t('lesson.goHome')} onPress={onLeave} />
-      ) : null}
-    </Frame>
+      </ExerciseShell>
+      <QuitSheet open={quit.open} onStay={quit.stay} onQuit={quit.quit} />
+    </>
   );
 }
 
@@ -324,53 +323,6 @@ function ResultCard({
         <Button size="lg" label={t('lesson.goHome')} onPress={onHome} />
       </Stack>
     </Card>
-  );
-}
-
-/**
- * The place in the form, as text and as a track. The track does not animate:
- * placement is a measurement, and the value jumps to the next item.
- * The track matches the lesson bar's height and colours.
- */
-function ProgressMeter({
-  label,
-  fraction,
-  current,
-  total,
-}: {
-  readonly label: string;
-  readonly fraction: number;
-  readonly current: number;
-  readonly total: number;
-}): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <Stack gap={2}>
-      <Text token="body-m" color="text/secondary">
-        {label}
-      </Text>
-      <View
-        accessibilityRole="progressbar"
-        accessibilityLabel={label}
-        accessibilityValue={{ min: 0, max: total, now: current }}
-        style={{
-          height: spaceAt(2),
-          borderRadius: radius.pill,
-          backgroundColor: theme.colors['bg/surface-sunken'],
-          overflow: 'hidden',
-        }}
-      >
-        <View
-          style={{
-            height: '100%',
-            width: '100%',
-            backgroundColor: theme.colors['brand/fill'],
-            transformOrigin: 'left center',
-            transform: [{ scaleX: fraction }],
-          }}
-        />
-      </View>
-    </Stack>
   );
 }
 

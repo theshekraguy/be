@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { FlashList } from '@shopify/flash-list';
 import { typography } from '@boro/tokens';
@@ -8,6 +8,7 @@ import {
   Box,
   Button,
   Card,
+  NavBar,
   Pressable,
   Skeleton,
   Stack,
@@ -28,10 +29,10 @@ import {
   learnedLabel,
   singleParam,
 } from '../../src/forest/view';
-import { sectionPending } from '../../src/home/state';
+import { sectionPending, sectionView } from '../../src/home/state';
+import { isNetworkFailure } from '../../src/net/connectivity';
 import { reviewErrorKey } from '../../src/review/session';
 
-const TITLE_LINE = typography['title-m'].lineHeightBn ?? typography['title-m'].lineHeight;
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 const SMALL_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
 
@@ -42,14 +43,16 @@ const SMALL_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lin
 const LOAD_MORE_AT = 0.5;
 
 /**
- * One tree's word journal (`03 §7.5`), newest first.
+ * One tree's word journal (`03 §7.5`) — a detail screen (`04 §6.7`), newest first.
  *
  * Read-only, so there is no outbox entry (I2). The forgotten toggle filters
  * rows already loaded (`forgottenRows`). Tapping a row does nothing: there is
- * no word card on this screen.
+ * no word card on this screen. Offline is the app's one banner (`04 §6.11`).
  */
 export default function JournalScreen(): React.ReactElement {
   const { t } = useLocale();
+  const theme = useTheme();
+  const router = useRouter();
   const params = useLocalSearchParams<{ treeId: string | string[] }>();
   const treeId = singleParam(params.treeId);
   const journal = useInfiniteQuery({
@@ -72,15 +75,24 @@ export default function JournalScreen(): React.ReactElement {
     }, [refetch, treeId]),
   );
 
+  const nav = (
+    <NavBar
+      title={t('forest.journal')}
+      onBack={() => router.back()}
+      backLabel={t('nav.back')}
+      testID="journal-nav"
+    />
+  );
+
   if (treeId === null) {
     return (
-      <Frame>
-        <Text token="title-m" accessibilityRole="header">
-          {t('forest.journal')}
-        </Text>
-        {/* TODO(spec): this route is only built with an id. */}
-        <Text token="body-m">{t('forest.journalEmpty')}</Text>
-      </Frame>
+      <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+        {nav}
+        <Box padding={5}>
+          {/* TODO(spec): this route is only built with an id. */}
+          <Text token="body-m">{t('forest.journalEmpty')}</Text>
+        </Box>
+      </View>
     );
   }
 
@@ -92,29 +104,41 @@ export default function JournalScreen(): React.ReactElement {
     isFetching,
     isFetchingNextPage,
     isFetchNextPageError,
+    isError,
     fetchNextPage,
   } = journal;
 
+  const view = sectionView({
+    hasData: data !== undefined,
+    isPending: sectionPending(data, isPending, isFetching),
+    isError,
+    networkFailure: isNetworkFailure(error),
+  });
+
   // A failed next page keeps the rows and shows a footer. Only a first load
   // with nothing to show replaces the list (same split as the mistake ledger).
-  if (sectionPending(data, isPending, isFetching)) return <JournalSkeleton />;
-  if (data === undefined) {
-    return (
-      <Frame>
-        <ProblemCard error={error} onRetry={() => void refetch()} />
-      </Frame>
-    );
-  }
-
   return (
-    <JournalList
-      pages={data.pages}
-      hasNextPage={hasNextPage}
-      isFetchingNextPage={isFetchingNextPage}
-      isFetchNextPageError={isFetchNextPageError}
-      error={error}
-      fetchNextPage={() => void fetchNextPage()}
-    />
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      {nav}
+      {view === 'skeleton' ? (
+        <JournalSkeleton />
+      ) : view === 'error' ? (
+        <Box padding={5}>
+          <ProblemCard error={error} onRetry={() => void refetch()} />
+        </Box>
+      ) : data !== undefined ? (
+        <JournalList
+          pages={data.pages}
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          isFetchNextPageError={isFetchNextPageError}
+          error={error}
+          fetchNextPage={() => void fetchNextPage()}
+        />
+      ) : (
+        <JournalSkeleton />
+      )}
+    </View>
   );
 }
 
@@ -134,7 +158,6 @@ function JournalList({
   readonly fetchNextPage: () => void;
 }): React.ReactElement {
   const theme = useTheme();
-  const { t } = useLocale();
   const [onlyForgotten, setOnlyForgotten] = useState(false);
   const onToggle = useCallback(() => {
     setOnlyForgotten((value) => !value);
@@ -149,32 +172,33 @@ function JournalList({
     fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
+  const footerNetwork = isFetchNextPageError && isNetworkFailure(error);
+
   return (
-    <Frame>
-      <Text token="title-m" accessibilityRole="header">
-        {t('forest.journal')}
-      </Text>
-      <ForgottenToggle on={onlyForgotten} onToggle={onToggle} />
-      {/* FlashList 2 has no `estimatedItemSize`. The row `minHeight` is that size. */}
-      <FlashList
-        data={rows}
-        renderItem={renderJournalRow}
-        keyExtractor={journalKey}
-        getItemType={journalItemType}
-        extraData={onlyForgotten}
-        ListEmptyComponent={onlyForgotten ? <ForgottenNone /> : <EmptyJournal />}
-        ListFooterComponent={
-          isFetchingNextPage ? (
-            <FooterSkeleton />
-          ) : isFetchNextPageError ? (
-            <FooterError error={error} onRetry={fetchNextPage} />
-          ) : undefined
-        }
-        onEndReached={onEndReached}
-        onEndReachedThreshold={LOAD_MORE_AT}
-        style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}
-      />
-    </Frame>
+    <Box padding={5} style={{ flex: 1 }}>
+      <Stack gap={7} style={{ flex: 1 }}>
+        <ForgottenToggle on={onlyForgotten} onToggle={onToggle} />
+        {/* FlashList 2 has no `estimatedItemSize`. The row `minHeight` is that size. */}
+        <FlashList
+          data={rows}
+          renderItem={renderJournalRow}
+          keyExtractor={journalKey}
+          getItemType={journalItemType}
+          extraData={onlyForgotten}
+          ListEmptyComponent={onlyForgotten ? <ForgottenNone /> : <EmptyJournal />}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <FooterSkeleton />
+            ) : isFetchNextPageError && !footerNetwork ? (
+              <FooterError error={error} onRetry={fetchNextPage} />
+            ) : undefined
+          }
+          onEndReached={onEndReached}
+          onEndReachedThreshold={LOAD_MORE_AT}
+          style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}
+        />
+      </Stack>
+    </Box>
   );
 }
 
@@ -261,19 +285,6 @@ function EmptyJournal(): React.ReactElement {
   );
 }
 
-function Frame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-      <Box padding={5} style={{ flex: 1 }}>
-        <Stack gap={7} style={{ flex: 1 }}>
-          {children}
-        </Stack>
-      </Box>
-    </View>
-  );
-}
-
 function ProblemCard({
   error,
   onRetry,
@@ -316,15 +327,16 @@ function FooterSkeleton(): React.ReactElement {
 
 function JournalSkeleton(): React.ReactElement {
   return (
-    <Frame>
-      <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
-      <Skeleton width="100%" height={spaceAt(8)} borderRadius="pill" />
-      <Stack gap={3}>
-        <RowSkeleton />
-        <RowSkeleton />
-        <RowSkeleton />
+    <Box padding={5}>
+      <Stack gap={7}>
+        <Skeleton width="100%" height={spaceAt(8)} borderRadius="pill" />
+        <Stack gap={3}>
+          <RowSkeleton />
+          <RowSkeleton />
+          <RowSkeleton />
+        </Stack>
       </Stack>
-    </Frame>
+    </Box>
   );
 }
 

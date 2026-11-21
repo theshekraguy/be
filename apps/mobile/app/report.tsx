@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { REPORT } from '@boro/learning-engine';
 import type { ReportPeriod, ReportResponse } from '@boro/schemas';
@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   HStack,
+  NavBar,
   Pressable,
   SkillRadar,
   Skeleton,
@@ -22,7 +23,8 @@ import {
 } from '@boro/ui';
 import { apiConfig } from '../src/api/config';
 import { getProgress, getReport, getSettings } from '../src/api/client';
-import { sectionBroken, sectionPending } from '../src/home/state';
+import { sectionPending, sectionView } from '../src/home/state';
+import { isNetworkFailure } from '../src/net/connectivity';
 import {
   focusLine,
   heatFill,
@@ -40,17 +42,19 @@ import { SETTINGS_QUERY_KEY } from '../src/settings/state';
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 
 /**
- * Weekly and monthly report (`03 AS-6`, `AS-7`). Read-only, so there is no
- * outbox entry (I2). Achievements and the forest do not emit a screen-view
- * event, so this screen does not either.
+ * Weekly and monthly report (`03 AS-6`, `AS-7`) — a detail screen (`04 §6.7`).
+ * Read-only, so there is no outbox entry (I2). Achievements and the forest do
+ * not emit a screen-view event, so this screen does not either.
  *
  * Week is the default. Each period is its own cached query. The tz offset is
  * the same one home sends. The heat-map's daily goal comes from progress, then
- * settings, then the engine's regular goal.
+ * settings, then the engine's regular goal. Offline is the app's one banner
+ * (`04 §6.11`).
  */
 export default function ReportScreen(): React.ReactElement {
   const theme = useTheme();
   const { t } = useLocale();
+  const router = useRouter();
   const [period, setPeriod] = useState<ReportPeriod>('week');
   const tzOffsetMinutes = -new Date().getTimezoneOffset();
 
@@ -81,22 +85,34 @@ export default function ReportScreen(): React.ReactElement {
 
   const goalXp = resolveDailyGoalXp(progress.data?.today.goalXp, settings.data?.dailyGoal);
 
+  const view = sectionView({
+    hasData: report.data !== undefined,
+    isPending: sectionPending(report.data, report.isPending, report.isFetching),
+    isError: report.isError,
+    networkFailure: isNetworkFailure(report.error),
+  });
+
   let body: React.ReactElement;
-  if (sectionPending(report.data, report.isPending, report.isFetching)) {
+  if (view === 'skeleton') {
     body = <ReportSkeleton />;
-  } else if (report.data === undefined || sectionBroken(report.isError, report.data)) {
+  } else if (view === 'error') {
     body = <ProblemCard error={report.error} onRetry={() => void report.refetch()} />;
-  } else {
+  } else if (report.data !== undefined) {
     body = <Loaded data={report.data} goalXp={goalXp} />;
+  } else {
+    body = <ReportSkeleton />;
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <NavBar
+        title={t('report.title')}
+        onBack={() => router.back()}
+        backLabel={t('nav.back')}
+        testID="report-nav"
+      />
       <ScrollView contentContainerStyle={{ flexGrow: 1, padding: spaceAt(5) }}>
         <Stack gap={7}>
-          <Text token="title-m" accessibilityRole="header">
-            {t('report.title')}
-          </Text>
           <PeriodToggle period={period} onChange={setPeriod} />
           {body}
         </Stack>

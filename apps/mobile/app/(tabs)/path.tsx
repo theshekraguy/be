@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, useScrollToTop, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { typography } from '@boro/tokens';
@@ -15,6 +15,7 @@ import {
   Stack,
   Text,
   TextSkeleton,
+  TopBar,
   spaceAt,
   useLocale,
   useTheme,
@@ -22,7 +23,8 @@ import {
 import type { PathResponse } from '@boro/schemas';
 import { apiConfig } from '../../src/api/config';
 import { getPath } from '../../src/api/client';
-import { sectionBroken, sectionPending } from '../../src/home/state';
+import { sectionPending, sectionView } from '../../src/home/state';
+import { isNetworkFailure } from '../../src/net/connectivity';
 import {
   LESSON_NODE_ESTIMATE,
   UNIT_HEADER_ESTIMATE,
@@ -60,13 +62,18 @@ const SCROLL_FRAME_RETRIES = 8;
 const VIEWABILITY = { itemVisiblePercentThreshold: CURRENT_VISIBLE_PERCENT };
 
 /**
- * The unit map (`03 PA-1`). A read: coming back from a lesson refetches, and
- * nothing is written here, so there is no outbox entry (I2).
+ * The unit map (`03 PA-1`) — a tab root (`04 §6.7`). TopBar holds the screen
+ * title; unit name and progress stay as the first block under the bar.
+ *
+ * A read: coming back from a lesson refetches, and nothing is written here, so
+ * there is no outbox entry (I2). Offline is the app's one banner (`04 §6.11`).
  *
  * The root layout already insets the safe area, so the jump button's offset
  * is inside that inset rather than added to it again.
  */
 export default function PathScreen(): React.ReactElement {
+  const { t } = useLocale();
+  const theme = useTheme();
   const path = useQuery({
     queryKey: ['learn', 'path'],
     queryFn: () => getPath(apiConfig()),
@@ -80,15 +87,29 @@ export default function PathScreen(): React.ReactElement {
     }, [refetch]),
   );
 
-  if (sectionPending(path.data, path.isPending, path.isFetching)) return <PathSkeleton />;
-  if (path.data === undefined || sectionBroken(path.isError, path.data)) {
-    return (
-      <Frame>
-        <ProblemCard error={path.error} onRetry={() => void path.refetch()} />
-      </Frame>
-    );
-  }
-  return <PathList data={path.data} />;
+  const view = sectionView({
+    hasData: path.data !== undefined,
+    isPending: sectionPending(path.data, path.isPending, path.isFetching),
+    isError: path.isError,
+    networkFailure: isNetworkFailure(path.error),
+  });
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <TopBar title={t('nav.learn')} testID="path-top" />
+      {view === 'skeleton' ? (
+        <PathSkeleton />
+      ) : view === 'error' ? (
+        <Box padding={5}>
+          <ProblemCard error={path.error} onRetry={() => void path.refetch()} />
+        </Box>
+      ) : path.data !== undefined ? (
+        <PathList data={path.data} />
+      ) : (
+        <PathSkeleton />
+      )}
+    </View>
+  );
 }
 
 function PathList({ data }: { readonly data: PathResponse }): React.ReactElement {
@@ -99,6 +120,7 @@ function PathList({ data }: { readonly data: PathResponse }): React.ReactElement
   const currentId = data.currentLessonId;
   const currentIndex = currentRowIndex(rows, currentId);
   const listRef = useRef<FlashListRef<PathRow>>(null);
+  useScrollToTop(listRef);
   const centered = useRef(false);
   const reduceMotionRef = useRef(theme.reduceMotion);
   reduceMotionRef.current = theme.reduceMotion;
@@ -292,15 +314,6 @@ function EmptyPath(): React.ReactElement {
   );
 }
 
-function Frame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-      <Box padding={5}>{children}</Box>
-    </View>
-  );
-}
-
 function ProblemCard({
   error,
   onRetry,
@@ -320,9 +333,8 @@ function ProblemCard({
 }
 
 function PathSkeleton(): React.ReactElement {
-  const theme = useTheme();
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'], padding: spaceAt(5) }}>
+    <View style={{ flex: 1, padding: spaceAt(5) }}>
       <Stack gap={4}>
         <HeaderBlock />
         <NodeBlock index={0} />

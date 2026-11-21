@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
-import { ScrollView, Switch } from 'react-native';
-import { Link } from 'expo-router';
+import { ScrollView, Switch, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { layout, typography } from '@boro/tokens';
 import {
-  Box,
   Button,
+  Card,
   HStack,
+  NavBar,
   OptionChip,
   Stack,
   Text,
@@ -17,6 +18,8 @@ import {
 import type { UserSettings } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getSettings, patchSettings } from '../src/api/client';
+import { sectionPending, sectionView } from '../src/home/state';
+import { isNetworkFailure } from '../src/net/connectivity';
 import { reviewErrorKey } from '../src/review/session';
 import {
   SAVE_ERROR_KEY,
@@ -25,7 +28,7 @@ import {
   beginSave,
   isUnchanged,
   patchFor,
-  presentSettings,
+  presentSettingSections,
   selectChoice,
   settleSave,
   type SettingRowId,
@@ -37,7 +40,9 @@ const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].l
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 
 /**
- * Settings (`03 §14`). Each tap saves that one field. There is no save button.
+ * Settings (`03 §14`) — a detail screen (`04 §6.7`). Each tap saves that one
+ * field. There is no save button. Options are grouped into Cards with section
+ * headers so the long list is scannable.
  *
  * Theme and lite mode are applied by the root layout, which reads this same
  * query, so the running app changes with the optimistic cache write.
@@ -46,6 +51,8 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
  * this same query, so the screen itself redraws in the new language at once.
  * Data saver, audio quality, audio variety, sound effects and haptics are
  * stored and not applied yet. The haptics adapter is inert.
+ *
+ * Offline is the app's one banner (`04 §6.11`).
  *
  * TODO(spec): a failed PATCH rolls back and is not written to the outbox (I2).
  * The brief leaves offline replay out of this task.
@@ -58,6 +65,7 @@ export default function SettingsScreen(): React.ReactElement {
   const theme = useTheme();
   const copy = useLocale();
   const { t } = copy;
+  const router = useRouter();
   const queryClient = useQueryClient();
   const settings = useQuery({
     queryKey: SETTINGS_QUERY_KEY,
@@ -99,37 +107,59 @@ export default function SettingsScreen(): React.ReactElement {
     [isPending, mutate, queryClient],
   );
 
-  const data = settings.data;
+  const view = sectionView({
+    hasData: settings.data !== undefined,
+    isPending: sectionPending(settings.data, settings.isPending, settings.isFetching),
+    isError: settings.isError,
+    networkFailure: isNetworkFailure(settings.error),
+  });
+
   let body: React.ReactElement;
-  if (data === undefined) {
-    body =
-      settings.isPending || settings.isFetching ? (
-        <SettingsSkeleton />
-      ) : (
-        <LoadError error={settings.error} onRetry={() => void settings.refetch()} />
-      );
-  } else {
+  if (view === 'skeleton') {
+    body = <SettingsSkeleton />;
+  } else if (view === 'error') {
+    body = <LoadError error={settings.error} onRetry={() => void settings.refetch()} />;
+  } else if (settings.data !== undefined) {
     body = (
       <Stack gap={7}>
         {isError ? <Text token="body-m">{t(SAVE_ERROR_KEY)}</Text> : null}
-        {presentSettings(data, copy).map((row) => (
-          <SettingsControl key={row.id} row={row} disabled={isPending} onChange={onChange} />
+        {presentSettingSections(settings.data, copy).map((section) => (
+          <Stack key={section.id} gap={3}>
+            <Text token="title-s" accessibilityRole="header">
+              {section.title}
+            </Text>
+            <Card>
+              <Stack gap={5}>
+                {section.rows.map((row) => (
+                  <SettingsControl
+                    key={row.id}
+                    row={row}
+                    disabled={isPending}
+                    onChange={onChange}
+                  />
+                ))}
+              </Stack>
+            </Card>
+          </Stack>
         ))}
       </Stack>
     );
+  } else {
+    body = <SettingsSkeleton />;
   }
 
   return (
-    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
-      <Box padding={5}>
-        <Stack gap={7}>
-          <Text token="title-m" accessibilityRole="header">
-            {t('settings.title')}
-          </Text>
-          {body}
-        </Stack>
-      </Box>
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <NavBar
+        title={t('settings.title')}
+        onBack={() => router.back()}
+        backLabel={t('nav.back')}
+        testID="settings-nav"
+      />
+      <ScrollView contentContainerStyle={{ padding: layout.gutterMobile, gap: layout.sectionGap }}>
+        {body}
+      </ScrollView>
+    </View>
   );
 }
 

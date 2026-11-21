@@ -19,24 +19,49 @@ export const SETTINGS_QUERY_KEY = ['me', 'settings'] as const;
 /** The generic line a failed save shows. The load error uses `reviewErrorKey`. */
 export const SAVE_ERROR_KEY = 'error.generic' satisfies BnKey;
 
+export type SettingRowId =
+  | 'dailyGoal'
+  | 'dataSaver'
+  | 'audioQuality'
+  | 'audioVariety'
+  | 'theme'
+  | 'liteMode'
+  | 'soundEffects'
+  | 'haptics'
+  | 'numerals'
+  | 'locale'
+  | 'account';
+
 /**
  * Screen order (`03 §14`, T-057a). Account is the link row, not a setting.
+ * Grouped into Cards with section headers on the detail screen (`04 §6.7`).
  */
-export const SETTING_ROWS = [
-  'dailyGoal',
-  'dataSaver',
-  'audioQuality',
-  'audioVariety',
-  'theme',
-  'liteMode',
-  'soundEffects',
-  'haptics',
-  'numerals',
-  'locale',
-  'account',
-] as const;
+export const SETTING_SECTIONS = [
+  { id: 'learning', titleKey: 'settings.section.learning', rows: ['dailyGoal'] },
+  {
+    id: 'data',
+    titleKey: 'settings.section.data',
+    rows: ['dataSaver', 'audioQuality', 'audioVariety'],
+  },
+  { id: 'display', titleKey: 'settings.section.display', rows: ['theme', 'liteMode'] },
+  {
+    id: 'feedback',
+    titleKey: 'settings.section.feedback',
+    rows: ['soundEffects', 'haptics'],
+  },
+  {
+    id: 'language',
+    titleKey: 'settings.section.language',
+    rows: ['numerals', 'locale'],
+  },
+  { id: 'account', titleKey: 'settings.section.account', rows: ['account'] },
+] as const satisfies ReadonlyArray<{
+  readonly id: string;
+  readonly titleKey: BnKey;
+  readonly rows: readonly SettingRowId[];
+}>;
 
-export type SettingRowId = (typeof SETTING_ROWS)[number];
+export const SETTING_ROWS = SETTING_SECTIONS.flatMap((section) => [...section.rows]);
 
 export type SettingsChange =
   | { readonly field: 'dailyGoal'; readonly value: DailyGoal }
@@ -296,12 +321,30 @@ export function settleSave(
   return { settings: rollbackSettings(save.previous), errorKey: SAVE_ERROR_KEY };
 }
 
+export interface SettingsSectionView {
+  readonly id: string;
+  readonly title: string;
+  readonly rows: readonly SettingsRowView[];
+}
+
+/** Every section, with its rows, for the grouped Cards layout (`04 §6.7`). */
+export function presentSettingSections(
+  settings: UserSettings,
+  copy: Translator,
+): readonly SettingsSectionView[] {
+  return SETTING_SECTIONS.map((section) => ({
+    id: section.id,
+    title: learnerCopy(copy, section.titleKey),
+    rows: section.rows.map((id) => rowView(id, settings, copy)),
+  }));
+}
+
 /** Every row, in order, with the option that `GET` currently has selected. */
 export function presentSettings(
   settings: UserSettings,
   copy: Translator,
 ): readonly SettingsRowView[] {
-  return SETTING_ROWS.map((id) => rowView(id, settings, copy));
+  return presentSettingSections(settings, copy).flatMap((section) => [...section.rows]);
 }
 
 function rowView(id: SettingRowId, settings: UserSettings, copy: Translator): SettingsRowView {

@@ -368,6 +368,13 @@ export const bn = {
   'settings.numerals.latin': '0123',
   'settings.language.bn': 'বাংলা',
   'settings.language.en': 'English',
+  /** TODO(copy): section headers for the grouped settings screen (`04 §6.7`). */
+  'settings.section.learning': 'শেখা',
+  'settings.section.data': 'ডেটা ও অডিও',
+  'settings.section.display': 'চেহারা',
+  'settings.section.feedback': 'শব্দ ও কম্পন',
+  'settings.section.language': 'ভাষা',
+  'settings.section.account': 'অ্যাকাউন্ট',
 
   // ── account deletion & export (`03 ON-10`, T-058b) ──────────────────────────
   'account.entry': 'অ্যাকাউন্ট ও ডেটা',

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { FlatList, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { typography } from '@boro/tokens';
 import {
@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   HStack,
+  NavBar,
   Skeleton,
   Stack,
   Text,
@@ -23,10 +24,10 @@ import { apiConfig } from '../src/api/config';
 import { getAchievements } from '../src/api/client';
 import { achievementStatusText, displayOrder } from '../src/achievements/order';
 import { achievementTextKey } from '../src/achievements/unlocks';
-import { sectionBroken, sectionPending } from '../src/home/state';
+import { sectionPending, sectionView } from '../src/home/state';
+import { isNetworkFailure } from '../src/net/connectivity';
 import { reviewErrorKey } from '../src/review/session';
 
-const TITLE_LINE = typography['title-m'].lineHeightBn ?? typography['title-m'].lineHeight;
 const LABEL_LINE = typography['label-l'].lineHeightBn ?? typography['label-l'].lineHeight;
 const BODY_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
 
@@ -34,12 +35,15 @@ const BODY_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].line
 const COLUMNS = 2;
 
 /**
- * Every achievement (`03 GM-10`). Unlocked first, newest first, then locked in
- * the server's order. The radio-off path is the cached query: this screen only
- * reads, so it has no outbox entry.
+ * Every achievement (`03 GM-10`) — a detail screen (`04 §6.7`). Unlocked first,
+ * newest first, then locked in the server's order. The radio-off path is the
+ * cached query: this screen only reads, so it has no outbox entry. Offline is
+ * the app's one banner (`04 §6.11`).
  */
 export default function AchievementsScreen(): React.ReactElement {
   const theme = useTheme();
+  const { t } = useLocale();
+  const router = useRouter();
   const list = useQuery({
     queryKey: ['achievements'],
     queryFn: () => getAchievements(apiConfig()),
@@ -53,30 +57,41 @@ export default function AchievementsScreen(): React.ReactElement {
     }, [refetch]),
   );
 
-  if (sectionPending(list.data, list.isPending, list.isFetching)) {
-    return <AchievementsSkeleton />;
-  }
-  if (list.data === undefined || sectionBroken(list.isError, list.data)) {
-    return (
-      <Frame>
-        <ProblemCard error={list.error} onRetry={() => void list.refetch()} />
-      </Frame>
-    );
-  }
+  const view = sectionView({
+    hasData: list.data !== undefined,
+    isPending: sectionPending(list.data, list.isPending, list.isFetching),
+    isError: list.isError,
+    networkFailure: isNetworkFailure(list.error),
+  });
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-      <FlatList
-        data={displayOrder(list.data.achievements)}
-        keyExtractor={achievementKey}
-        numColumns={COLUMNS}
-        renderItem={renderAchievement}
-        ListHeaderComponent={Header}
-        columnWrapperStyle={{ gap: spaceAt(3) }}
-        ItemSeparatorComponent={RowGap}
-        contentContainerStyle={{ padding: spaceAt(5), flexGrow: 1 }}
-        style={{ flex: 1 }}
+      <NavBar
+        title={t('home.achievements')}
+        onBack={() => router.back()}
+        backLabel={t('nav.back')}
+        testID="achievements-nav"
       />
+      {view === 'skeleton' ? (
+        <AchievementsSkeleton />
+      ) : view === 'error' ? (
+        <Box padding={5}>
+          <ProblemCard error={list.error} onRetry={() => void list.refetch()} />
+        </Box>
+      ) : list.data !== undefined ? (
+        <FlatList
+          data={displayOrder(list.data.achievements)}
+          keyExtractor={achievementKey}
+          numColumns={COLUMNS}
+          renderItem={renderAchievement}
+          columnWrapperStyle={{ gap: spaceAt(3) }}
+          ItemSeparatorComponent={RowGap}
+          contentContainerStyle={{ padding: spaceAt(5), flexGrow: 1 }}
+          style={{ flex: 1 }}
+        />
+      ) : (
+        <AchievementsSkeleton />
+      )}
     </View>
   );
 }
@@ -87,17 +102,6 @@ function achievementKey(item: Achievement): string {
 
 function renderAchievement({ item }: { readonly item: Achievement }): React.ReactElement {
   return <AchievementCell item={item} />;
-}
-
-function Header(): React.ReactElement {
-  const { t } = useLocale();
-  return (
-    <Box paddingY={2}>
-      <Text token="title-m" accessibilityRole="header">
-        {t('home.achievements')}
-      </Text>
-    </Box>
-  );
 }
 
 function RowGap(): React.ReactElement {
@@ -138,15 +142,6 @@ function AchievementCell({ item }: { readonly item: Achievement }): React.ReactE
   );
 }
 
-function Frame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-      <Box padding={5}>{children}</Box>
-    </View>
-  );
-}
-
 function ProblemCard({
   error,
   onRetry,
@@ -166,11 +161,9 @@ function ProblemCard({
 }
 
 function AchievementsSkeleton(): React.ReactElement {
-  const theme = useTheme();
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'], padding: spaceAt(5) }}>
+    <View style={{ flex: 1, padding: spaceAt(5) }}>
       <Stack gap={4}>
-        <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
         <SkeletonRow />
         <SkeletonRow />
       </Stack>

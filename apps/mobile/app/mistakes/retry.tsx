@@ -3,7 +3,19 @@ import { ScrollView } from 'react-native';
 import { Link } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { typography } from '@boro/tokens';
-import { Box, Button, Card, Icon, Stack, Text, TextSkeleton, useLocale, useTheme } from '@boro/ui';
+import {
+  Box,
+  Button,
+  Card,
+  ExerciseShell,
+  HStack,
+  Icon,
+  Stack,
+  Text,
+  TextSkeleton,
+  useLocale,
+  useTheme,
+} from '@boro/ui';
 import type {
   MistakeAnswerResponse,
   QueueItem,
@@ -19,8 +31,11 @@ import {
 } from '../../src/api/client';
 import { learnerCopy } from '../../src/copy';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
-import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
 import { answerRequest, elapsedMs, revealedAnswerLabel } from '../../src/exercise/answer';
+import { AnswerProblem } from '../../src/flow/AnswerProblem';
+import { QuitSheet, useQuitConfirmation } from '../../src/flow/quit';
+import { sectionView } from '../../src/home/state';
+import { isNetworkFailure } from '../../src/net/connectivity';
 import { reviewErrorKey } from '../../src/review/session';
 import {
   MISTAKES_LIST_KEY,
@@ -33,6 +48,7 @@ import {
   retrySummary,
   startRetry,
   playableRetries,
+  type MistakeFeedback,
   type RetryWalk,
 } from '../../src/mistakes/state';
 
@@ -40,18 +56,20 @@ const TITLE_LINE = typography['title-m'].lineHeightBn ?? typography['title-m'].l
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 
 /**
- * Up to ten of the learner's own mistakes, once each, in the order the server
- * sent them (`02 §8.2`). A miss is not asked again here — the ledger brings it
- * back. Nothing on this screen awards XP, GP, pearls, hearts or a streak (P59).
+ * Up to ten of the learner's own mistakes — a Flow screen (`04 §6.7`, §6.9), once
+ * each, in the order the server sent them (`02 §8.2`). A miss is not asked again
+ * here — the ledger brings it back. Nothing on this screen awards XP, GP, pearls,
+ * hearts or a streak (P59).
  *
  * One idempotency key per item, minted when the item is shown and held with the
- * body across retries. It is never minted inside the mutation.
+ * body across retries. It is never minted inside the mutation. Offline is the
+ * app's one banner (`04 §6.11`); a failed answer retries in the dock.
  */
 type RetryGrade =
   { readonly kind: 'graded'; readonly body: MistakeAnswerResponse } | { readonly kind: 'skipped' };
 
 export default function MistakeRetryScreen(): React.ReactElement {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const queryClient = useQueryClient();
   const retry = useQuery({
     queryKey: MISTAKES_RETRY_KEY,
@@ -178,7 +196,17 @@ export default function MistakeRetryScreen(): React.ReactElement {
   // `!isError` covers the frame after a successful fetch, before the snapshot
   // effect has stored the set. Showing the error card there would flash.
   const waiting = items === null && (isFetching || isPending || !isError);
-  if (waiting || (data?.kind === 'skipped' && !finished)) {
+  const loadView = sectionView({
+    hasData: items !== null,
+    isPending: waiting,
+    isError: items === null && isError,
+    networkFailure: isNetworkFailure(error),
+  });
+
+  const inExercise = items !== null && !finished && item !== undefined && data?.kind !== 'skipped';
+  const quit = useQuitConfirmation(inExercise);
+
+  if (waiting || (data?.kind === 'skipped' && !finished) || loadView === 'skeleton') {
     return (
       <QuizFrame>
         <LoadingCard />
@@ -205,72 +233,85 @@ export default function MistakeRetryScreen(): React.ReactElement {
   }
 
   const graded = data?.kind === 'graded' ? data.body : undefined;
-  const revealed =
-    graded !== undefined && !graded.correct ? revealedAnswerLabel(item.exercise, graded) : null;
+  const awaiting = graded === undefined;
   const feedback =
     graded === undefined
       ? null
       : mistakeFeedback(graded.correct, graded.matchKind, graded.resolved);
+  const progress = items.length === 0 ? 1 : (walk.index + (awaiting ? 0 : 1)) / items.length;
 
   return (
-    <QuizFrame>
-      <Text token="title-m" accessibilityRole="header">
-        {t('mistakes.practise')}
-      </Text>
-      <Card>
-        <Stack gap={4}>
-          <Text token="title-m">{item.exercise.prompt[locale]}</Text>
-          <ExerciseBody
-            key={itemId ?? item.itemId}
-            exercise={item.exercise}
-            disabled={grading || graded !== undefined}
-            settled={
-              graded === undefined
-                ? null
-                : {
-                    correct: graded.correct,
-                    ...(graded.expected !== undefined ? { expected: graded.expected } : {}),
-                    ...(graded.expectedPairs !== undefined
-                      ? { expectedPairs: graded.expectedPairs }
-                      : {}),
-                  }
+    <>
+      <ExerciseShell
+        prompt={item.exercise.prompt}
+        progress={progress}
+        hearts={null}
+        onClose={quit.requestQuit}
+        {...(awaiting ? {} : { ctaLabel: t('lesson.next') })}
+        ctaDisabled={awaiting && (draft === null || grading || gradeFailed)}
+        onCheck={awaiting ? onCheck : onNext}
+        {...(graded !== undefined && feedback !== null
+          ? {
+              feedbackTone: graded.correct ? ('success' as const) : ('danger' as const),
+              feedback: (
+                <RetryFeedback graded={graded} exercise={item.exercise} feedback={feedback} />
+              ),
             }
-            onAnswer={onAnswer}
-          />
-        </Stack>
-      </Card>
-
-      {graded !== undefined && feedback !== null ? (
-        <>
-          <Card level="overlay">
-            <Stack gap={3}>
-              <Icon
-                name={graded.correct ? 'check' : 'close'}
-                size="lg"
-                color={graded.correct ? 'success/text' : 'danger/text'}
-              />
-              <Text token="title-s">{t(feedback.titleKey)}</Text>
-              {revealed !== null ? (
-                <Text token="body-m">{t('lesson.correctAnswer', { answer: revealed })}</Text>
-              ) : null}
-              {feedback.lineKey !== null ? <Text token="body-m">{t(feedback.lineKey)}</Text> : null}
-            </Stack>
-          </Card>
-          <Button label={t('lesson.next')} size="lg" onPress={onNext} />
-        </>
-      ) : (
-        <Button
-          label={t('lesson.check')}
-          size="lg"
-          disabled={draft === null || grading}
-          onPress={onCheck}
+          : {})}
+        dockNote={
+          gradeFailed && graded === undefined ? (
+            <AnswerProblem error={gradeError} onRetry={onRetryGrade} />
+          ) : null
+        }
+      >
+        <ExerciseBody
+          key={itemId ?? item.itemId}
+          exercise={item.exercise}
+          disabled={grading || graded !== undefined}
+          settled={
+            graded === undefined
+              ? null
+              : {
+                  correct: graded.correct,
+                  ...(graded.expected !== undefined ? { expected: graded.expected } : {}),
+                  ...(graded.expectedPairs !== undefined
+                    ? { expectedPairs: graded.expectedPairs }
+                    : {}),
+                }
+          }
+          onAnswer={onAnswer}
         />
-      )}
+      </ExerciseShell>
+      <QuitSheet open={quit.open} onStay={quit.stay} onQuit={quit.quit} />
+    </>
+  );
+}
 
-      {gradeFailed && graded === undefined ? (
-        <ProblemCard error={gradeError} onRetry={onRetryGrade} />
+function RetryFeedback({
+  graded,
+  exercise,
+  feedback,
+}: {
+  readonly graded: MistakeAnswerResponse;
+  readonly exercise: QueueItem['exercise'];
+  readonly feedback: MistakeFeedback;
+}): React.ReactElement {
+  const { t } = useLocale();
+  const revealed = graded.correct ? null : revealedAnswerLabel(exercise, graded);
+  const tone = graded.correct ? 'success/text' : 'danger/text';
+  return (
+    <Stack gap={3}>
+      <HStack gap={3} align="center">
+        <Icon name={graded.correct ? 'check' : 'close'} size="lg" color={tone} />
+        <Text token="title-m" color={tone}>
+          {t(feedback.titleKey)}
+        </Text>
+      </HStack>
+      {revealed !== null ? (
+        <Text token="body-l">{t('lesson.correctAnswer', { answer: revealed })}</Text>
       ) : null}
-    </QuizFrame>
+      {feedback.lineKey !== null ? <Text token="body-m">{t(feedback.lineKey)}</Text> : null}
+    </Stack>
   );
 }
 
@@ -319,11 +360,7 @@ function BackToLedger(): React.ReactElement {
 function QuizFrame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
   const theme = useTheme();
   return (
-    <ScrollView
-      keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
-      style={{ backgroundColor: theme.colors['bg/page'] }}
-    >
-      {/* Gutter 16 (space 5), section rhythm 24 (space 7) — `04 §6.1`. */}
+    <ScrollView style={{ backgroundColor: theme.colors['bg/page'] }}>
       <Box padding={5}>
         <Stack gap={7}>{children}</Stack>
       </Box>
@@ -335,7 +372,6 @@ function LoadingCard(): React.ReactElement {
   return (
     <Card>
       <Stack gap={4}>
-        {/* title-m and body-m Bangla line heights, so the question does not reflow in. */}
         <TextSkeleton lineHeight={TITLE_LINE} lines={2} />
         <TextSkeleton lineHeight={BODY_LINE} lines={4} gap={3} />
       </Stack>

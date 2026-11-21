@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, Share, TextInput } from 'react-native';
+import { ScrollView, Share, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { layout, textStyle, typography } from '@boro/tokens';
@@ -7,6 +7,7 @@ import {
   Box,
   Button,
   Card,
+  NavBar,
   Stack,
   Text,
   TextSkeleton,
@@ -27,16 +28,21 @@ import {
 import { apiConfig, forgetAccount } from '../src/api/config';
 import { deleteAccount, getExport } from '../src/api/client';
 import { ANSWER_SCROLL_TAPS } from '../src/exercise/keyboard';
+import { isNetworkFailure } from '../src/net/connectivity';
 import { reviewErrorKey } from '../src/review/session';
 
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 
 /**
- * Account & data (`03 ON-10`). Export shares the JSON bundle. Delete asks for
- * the API's literal, then anonymises and returns home as a new guest.
+ * Account & data (`03 ON-10`) — a detail screen (`04 §6.7`). Export shares the
+ * JSON bundle. Delete asks for the API's literal, then anonymises and returns
+ * home as a new guest.
  *
  * Delete is single-shot: no idempotency key. A 401 from the call is treated
  * as already deleted inside `deleteAccount`.
+ *
+ * Offline mutation failures leave the retry to the global banner (`04 §6.11`);
+ * a server error still shows an inline retry on the card.
  *
  * TODO(spec): no control on this screen returns home. System back pops the
  * stack. The brief doesn't say what a tap does besides export and delete.
@@ -44,21 +50,23 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
 export default function AccountScreen(): React.ReactElement {
   const theme = useTheme();
   const { t } = useLocale();
+  const router = useRouter();
   return (
-    <ScrollView
-      keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
-      style={{ backgroundColor: theme.colors['bg/page'] }}
-    >
-      <Box padding={5}>
-        <Stack gap={7}>
-          <Text token="title-m" accessibilityRole="header">
-            {t('account.title')}
-          </Text>
-          <ExportCard />
-          <DeleteCard />
-        </Stack>
-      </Box>
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <NavBar
+        title={t('account.title')}
+        onBack={() => router.back()}
+        backLabel={t('nav.back')}
+        testID="account-nav"
+      />
+      <ScrollView
+        keyboardShouldPersistTaps={ANSWER_SCROLL_TAPS}
+        contentContainerStyle={{ padding: layout.gutterMobile, gap: layout.sectionGap }}
+      >
+        <ExportCard />
+        <DeleteCard />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -82,6 +90,8 @@ function ExportCard(): React.ReactElement {
     mutate();
   }, [isPending, mutate]);
 
+  const showRetry = isError && !isNetworkFailure(error);
+
   return (
     <Card>
       <Stack gap={3}>
@@ -99,7 +109,7 @@ function ExportCard(): React.ReactElement {
         ) : null}
         {isPending ? (
           <TextSkeleton lineHeight={BODY_LINE} lines={2} gap={2} />
-        ) : isError ? (
+        ) : showRetry ? (
           <ProblemCard error={error} onRetry={onExport} />
         ) : (
           <Button
@@ -167,6 +177,8 @@ function DeleteCard(): React.ReactElement {
     mutate(body);
   }, [isPending, body, mutate]);
 
+  const showRetry = isError && !isNetworkFailure(error);
+
   return (
     <Card>
       <Stack gap={3}>
@@ -193,7 +205,7 @@ function DeleteCard(): React.ReactElement {
         <Text token="body-s" color="text/tertiary">
           {reasonCountLabel(reason, copy)}
         </Text>
-        {isError ? <ProblemCard error={error} onRetry={onDelete} /> : null}
+        {showRetry ? <ProblemCard error={error} onRetry={onDelete} /> : null}
         <Button
           variant="danger"
           size="lg"
@@ -265,7 +277,7 @@ function Field({
   );
 }
 
-/** The home screen's problem block: what happened, and a retry. No spinner. */
+/** A server error's retry. Network failures are the app's one banner (`04 §6.11`). */
 function ProblemCard({
   error,
   onRetry,

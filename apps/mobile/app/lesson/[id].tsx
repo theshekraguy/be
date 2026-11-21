@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, ScrollView, View } from 'react-native';
-import { Link, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AchievementBadge,
-  BottomSheet,
   Box,
   Button,
   Card,
@@ -78,6 +77,8 @@ import {
   type CheckpointView,
 } from '../../src/lesson/results';
 import { nextRun, shownRun } from '../../src/lesson/run';
+import { AnswerProblem } from '../../src/flow/AnswerProblem';
+import { QuitSheet, useQuitConfirmation } from '../../src/flow/quit';
 import { reviewErrorKey } from '../../src/review/session';
 
 /**
@@ -114,8 +115,6 @@ export default function LessonScreen(): React.ReactElement {
   const [hearts, setHearts] = useState<HeartsState | null>(null);
   const [stuck, setStuck] = useState(false);
   const [run, setRun] = useState(0);
-  const [quitOpen, setQuitOpen] = useState(false);
-  const router = useRouter();
 
   if (session.data !== undefined && sessionId !== queueSession) {
     setQueueSession(sessionId);
@@ -271,20 +270,7 @@ export default function LessonScreen(): React.ReactElement {
   // `04 §6.9`: leaving a lesson asks first — ✕ and Android back alike. Results and
   // error states have nothing to lose, so back works normally there.
   const inExercise = results === undefined && entry !== undefined && !stuck;
-  useEffect(() => {
-    // The hardware back button is Android's; elsewhere there is nothing to intercept.
-    if (!inExercise || Platform.OS !== 'android') return undefined;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setQuitOpen(true);
-      return true;
-    });
-    return () => sub.remove();
-  }, [inExercise]);
-  const onQuit = useCallback(() => {
-    setQuitOpen(false);
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
-  }, [router]);
+  const quit = useQuitConfirmation(inExercise);
 
   if (loading) {
     return (
@@ -362,7 +348,7 @@ export default function LessonScreen(): React.ReactElement {
         progress={displayedProgress(queue.solved, queue.total, graded?.correct === true)}
         run={shownRun(run, graded, entry.attemptNo)}
         hearts={heartRowCount(hearts)}
-        onClose={() => setQuitOpen(true)}
+        onClose={quit.requestQuit}
         {...(awaiting ? {} : { ctaLabel: t('lesson.continue') })}
         ctaDisabled={awaiting && (draft === null || answerPending || answerFailed || !supported)}
         onCheck={awaiting ? onCheck : onContinue}
@@ -410,7 +396,7 @@ export default function LessonScreen(): React.ReactElement {
         explanationId={explain.explanationId}
         onClose={explain.closeSheet}
       />
-      <QuitSheet open={quitOpen} onStay={() => setQuitOpen(false)} onQuit={onQuit} />
+      <QuitSheet open={quit.open} onStay={quit.stay} onQuit={quit.quit} />
     </>
   );
 }
@@ -486,55 +472,6 @@ function AnswerFeedback({
       ) : null}
       {onExplain !== null ? <ExplainButton onPress={onExplain} /> : null}
     </Stack>
-  );
-}
-
-/** A failed answer, in the dock (`04 §6.11`) — retry here; ✕ is always the way out. */
-function AnswerProblem({
-  error,
-  onRetry,
-}: {
-  readonly error: unknown;
-  readonly onRetry: () => void;
-}): React.ReactElement {
-  const { t } = useLocale();
-  return (
-    <HStack gap={3} align="center">
-      <Stack grow>
-        <Text token="body-m">{t(reviewErrorKey(error))}</Text>
-      </Stack>
-      <Button variant="secondary" size="md" label={t('error.retryShort')} onPress={onRetry} />
-    </HStack>
-  );
-}
-
-/** "পাঠ ছেড়ে যাবে?" — staying is the primary action (`04 §6.9`). */
-function QuitSheet({
-  open,
-  onStay,
-  onQuit,
-}: {
-  readonly open: boolean;
-  readonly onStay: () => void;
-  readonly onQuit: () => void;
-}): React.ReactElement {
-  const { t } = useLocale();
-  return (
-    <BottomSheet
-      visible={open}
-      onClose={onStay}
-      accessibilityLabel={t('lesson.quitTitle')}
-      testID="lesson-quit"
-    >
-      <Stack gap={4}>
-        <Text token="title-m">{t('lesson.quitTitle')}</Text>
-        <Text token="body-m" color="text/secondary">
-          {t('lesson.quitBody')}
-        </Text>
-        <Button variant="slab" size="lg" label={t('lesson.continue')} onPress={onStay} />
-        <Button variant="plain" size="lg" label={t('lesson.quitConfirm')} onPress={onQuit} />
-      </Stack>
-    </BottomSheet>
   );
 }
 

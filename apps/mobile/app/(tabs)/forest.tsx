@@ -1,8 +1,8 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { View } from 'react-native';
-import { Link, useFocusEffect, type Href } from 'expo-router';
+import { Link, useFocusEffect, useScrollToTop, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { typography } from '@boro/tokens';
 import {
   Box,
@@ -12,6 +12,7 @@ import {
   Stack,
   Text,
   TextSkeleton,
+  TopBar,
   spaceAt,
   useLocale,
   useTheme,
@@ -28,21 +29,26 @@ import {
   treeSummary,
   type TreeCardModel,
 } from '../../src/forest/view';
-import { sectionBroken, sectionPending } from '../../src/home/state';
+import { sectionPending, sectionView } from '../../src/home/state';
+import { isNetworkFailure } from '../../src/net/connectivity';
 import { reviewErrorKey } from '../../src/review/session';
 
-const TITLE_LINE = typography['title-m'].lineHeightBn ?? typography['title-m'].lineHeight;
 const TITLE_S = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 const SMALL_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
 
 /**
- * The forest as a list (`03 §7.5`). Home opens this from the tree widget.
+ * The forest as a list (`03 §7.5`) — a tab root (`04 §6.7`). Home opens this
+ * from the tree widget. TopBar holds the screen title; score and word counts
+ * stay as the first block under the bar.
  *
  * Read-only, so there is no outbox entry (I2). The same `['forest']` query as
- * home. Vigour on a card is a word, never a number (I4).
+ * home. Vigour on a card is a word, never a number (I4). Offline is the app's
+ * one banner (`04 §6.11`).
  */
 export default function ForestScreen(): React.ReactElement {
+  const { t } = useLocale();
+  const theme = useTheme();
   const forest = useQuery({
     queryKey: FOREST_QUERY_KEY,
     queryFn: () => getForest(apiConfig()),
@@ -56,15 +62,29 @@ export default function ForestScreen(): React.ReactElement {
     }, [refetch]),
   );
 
-  if (sectionPending(forest.data, forest.isPending, forest.isFetching)) return <ForestSkeleton />;
-  if (forest.data === undefined || sectionBroken(forest.isError, forest.data)) {
-    return (
-      <Frame>
-        <ProblemCard error={forest.error} onRetry={() => void forest.refetch()} />
-      </Frame>
-    );
-  }
-  return <ForestList data={forest.data} />;
+  const view = sectionView({
+    hasData: forest.data !== undefined,
+    isPending: sectionPending(forest.data, forest.isPending, forest.isFetching),
+    isError: forest.isError,
+    networkFailure: isNetworkFailure(forest.error),
+  });
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <TopBar title={t('nav.forest')} testID="forest-top" />
+      {view === 'skeleton' ? (
+        <ForestSkeleton />
+      ) : view === 'error' ? (
+        <Box padding={5}>
+          <ProblemCard error={forest.error} onRetry={() => void forest.refetch()} />
+        </Box>
+      ) : forest.data !== undefined ? (
+        <ForestList data={forest.data} />
+      ) : (
+        <ForestSkeleton />
+      )}
+    </View>
+  );
 }
 
 function ForestList({ data }: { readonly data: ForestResponse }): React.ReactElement {
@@ -73,10 +93,13 @@ function ForestList({ data }: { readonly data: ForestResponse }): React.ReactEle
   const cards = useMemo(() => forestCards(data.trees, copy), [data.trees, copy]);
   const score = forestScoreLabel(data.forestScore, copy);
   const words = maturedCountLabel(data.totalMaturedWords, copy);
+  const listRef = useRef<FlashListRef<TreeCardModel>>(null);
+  useScrollToTop(listRef);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
       <FlashList
+        ref={listRef}
         data={cards}
         renderItem={renderTree}
         keyExtractor={treeKey}
@@ -104,13 +127,9 @@ function ForestHeader({
   readonly score: string;
   readonly words: string;
 }): React.ReactElement {
-  const { t } = useLocale();
   return (
-    <Box paddingX={5} style={{ paddingTop: spaceAt(5), paddingBottom: spaceAt(4) }}>
+    <Box paddingX={5} style={{ paddingTop: spaceAt(4), paddingBottom: spaceAt(4) }}>
       <Stack gap={3}>
-        <Text token="title-m" accessibilityRole="header">
-          {t('forest.title')}
-        </Text>
         <Text token="body-m">{score}</Text>
         <Text token="body-m">{words}</Text>
       </Stack>
@@ -164,15 +183,6 @@ function ListEndGap(): React.ReactElement {
   return <Box style={{ height: spaceAt(5) }} />;
 }
 
-function Frame({ children }: { readonly children: React.ReactNode }): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-      <Box padding={5}>{children}</Box>
-    </View>
-  );
-}
-
 function ProblemCard({
   error,
   onRetry,
@@ -192,12 +202,10 @@ function ProblemCard({
 }
 
 function ForestSkeleton(): React.ReactElement {
-  const theme = useTheme();
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'], padding: spaceAt(5) }}>
+    <View style={{ flex: 1, padding: spaceAt(5) }}>
       <Stack gap={4}>
         <Stack gap={3}>
-          <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
           <TextSkeleton lineHeight={BODY_LINE} lines={2} gap={3} />
         </Stack>
         <Stack gap={3}>

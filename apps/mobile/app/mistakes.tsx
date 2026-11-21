@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
 import { FlatList, View, type ListRenderItem } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { typography } from '@boro/tokens';
 import {
   Box,
   Button,
   Card,
+  NavBar,
   Skeleton,
   Stack,
   Text,
@@ -19,6 +20,8 @@ import type { Mistake } from '@boro/schemas';
 import { apiConfig } from '../src/api/config';
 import { getMistakes } from '../src/api/client';
 import { learnerCopy, learnerDate } from '../src/copy';
+import { sectionPending, sectionView } from '../src/home/state';
+import { isNetworkFailure } from '../src/net/connectivity';
 import { reviewErrorKey } from '../src/review/session';
 import {
   MISTAKES_LIST_KEY,
@@ -29,7 +32,6 @@ import {
   mistakeProgressLabel,
 } from '../src/mistakes/state';
 
-const TITLE_LINE = typography['title-m'].lineHeightBn ?? typography['title-m'].lineHeight;
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 const SMALL_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
 
@@ -40,14 +42,17 @@ const SMALL_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lin
 const LOAD_MORE_AT = 0.5;
 
 /**
- * Open mistakes, newest first, one page at a time.
+ * Open mistakes, newest first, one page at a time — a detail screen (`04 §6.7`).
  *
  * The prompt is not on the row — the list shows the answer the learner gave,
  * the answer that was right, the day, and how many counted days they have
- * toward leaving the ledger (P58). Practise is a separate quiz.
+ * toward leaving the ledger (P58). Practise is a separate quiz. Offline is the
+ * app's one banner (`04 §6.11`).
  */
 export default function MistakeLedgerScreen(): React.ReactElement {
   const { t } = useLocale();
+  const theme = useTheme();
+  const router = useRouter();
   const ledger = useInfiniteQuery({
     queryKey: MISTAKES_LIST_KEY,
     queryFn: ({ pageParam }) => getMistakes(apiConfig(), pageParam),
@@ -69,7 +74,12 @@ export default function MistakeLedgerScreen(): React.ReactElement {
   } = ledger;
 
   const rows = ledgerRows(data?.pages ?? []);
-  const loading = data === undefined && (isPending || isFetching);
+  const view = sectionView({
+    hasData: data !== undefined,
+    isPending: sectionPending(data, isPending, isFetching),
+    isError,
+    networkFailure: isNetworkFailure(error),
+  });
 
   const onEndReached = useCallback(() => {
     if (!hasNextPage || isFetchingNextPage || isFetchNextPageError) return;
@@ -80,52 +90,54 @@ export default function MistakeLedgerScreen(): React.ReactElement {
     return <MistakeRow mistake={item} />;
   }, []);
 
-  if (loading) {
-    return (
-      <Screen>
-        <LedgerSkeleton />
-      </Screen>
-    );
-  }
-
-  if (isError && data === undefined) {
-    return (
-      <Screen>
-        <ProblemCard error={error} onRetry={() => void refetch()} />
-      </Screen>
-    );
-  }
-
   const showPractise = canPractise(rows.length);
+  const footerNetwork = isFetchNextPageError && isNetworkFailure(error);
 
   return (
-    <Screen>
-      <Text token="title-m" accessibilityRole="header">
-        {t('mistakes.entry')}
-      </Text>
-      {showPractise ? (
-        <Link href="/mistakes/retry" asChild>
-          <Button size="lg" label={t('mistakes.practise')} />
-        </Link>
-      ) : null}
-      <FlatList
-        style={{ flex: 1 }}
-        data={rows}
-        keyExtractor={rowKey}
-        renderItem={renderItem}
-        ItemSeparatorComponent={RowSeparator}
-        ListEmptyComponent={EmptyLedger}
-        ListFooterComponent={
-          isFetchingNextPage ? (
-            <FooterSkeleton />
-          ) : isFetchNextPageError ? (
-            <FooterError error={error} onRetry={() => void fetchNextPage()} />
-          ) : undefined
-        }
-        onEndReached={onEndReached}
-        onEndReachedThreshold={LOAD_MORE_AT}
+    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <NavBar
+        title={t('mistakes.entry')}
+        onBack={() => router.back()}
+        backLabel={t('nav.back')}
+        testID="mistakes-nav"
       />
-    </Screen>
+      {view === 'skeleton' ? (
+        <Box padding={5}>
+          <LedgerSkeleton />
+        </Box>
+      ) : view === 'error' ? (
+        <Box padding={5}>
+          <ProblemCard error={error} onRetry={() => void refetch()} />
+        </Box>
+      ) : (
+        <Box padding={5} style={{ flex: 1 }}>
+          <Stack gap={7} style={{ flex: 1 }}>
+            {showPractise ? (
+              <Link href="/mistakes/retry" asChild>
+                <Button size="lg" label={t('mistakes.practise')} />
+              </Link>
+            ) : null}
+            <FlatList
+              style={{ flex: 1 }}
+              data={rows}
+              keyExtractor={rowKey}
+              renderItem={renderItem}
+              ItemSeparatorComponent={RowSeparator}
+              ListEmptyComponent={EmptyLedger}
+              ListFooterComponent={
+                isFetchingNextPage ? (
+                  <FooterSkeleton />
+                ) : isFetchNextPageError && !footerNetwork ? (
+                  <FooterError error={error} onRetry={() => void fetchNextPage()} />
+                ) : undefined
+              }
+              onEndReached={onEndReached}
+              onEndReachedThreshold={LOAD_MORE_AT}
+            />
+          </Stack>
+        </Box>
+      )}
+    </View>
   );
 }
 
@@ -165,19 +177,6 @@ function EmptyLedger(): React.ReactElement {
 
 function RowSeparator(): React.ReactElement {
   return <Box style={{ height: spaceAt(3) }} />;
-}
-
-function Screen({ children }: { readonly children: React.ReactNode }): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-      <Box padding={5} style={{ flex: 1 }}>
-        <Stack gap={7} style={{ flex: 1 }}>
-          {children}
-        </Stack>
-      </Box>
-    </View>
-  );
 }
 
 function ProblemCard({
@@ -222,13 +221,12 @@ function FooterSkeleton(): React.ReactElement {
 
 function LedgerSkeleton(): React.ReactElement {
   return (
-    <>
-      <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
+    <Stack gap={7}>
       <Skeleton width="100%" height={spaceAt(11)} borderRadius="lg" />
       <RowSkeleton />
       <RowSkeleton />
       <RowSkeleton />
-    </>
+    </Stack>
   );
 }
 
