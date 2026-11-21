@@ -44,6 +44,7 @@ export default defineConfig({
         'src/lesson/explain.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/home/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/forest/view.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/forest/scene/layout.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/path/rows.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/mistakes/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/achievements/order.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
@@ -59,7 +60,12 @@ export default defineConfig({
         'src/copy.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/platform/audio.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
       },
-      exclude: ['src/**/__tests__/**'],
+      exclude: [
+        'src/**/__tests__/**',
+        // Skia Pictures need the native runtime; Node coverage of this file is vacuous.
+        'src/forest/scene/sprites.ts',
+        'src/forest/scene/index.ts',
+      ],
     },
   },
 });

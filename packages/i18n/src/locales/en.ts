@@ -195,6 +195,12 @@ export const en: Record<BnKey, string> = {
    * TODO(spec): the brief says "an empty line" and does not give the words.
    */
   'forest.forgottenNone': 'None of the words shown have been forgotten',
+  /** Empty forest scene — `03 §7.7`. TODO(copy): English line. */
+  'forest.scene.empty': 'Start learning today and the seed will sprout.',
+  /** Canvas accessibility summary when the forest has trees. TODO(copy). */
+  'forest.scene.a11y': '{{count}} trees. Active tree at stage {{stage}}.',
+  /** Canvas accessibility summary when there are no trees yet. TODO(copy). */
+  'forest.scene.a11yEmpty': 'Empty forest. Start learning today and the seed will sprout.',
 
   // ── review ──────────────────────────────────────────────────────────────────
   'review.todaysSet': "Today's {{count}}",

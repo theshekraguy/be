@@ -20,6 +20,17 @@ export interface TreeVisual {
 export const MAX_STAGE = STAGE_THRESHOLDS.length - 1;
 
 /**
+ * The sprite scale for a stage and the progress through it (`07 §13.2`). One curve,
+ * shared by `treeVisual` and the forest scene, which only has `stage` and `within`.
+ */
+export function treeScale(stage: number, within: number): number {
+  const s = Number.isFinite(stage) ? Math.max(0, Math.min(MAX_STAGE, stage)) : 0;
+  const w = Number.isFinite(within) ? Math.max(0, Math.min(1, within)) : 0;
+  const g = C.forest.growthScale;
+  return g.base + s * g.perStage + w * g.perWithin;
+}
+
+/**
  * The visual state of a tree at a given GP. Derived, so it can never disagree with
  * the ledger.
  *
@@ -37,7 +48,7 @@ export function treeVisual(gp: number): TreeVisual {
   return {
     stage,
     within,
-    scale: 0.22 + stage * 0.15 + within * 0.14,
+    scale: treeScale(stage, within),
     leafCount: Math.round(6 + stage * 22 + within * 20),
     fishCount: Math.min(9, Math.floor(stage * 1.6 + within * 2)),
     complete: stage >= MAX_STAGE,

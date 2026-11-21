@@ -83,6 +83,8 @@ export const C = {
      * forest screen, never a number or a loss (I4). 80 is `07 §13.3`'s 2–3-day step.
      */
     vigourThrivingAt: 80,
+    /** `07 §13.2` continuous growth: sprite scale = base + stage·perStage + within·perWithin. */
+    growthScale: { base: 0.22, perStage: 0.15, perWithin: 0.14 },
   },
   league: { divisionSize: 30, promote: 7, demote: 5, tiers: 8, minDivisionSize: 10 },
   tournament: {

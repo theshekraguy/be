@@ -30,6 +30,7 @@
     "@expo-google-fonts/source-serif-4": "0.4.2",
     "@expo/metro-runtime": "58.0.17",
     "@shopify/flash-list": "2.3.2",
+    "@shopify/react-native-skia": "2.14.0",
     "@tanstack/react-query": "5.107.1",
     "expo": "58.0.23",
     "expo-audio": "58.0.12",
@@ -55,6 +56,7 @@
   "devDependencies": {
     "@types/react": "19.3.0",
     "@vitest/coverage-v8": "5.1.0",
+    "fast-check": "4.10.2",
     "harfbuzzjs": "1.6.4",
     "typescript": "5.9.3",
     "vitest": "5.1.0"

@@ -249,6 +249,7 @@ export {
   crossedStage,
   gpToNextStage,
   speciesForOrdinal,
+  treeScale,
   treeVisual,
 } from './forest/tree.js';
 export type { TreeVisual } from './forest/tree.js';

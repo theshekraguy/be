@@ -20,6 +20,7 @@ import {
 import type { ForestResponse } from '@boro/schemas';
 import { apiConfig } from '../../src/api/config';
 import { getForest } from '../../src/api/client';
+import { ForestScene, ForestSceneSkeleton } from '../../src/forest/scene';
 import {
   FOREST_QUERY_KEY,
   TREE_CARD_ESTIMATE,
@@ -38,9 +39,9 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
 const SMALL_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
 
 /**
- * The forest as a list (`03 §7.5`) — a tab root (`04 §6.7`). Home opens this
- * from the tree widget. TopBar holds the screen title; score and word counts
- * stay as the first block under the bar.
+ * The forest tab (`03 §7.5` / §7.7) — a tab root (`04 §6.7`). The Skia scene
+ * sits as a fixed-height block under the TopBar; the tree list scrolls below.
+ * Home opens this from the tree widget.
  *
  * Read-only, so there is no outbox entry (I2). The same `['forest']` query as
  * home. Vigour on a card is a word, never a number (I4). Offline is the app's
@@ -73,7 +74,10 @@ export default function ForestScreen(): React.ReactElement {
     <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
       <TopBar title={t('nav.forest')} testID="forest-top" />
       {view === 'skeleton' ? (
-        <ForestSkeleton />
+        <>
+          <ForestSceneSkeleton />
+          <ForestSkeleton />
+        </>
       ) : view === 'error' ? (
         <Box padding={5}>
           <ProblemCard error={forest.error} onRetry={() => void forest.refetch()} />
@@ -81,7 +85,10 @@ export default function ForestScreen(): React.ReactElement {
       ) : forest.data !== undefined ? (
         <ForestList data={forest.data} />
       ) : (
-        <ForestSkeleton />
+        <>
+          <ForestSceneSkeleton />
+          <ForestSkeleton />
+        </>
       )}
     </View>
   );
@@ -98,6 +105,7 @@ function ForestList({ data }: { readonly data: ForestResponse }): React.ReactEle
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      <ForestScene forest={data} />
       <FlashList
         ref={listRef}
         data={cards}

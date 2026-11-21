@@ -228,6 +228,12 @@ export const bn = {
    * TODO(spec): the brief says "an empty line" and does not give the words.
    */
   'forest.forgottenNone': 'এখন দেখানো শব্দের মধ্যে ভুলে যাওয়া নেই',
+  /** Empty forest scene — `03 §7.7`. */
+  'forest.scene.empty': 'আজ পড়া শুরু করলেই বীজ ফুটবে।',
+  /** Canvas accessibility summary when the forest has trees. */
+  'forest.scene.a11y': '{{count}}টা গাছ। সক্রিয় গাছ ধাপ {{stage}}।',
+  /** Canvas accessibility summary when there are no trees yet. */
+  'forest.scene.a11yEmpty': 'বন খালি। আজ পড়া শুরু করলেই বীজ ফুটবে।',
 
   // ── review ──────────────────────────────────────────────────────────────────
   /** `07 §2.6`: show today's capped set, never the full backlog. */

@@ -27,6 +27,9 @@ export { opacity } from './opacity.js';
 
 export { LITE_MODE, PERF_BUDGET } from './perf.js';
 
+export { FOREST_SCENE } from './forest.js';
+export type { ForestSceneToken } from './forest.js';
+
 export { spring, duration, easing, moment, haptics } from './motion.js';
 export type { SpringToken, DurationToken, HapticToken } from './motion.js';
 
