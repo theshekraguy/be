@@ -275,6 +275,12 @@ export type {
 } from './content/workflow.js';
 export { cardTargetOf } from './content/cardTarget.js';
 export type { CardTargetRef } from './content/cardTarget.js';
+export { packProgressCounts, packWordStatus } from './content/packWordStatus.js';
+export type {
+  PackProgressCounts,
+  PackWordCardInput,
+  PackWordStatus,
+} from './content/packWordStatus.js';
 
 // billing
 export { ENTITLEMENTS, ENTITLEMENT_GRACE_MS, entitlementsFor } from './billing/entitlements.js';

@@ -155,6 +155,13 @@ export const EVENTS = {
   }),
   'forest.journal_opened': z.object({ wordCount: z.number().int().min(0) }),
 
+  // ── vocabulary lab (`03 LB-3`, AQ29) ─────────────────────────────────────────
+  'vocab.pack_opened': z.object({
+    slug: z.string().min(1),
+    packType: z.enum(['frequency', 'function', 'bd_context', 'exam', 'collocation', 'phrasal']),
+  }),
+  'vocab.mnemonic_viewed': z.object({ wordId: Uuid }),
+
   // ── gamification ────────────────────────────────────────────────────────────
   'gamify.streak_extended': z.object({ length: z.number().int().min(1), usedFreeze: z.boolean() }),
   'gamify.streak_broken': z.object({ previousLength: z.number().int().min(0) }),

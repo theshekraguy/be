@@ -19,6 +19,9 @@ import { ForestController } from './modules/forest/forest.controller.js';
 import { PathController } from './modules/path/path.controller.js';
 import { PathService } from './modules/path/path.service.js';
 import { PATH_SERVICE } from './modules/path/path.tokens.js';
+import { VocabController } from './modules/vocab/vocab.controller.js';
+import { VocabService } from './modules/vocab/vocab.service.js';
+import { VOCAB_SERVICE } from './modules/vocab/vocab.tokens.js';
 import { PlacementController } from './modules/assess/placement.controller.js';
 import { PlacementService } from './modules/assess/placement.service.js';
 import { PLACEMENT_SERVICE } from './modules/assess/placement.tokens.js';
@@ -82,6 +85,7 @@ export class AppModule {
         BillingController,
         ForestController,
         PathController,
+        VocabController,
         AdminAuthController,
         AdminAuditController,
         AdminContentController,
@@ -145,6 +149,11 @@ export class AppModule {
         {
           provide: PATH_SERVICE,
           useFactory: (db: Database): PathService => new PathService(db),
+          inject: [DATABASE],
+        },
+        {
+          provide: VOCAB_SERVICE,
+          useFactory: (db: Database): VocabService => new VocabService(db),
           inject: [DATABASE],
         },
         {

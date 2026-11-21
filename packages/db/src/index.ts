@@ -35,6 +35,8 @@ export {
 } from './seed/session.js';
 export { seedCheckpointUnit } from './seed/checkpoint.js';
 export { seedSkillExplanation } from './seed/explanations.js';
+export { seedVocabCard, seedVocabPack } from './seed/vocab.js';
+export type { SeededVocabPack } from './seed/vocab.js';
 export type { SeededExplanation } from './seed/explanations.js';
 export { seedDemoExplanations, DEMO_EXPLAIN_IDS } from './seed/demoExplanations.js';
 export type { DemoExplanationSeedResult } from './seed/demoExplanations.js';
@@ -128,6 +130,19 @@ export type {
 export { findLearnerCard, findLiveExercise } from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
+export {
+  findLivePackBySlug,
+  listLivePacks,
+  listLiveSenseIdsForWords,
+  listPackWords,
+  listSenseCards,
+} from './queries/vocab.js';
+export type {
+  PackWordCursor,
+  SenseCardRow,
+  VocabPackRow,
+  VocabPackWordRow,
+} from './queries/vocab.js';
 export { loadProgress } from './queries/progress.js';
 export { loadReport } from './queries/report.js';
 export type { ReportRows } from './queries/report.js';

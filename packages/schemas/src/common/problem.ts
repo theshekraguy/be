@@ -92,6 +92,8 @@ export const ProblemCode = z.enum([
   // content
   'CONTENT_PACK_NOT_FOUND',
   'CONTENT_PACK_CHECKSUM_MISMATCH',
+  /** `GET /v1/vocab/packs/{slug}/words` — unknown or non-live pack (AQ29). */
+  'VOCAB_PACK_NOT_FOUND',
 ]);
 export type ProblemCode = z.infer<typeof ProblemCode>;
 
@@ -189,4 +191,5 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
 
   CONTENT_PACK_NOT_FOUND: 404,
   CONTENT_PACK_CHECKSUM_MISMATCH: 422,
+  VOCAB_PACK_NOT_FOUND: 404,
 };

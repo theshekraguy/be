@@ -57,6 +57,38 @@ export const bn = {
   'me.reportLine': '{{xp}} XP · {{lessons}}টা পাঠ · {{minutes}} মিনিট',
   'me.achievementsCount': '{{count}}টা খোলা',
   'review.hubLedger': 'যেগুলো ভুল হয়েছিল, সেগুলো আবার করে পাকা করো',
+  /** TODO(copy): Review hub entry for Vocabulary Lab packs (P76). */
+  'review.hubPacks': 'শব্দের প্যাক',
+  'review.hubPacksDetail': 'থিম অনুযায়ী শব্দ দেখো',
+
+  // ── vocabulary lab (`03 LB-3`, AQ29) ─────────────────────────────────────────
+  /** TODO(copy) */
+  'vocab.title': 'শব্দের প্যাক',
+  /** TODO(copy): untitled pack fallback — "প্যাক" + ordinal. */
+  'vocab.packFallback': 'প্যাক {{n}}',
+  /** TODO(copy) */
+  'vocab.progress': 'অগ্রগতি {{started}}/{{total}}',
+  /** TODO(copy) */
+  'vocab.wordCount': '{{count}}টা শব্দ',
+  /** TODO(copy) */
+  'vocab.empty': 'এখনো কোনো প্যাক নেই। শীঘ্রই আসছে।',
+  /** TODO(copy): section headers by pack type. */
+  'vocab.type.frequency': 'ঘনত্ব',
+  'vocab.type.function': 'কাজের শব্দ',
+  'vocab.type.bd_context': 'বাংলাদেশের প্রসঙ্গ',
+  'vocab.type.exam': 'পরীক্ষা',
+  'vocab.type.collocation': 'কলোকেশন',
+  'vocab.type.phrasal': 'ফ্রেজাল ভার্ব',
+  /** TODO(copy): status chips. */
+  'vocab.status.new': 'নতুন',
+  'vocab.status.learning': 'শেখা হচ্ছে',
+  'vocab.status.mature': 'পাকা',
+  /** TODO(copy) */
+  'vocab.definition': 'অর্থ',
+  /** TODO(copy) */
+  'vocab.example': 'উদাহরণ',
+  /** TODO(copy) */
+  'vocab.mnemonic': 'মনে রাখার উপায়',
 
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'শুরু করো',

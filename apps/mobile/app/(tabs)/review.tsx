@@ -73,7 +73,16 @@ export default function ReviewHub(): React.ReactElement {
             label={t('mistakes.entry')}
             detail={t('review.hubLedger')}
             onPress={() => router.push('/mistakes')}
+            divider
             testID="review-ledger"
+          />
+          {/* TODO(copy): Vocabulary Lab pack browser entry (P76). */}
+          <ListRow
+            icon="book"
+            label={t('review.hubPacks')}
+            detail={t('review.hubPacksDetail')}
+            onPress={() => router.push('/vocab')}
+            testID="review-packs"
           />
         </Card>
       </ScrollView>

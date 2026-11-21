@@ -16,6 +16,13 @@ import {
 } from '../learn/review.js';
 import { OutboxEntry, SyncBatchRequest } from '../learn/sync.js';
 import { ForestResponse, Tree } from '../forest/forest.js';
+import {
+  VOCAB_PACK_TYPE_ORDER,
+  VocabPack,
+  VocabPacksResponse,
+  VocabPackWordsQuery,
+  VocabPackWordsResponse,
+} from '../content/vocab.js';
 import { Entitlements, RankBadge } from '../gamify/progress.js';
 import { AuthMethod, Email, Password, UpdateSettingsRequest, UserSettings } from '../auth/auth.js';
 
@@ -356,5 +363,65 @@ describe('settings (T-057, AQ26)', () => {
     expect(UpdateSettingsRequest.safeParse({}).success).toBe(false);
     expect(UpdateSettingsRequest.safeParse({ dailyGoal: null }).success).toBe(false);
     expect(UpdateSettingsRequest.safeParse({ dataSaver: 'sometimes' }).success).toBe(false);
+  });
+});
+
+describe('vocabulary packs (AQ29)', () => {
+  const pack = {
+    slug: 'bd-bazaar',
+    packType: 'bd_context',
+    band: 'beginner',
+    icon: null,
+    title: { bn: 'বাজার', en: 'Bazaar' },
+    wordCount: 3,
+    startedCount: 1,
+    matureCount: 0,
+    ordinal: 1,
+  } as const;
+
+  it('orders pack types as the enum options', () => {
+    expect([...VOCAB_PACK_TYPE_ORDER]).toEqual([
+      'frequency',
+      'function',
+      'bd_context',
+      'exam',
+      'collocation',
+      'phrasal',
+    ]);
+  });
+
+  it('parses a packs list and caps the words page size at 50', () => {
+    expect(VocabPack.parse(pack).slug).toBe('bd-bazaar');
+    expect(VocabPacksResponse.parse({ data: [pack] }).data).toHaveLength(1);
+    expect(VocabPackWordsQuery.parse({}).limit).toBe(30);
+    expect(VocabPackWordsQuery.safeParse({ limit: 50 }).success).toBe(true);
+    expect(VocabPackWordsQuery.safeParse({ limit: 51 }).success).toBe(false);
+  });
+
+  it('parses a pack words page with a nullable mnemonic', () => {
+    const word = {
+      wordId: UUID,
+      lemma: 'bargain',
+      pos: ['verb'],
+      cefr: 'A2',
+      ipaGb: '/ˈbɑː.ɡɪn/',
+      senseId: UUID,
+      definitionEn: 'To try to pay less.',
+      glossBn: 'দর কষাকষি করা',
+      example: 'We bargained at the bazaar.',
+      mnemonic: { body: 'বার্গেইন → বাজারের দর', technique: 'sound_alike' },
+      status: 'learning',
+    };
+    expect(
+      VocabPackWordsResponse.parse({ pack, data: [word], nextCursor: null }).data[0]?.mnemonic
+        ?.technique,
+    ).toBe('sound_alike');
+    expect(
+      VocabPackWordsResponse.parse({
+        pack,
+        data: [{ ...word, mnemonic: null, status: 'new' }],
+        nextCursor: null,
+      }).data[0]?.mnemonic,
+    ).toBeNull();
   });
 });

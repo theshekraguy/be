@@ -39,6 +39,8 @@ import {
   SubmitAnswerResponse,
   TokenPair,
   UserSettings,
+  VocabPacksResponse,
+  VocabPackWordsResponse,
   type ClaimChestRequest,
   type CompleteSessionRequest,
   type CreateSessionRequest,
@@ -227,6 +229,35 @@ export function getForest(cfg: ApiConfig): Promise<ForestResponse> {
     method: 'GET',
     path: '/v1/forest',
     parse: (value) => ForestResponse.parse(value),
+  });
+}
+
+/** `GET /v1/vocab/packs`. Every live pack with this learner's progress counts. */
+export function getVocabPacks(cfg: ApiConfig): Promise<VocabPacksResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/vocab/packs',
+    parse: (value) => VocabPacksResponse.parse(value),
+  });
+}
+
+/**
+ * `GET /v1/vocab/packs/{slug}/words`. The cursor is the previous page's
+ * `nextCursor`; the first page omits it.
+ */
+export function getVocabPackWords(
+  cfg: ApiConfig,
+  slug: string,
+  cursor?: string,
+): Promise<VocabPackWordsResponse> {
+  const path =
+    cursor === undefined
+      ? `/v1/vocab/packs/${encodeURIComponent(slug)}/words`
+      : `/v1/vocab/packs/${encodeURIComponent(slug)}/words?${new URLSearchParams({ cursor }).toString()}`;
+  return asLearner(cfg, {
+    method: 'GET',
+    path,
+    parse: (value) => VocabPackWordsResponse.parse(value),
   });
 }
 

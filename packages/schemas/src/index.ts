@@ -16,6 +16,7 @@ export * from './common/problem.js';
 export * from './content/exerciseTypes.js';
 export * from './content/exercise.js';
 export * from './content/lesson.js';
+export * from './content/vocab.js';
 
 // learning
 export * from './learn/explanation.js';

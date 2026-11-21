@@ -50,6 +50,38 @@ export const en: Record<BnKey, string> = {
   'me.reportLine': '{{xp}} XP · {{lessons}} lessons · {{minutes}} min',
   'me.achievementsCount': '{{count}} unlocked',
   'review.hubLedger': 'Redo what you got wrong until it sticks',
+  /** TODO(copy): Review hub entry for Vocabulary Lab packs (P76). */
+  'review.hubPacks': 'Word packs',
+  'review.hubPacksDetail': 'Browse words by theme',
+
+  // ── vocabulary lab (`03 LB-3`, AQ29) ─────────────────────────────────────────
+  /** TODO(copy) */
+  'vocab.title': 'Word packs',
+  /** TODO(copy): untitled pack fallback — "Pack" + ordinal. */
+  'vocab.packFallback': 'Pack {{n}}',
+  /** TODO(copy) */
+  'vocab.progress': '{{started}}/{{total}} started',
+  /** TODO(copy) */
+  'vocab.wordCount': '{{count}} words',
+  /** TODO(copy) */
+  'vocab.empty': 'No packs yet. Coming soon.',
+  /** TODO(copy): section headers by pack type. */
+  'vocab.type.frequency': 'Frequency',
+  'vocab.type.function': 'Function',
+  'vocab.type.bd_context': 'Bangladesh context',
+  'vocab.type.exam': 'Exam',
+  'vocab.type.collocation': 'Collocations',
+  'vocab.type.phrasal': 'Phrasal verbs',
+  /** TODO(copy): status chips. */
+  'vocab.status.new': 'New',
+  'vocab.status.learning': 'Learning',
+  'vocab.status.mature': 'Mature',
+  /** TODO(copy) */
+  'vocab.definition': 'Definition',
+  /** TODO(copy) */
+  'vocab.example': 'Example',
+  /** TODO(copy) */
+  'vocab.mnemonic': 'Mnemonic',
 
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'Start',
