@@ -6,8 +6,8 @@
  * distant for a companion. The mascots may be playful; system messages stay calm.
  *
  * Code-switching is allowed and encouraged where it is what Bangladeshis actually
- * say: streak, XP, level, quiz, exam stay in English rather than being forced into
- * Bangla nobody uses.
+ * say: XP, level, quiz, exam stay in English rather than being forced into Bangla
+ * nobody uses. Streak is written স্ট্রিক, as `03 GM-2` names it — one spelling app-wide.
  *
  * `01 §9` on errors: always **what happened + what to do next**. Never a bare code.
  */
@@ -164,11 +164,11 @@ export const bn = {
   'hearts.unlimited': 'আনলিমিটেড হার্ট',
 
   // ── streak ──────────────────────────────────────────────────────────────────
-  'streak.days': '{{count}} দিনের streak',
-  'streak.extended': 'streak আরও বাড়ল!',
+  'streak.days': '{{count}} দিনের স্ট্রিক',
+  'streak.extended': 'স্ট্রিক আরও বাড়ল!',
   /** I4: a break is never framed as loss. The repair window is the message. */
-  'streak.atRisk': 'আজকের streak এখনো বাকি',
-  'streak.repairAvailable': 'streak ফিরিয়ে আনতে পারো — {{hours}} ঘণ্টা সময় আছে',
+  'streak.atRisk': 'আজকের স্ট্রিক এখনো বাকি',
+  'streak.repairAvailable': 'স্ট্রিক ফিরিয়ে আনতে পারো — {{hours}} ঘণ্টা সময় আছে',
   'streak.repairFree': 'এবারের মতো ফ্রি',
   'streak.frozen': 'একটা freeze খরচ হলো',
   'streak.longest': 'সবচেয়ে লম্বা: {{count}} দিন',
@@ -263,10 +263,10 @@ export const bn = {
   'mistakes.progress': '{{done}} / {{total}} দিন',
   'mistakes.empty': 'ভুল এখানে জমা হয়। {{count}}টা আলাদা দিনে ঠিক করলে সেটা খাতা থেকে চলে যায়',
   'mistakes.cleared': 'খাতা থেকে চলে গেছে',
-  'mistakes.anotherDay': 'আরেক দিন ঠিক করলে খাতা থেকে যাবে',
+  'mistakes.anotherDay': 'আরেক দিন ঠিক করলে খাতা থেকে চলে যাবে',
   'mistakes.answered': '{{count}}টা উত্তর দিলে',
   'mistakes.correctCount': '{{count}}টা ঠিক',
-  'mistakes.clearedCount': '{{count}}টা খাতা থেকে গেছে',
+  'mistakes.clearedCount': '{{count}}টা খাতা থেকে চলে গেছে',
   'mistakes.back': 'খাতায় ফেরো',
 
   // ── home (`01 §5`) ──────────────────────────────────────────────────────────
@@ -318,10 +318,10 @@ export const bn = {
   'onboarding.reason.travel': 'বিদেশ যাওয়া বা ঘোরার জন্য',
   'onboarding.reason.general': 'নিজের জন্য',
   'onboarding.dailyGoal': 'রোজ কতটুকু সময় দিতে পারবে?',
-  'onboarding.goal.casual': 'হালকা — ৫ মিনিট',
-  'onboarding.goal.regular': 'নিয়মিত — ১০ মিনিট',
-  'onboarding.goal.serious': 'সিরিয়াস — ২০ মিনিট',
-  'onboarding.goal.intense': 'জোরেশোরে — ৩০ মিনিট',
+  'onboarding.goal.casual': 'হালকা — {{minutes}} মিনিট · {{xp}} XP',
+  'onboarding.goal.regular': 'নিয়মিত — {{minutes}} মিনিট · {{xp}} XP',
+  'onboarding.goal.serious': 'সিরিয়াস — {{minutes}} মিনিট · {{xp}} XP',
+  'onboarding.goal.intense': 'জোরেশোরে — {{minutes}} মিনিট · {{xp}} XP',
   /** Same word as `lesson.next`. */
   'onboarding.next': 'পরবর্তী',
   'onboarding.done': 'হয়ে গেছে',
@@ -383,10 +383,10 @@ export const bn = {
    * option's own writing, not a translation of it.
    */
   'settings.dailyGoal': 'দৈনিক লক্ষ্য',
-  'settings.goal.casual': 'হালকা — {{xp}} XP',
-  'settings.goal.regular': 'নিয়মিত — {{xp}} XP',
-  'settings.goal.serious': 'সিরিয়াস — {{xp}} XP',
-  'settings.goal.intense': 'জোরেশোরে — {{xp}} XP',
+  'settings.goal.casual': 'হালকা — {{minutes}} মিনিট · {{xp}} XP',
+  'settings.goal.regular': 'নিয়মিত — {{minutes}} মিনিট · {{xp}} XP',
+  'settings.goal.serious': 'সিরিয়াস — {{minutes}} মিনিট · {{xp}} XP',
+  'settings.goal.intense': 'জোরেশোরে — {{minutes}} মিনিট · {{xp}} XP',
   'settings.dataSaver.off': 'বন্ধ',
   'settings.dataSaver.on': 'চালু',
   'settings.dataSaver.wifiOnly': 'শুধু ওয়াই-ফাই',
@@ -454,31 +454,31 @@ export const bn = {
   'achievement.first-catch.title': 'প্রথম ধরা',
   'achievement.first-catch.desc': 'প্রথম পাঠ শেষ করো',
   'achievement.net-full.title': 'জাল ভরা',
-  'achievement.net-full.desc': '১০টা পাঠ শেষ করো',
+  'achievement.net-full.desc': '10টা পাঠ শেষ করো',
   'achievement.river-runner.title': 'নদীর মাঝি',
-  'achievement.river-runner.desc': '৫০টা পাঠ শেষ করো',
-  'achievement.words-100.title': '১০০ শব্দ',
-  'achievement.words-100.desc': '১০০টা শব্দ শেখা শুরু করো',
-  'achievement.words-500.title': '৫০০ শব্দ',
-  'achievement.words-500.desc': '৫০০টা শব্দ শেখা শুরু করো',
-  'achievement.words-1000.title': '১,০০০ শব্দ',
-  'achievement.words-1000.desc': '১,০০০টা শব্দ শেখা শুরু করো',
+  'achievement.river-runner.desc': '50টা পাঠ শেষ করো',
+  'achievement.words-100.title': '100 শব্দ',
+  'achievement.words-100.desc': '100টা শব্দ শেখা শুরু করো',
+  'achievement.words-500.title': '500 শব্দ',
+  'achievement.words-500.desc': '500টা শব্দ শেখা শুরু করো',
+  'achievement.words-1000.title': '1,000 শব্দ',
+  'achievement.words-1000.desc': '1,000টা শব্দ শেখা শুরু করো',
   'achievement.flawless.title': 'নিখুঁত',
   'achievement.flawless.desc': 'একটা পাঠ একটাও ভুল ছাড়া শেষ করো',
   'achievement.sharp-eye.title': 'তীক্ষ্ণ চোখ',
-  'achievement.sharp-eye.desc': '১০টা পাঠ নিখুঁতভাবে শেষ করো',
+  'achievement.sharp-eye.desc': '10টা পাঠ নিখুঁতভাবে শেষ করো',
   'achievement.unit-complete.title': 'ইউনিট শেষ',
   'achievement.unit-complete.desc': 'প্রথম ইউনিট শেষ করো',
   'achievement.memory-keeper.title': 'স্মৃতির রক্ষক',
-  'achievement.memory-keeper.desc': '৫০০টা রিভিউ করো',
+  'achievement.memory-keeper.desc': '500টা রিভিউ করো',
   'achievement.streak-7.title': 'এক সপ্তাহ',
-  'achievement.streak-7.desc': '৭ দিনের স্ট্রিক রাখো',
+  'achievement.streak-7.desc': '7 দিনের স্ট্রিক রাখো',
   'achievement.streak-30.title': 'এক মাস',
-  'achievement.streak-30.desc': '৩০ দিনের স্ট্রিক রাখো',
+  'achievement.streak-30.desc': '30 দিনের স্ট্রিক রাখো',
   'achievement.streak-100.title': 'একশো দিন',
-  'achievement.streak-100.desc': '১০০ দিনের স্ট্রিক রাখো',
+  'achievement.streak-100.desc': '100 দিনের স্ট্রিক রাখো',
   'achievement.goal-getter.title': 'লক্ষ্য পূরণ',
-  'achievement.goal-getter.desc': '৭ দিন দৈনিক লক্ষ্য পূরণ করো',
+  'achievement.goal-getter.desc': '7 দিন দৈনিক লক্ষ্য পূরণ করো',
   'achievement.first-sprout.title': 'প্রথম অঙ্কুর',
   'achievement.first-sprout.desc': 'তোমার গাছে প্রথম শব্দটা যোগ হোক',
   'achievement.growing-tall.title': 'বেড়ে ওঠা',
@@ -486,11 +486,11 @@ export const bn = {
   'achievement.first-tree.title': 'প্রথম গাছ',
   'achievement.first-tree.desc': 'একটা গাছ পুরো বড় করো',
   'achievement.second-chance.title': 'দ্বিতীয় সুযোগ',
-  'achievement.second-chance.desc': 'ভুলের খাতা থেকে ১০টা শব্দ ঠিক করো',
+  'achievement.second-chance.desc': 'ভুলের খাতা থেকে 10টা শব্দ ঠিক করো',
   'achievement.bookworm.title': 'বইপোকা',
-  'achievement.bookworm.desc': '৫টা পড়ার লেখা শেষ করো',
+  'achievement.bookworm.desc': '5টা পড়ার লেখা শেষ করো',
   'achievement.grammar-explorer.title': 'ব্যাকরণ অভিযাত্রী',
-  'achievement.grammar-explorer.desc': '১০টা ব্যাকরণ বিষয় অনুশীলন করো',
+  'achievement.grammar-explorer.desc': '10টা ব্যাকরণ বিষয় অনুশীলন করো',
 
   // ── report (`03 AS-6`, `AS-7`) ──────────────────────────────────────────────
   /** TODO(copy) */

@@ -6,6 +6,7 @@
  */
 import type { DailyGoal, LearningReason, OnboardingRequest } from '@boro/schemas';
 import type { BnKey } from '@boro/i18n';
+import { dailyGoalMinutes, dailyGoalXp } from '@boro/learning-engine';
 
 export type OnboardingStep = 'reason' | 'goal';
 
@@ -68,6 +69,17 @@ export function reasonLabelKey(reason: LearningReason): BnKey {
 
 export function goalLabelKey(goal: DailyGoal): BnKey {
   return GOAL_KEYS[goal];
+}
+
+/**
+ * The minutes a goal is named for and the XP it sets (`03 ON-3`), so onboarding and
+ * settings describe the same choice the same way.
+ */
+export function goalLabelValues(goal: DailyGoal): {
+  readonly minutes: number;
+  readonly xp: number;
+} {
+  return { minutes: dailyGoalMinutes(goal), xp: dailyGoalXp(goal) };
 }
 
 /**

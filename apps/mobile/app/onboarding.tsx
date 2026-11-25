@@ -11,6 +11,7 @@ import {
   INITIAL_DRAFT,
   flowElapsedMs,
   goalLabelKey,
+  goalLabelValues,
   onboardingBody,
   onboardingReducer,
   reasonLabelKey,
@@ -126,7 +127,7 @@ export default function OnboardingScreen(): React.ReactElement {
                   <OptionChip
                     key={goal}
                     id={goal}
-                    label={t(goalLabelKey(goal))}
+                    label={t(goalLabelKey(goal), goalLabelValues(goal))}
                     state={draft.dailyGoal === goal ? 'selected' : 'default'}
                     disabled={isPending}
                     onPress={() => {

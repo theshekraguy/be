@@ -202,6 +202,38 @@ describe('translate', () => {
     ).toContain('7');
   });
 
+  it('makes a number written into the copy follow the numeral setting too', () => {
+    // The achievements screen showed "১০টা পাঠ" beside "25 নভেম্বর 2026" (QA, 2026-11-25).
+    expect(
+      translate('achievement.net-full.desc', {}, { locale: 'bn', banglaNumerals: false }),
+    ).toBe('10টা পাঠ শেষ করো');
+    expect(translate('achievement.net-full.desc', {}, { locale: 'bn', banglaNumerals: true })).toBe(
+      '১০টা পাঠ শেষ করো',
+    );
+    expect(translate('achievement.net-full.desc', {}, { locale: 'en', banglaNumerals: true })).toBe(
+      'Complete 10 lessons',
+    );
+  });
+
+  it('keeps each numeral option in its own script whatever the setting', () => {
+    for (const banglaNumerals of [true, false]) {
+      expect(translate('settings.numerals.latin', {}, { locale: 'bn', banglaNumerals })).toBe(
+        '0123',
+      );
+      expect(translate('settings.numerals.bengali', {}, { locale: 'bn', banglaNumerals })).toBe(
+        '০১২৩',
+      );
+    }
+  });
+
+  it('stores no Bangla digit in a Bangla template, so the setting decides the script', () => {
+    const bnDigit = /[০-৯]/u;
+    const offenders = KEYS.filter(
+      (key) => key !== 'settings.numerals.bengali' && bnDigit.test(bn[key]),
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it('falls back to Bangla, never to English', () => {
     // An English string in a Bangla UI is a worse failure than a stale Bangla one.
     const broken = { ...catalogues.en } as Record<string, string>;

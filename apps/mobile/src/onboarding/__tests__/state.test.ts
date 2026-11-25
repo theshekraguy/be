@@ -4,6 +4,7 @@ import {
   INITIAL_DRAFT,
   flowElapsedMs,
   goalLabelKey,
+  goalLabelValues,
   onboardingBody,
   onboardingReducer,
   reasonLabelKey,
@@ -52,6 +53,15 @@ describe('labels', () => {
       'onboarding.goal.regular',
       'onboarding.goal.serious',
       'onboarding.goal.intense',
+    ]);
+  });
+
+  it('names each goal by the same minutes and XP settings shows (03 ON-3)', () => {
+    expect(DailyGoal.options.map(goalLabelValues)).toEqual([
+      { minutes: 5, xp: 25 },
+      { minutes: 10, xp: 50 },
+      { minutes: 20, xp: 110 },
+      { minutes: 30, xp: 170 },
     ]);
   });
 });

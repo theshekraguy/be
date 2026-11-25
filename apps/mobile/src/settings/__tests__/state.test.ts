@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@boro/i18n';
 import { DailyGoal, UpdateSettingsRequest, type UserSettings } from '@boro/schemas';
-import { dailyGoalXp } from '@boro/learning-engine';
+import { dailyGoalMinutes, dailyGoalXp } from '@boro/learning-engine';
 import { learnerCopy } from '../../copy';
 import {
   SAVE_ERROR_KEY,
@@ -69,7 +69,7 @@ describe('option lists', () => {
               : option === 'serious'
                 ? 'settings.goal.serious'
                 : 'settings.goal.intense',
-          { xp: dailyGoalXp(option) },
+          { minutes: dailyGoalMinutes(option), xp: dailyGoalXp(option) },
         ),
       ),
     );

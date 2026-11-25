@@ -11,7 +11,13 @@ import {
 } from '../srs/fsrs.js';
 import { l1ScaffoldingWithdrawn } from '../srs/maturity.js';
 import { nextDirectionToIntroduce } from '../srs/cards.js';
-import { countsTowardLeague, dailyGoalFromXp, dailyGoalXp, sessionXp } from '../gamify/xp.js';
+import {
+  countsTowardLeague,
+  dailyGoalFromXp,
+  dailyGoalMinutes,
+  dailyGoalXp,
+  sessionXp,
+} from '../gamify/xp.js';
 import { resolveStreak, EMPTY_STREAK } from '../gamify/streak.js';
 import { canonicalizeBn, checkBnAnswer } from '../scoring/bangla.js';
 import { fuzzyMatch } from '../scoring/fuzzy.js';
@@ -240,6 +246,8 @@ describe('XP edges', () => {
   it('exposes the four daily goals', () => {
     expect(dailyGoalXp('casual')).toBe(C.goals.casual);
     expect(dailyGoalXp('intense')).toBe(C.goals.intense);
+    expect(dailyGoalMinutes('casual')).toBe(5);
+    expect(dailyGoalMinutes('intense')).toBe(30);
   });
 
   it('maps a stored XP target back to its goal, and a custom one to null (AQ26)', () => {

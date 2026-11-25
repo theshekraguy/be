@@ -1,6 +1,6 @@
 import { bn, type BnKey } from './locales/bn.js';
 import { en } from './locales/en.js';
-import { formatNumber } from './format.js';
+import { formatNumber, toBanglaDigits } from './format.js';
 import { DEFAULT_LOCALE, type InterpolationValues, type Locale } from './types.js';
 
 /**
@@ -24,6 +24,15 @@ export interface TranslateOptions {
 /** `{{name}}`, the whole template syntax. Anything more belongs in a component. */
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 
+/**
+ * The numeral picker's own options show each script as itself (`03 §14`), whatever
+ * the current setting — every other template's digits follow the setting.
+ */
+const DIGIT_LITERAL_KEYS: ReadonlySet<BnKey> = new Set<BnKey>([
+  'settings.numerals.latin',
+  'settings.numerals.bengali',
+]);
+
 export function translate(
   key: BnKey,
   values: InterpolationValues = {},
@@ -33,7 +42,14 @@ export function translate(
   // Bangla is the source of truth, so it is the fallback — never English. An English
   // string appearing in a Bangla UI is a worse failure than a slightly stale one
   // (I1), and `01 §9` makes bn-BD the default rather than a translation.
-  const template = catalogues[locale][key] ?? bn[key];
+  const stored = catalogues[locale][key] ?? bn[key];
+  // `04 §4.3`: a number written into the copy itself ("10টা পাঠ") follows the
+  // learner's numeral setting like an interpolated one, so the catalogue stores
+  // Latin digits and they become Bangla here — never two scripts on one screen.
+  const template =
+    locale === 'bn' && opts.banglaNumerals === true && !DIGIT_LITERAL_KEYS.has(key)
+      ? toBanglaDigits(stored)
+      : stored;
 
   return template.replace(PLACEHOLDER, (whole, name: string) => {
     const value = values[name];

@@ -10,7 +10,7 @@
  */
 import type { DailyGoal, UpdateSettingsRequest, UserSettings } from '@boro/schemas';
 import type { BnKey, Translator } from '@boro/i18n';
-import { dailyGoalXp } from '@boro/learning-engine';
+import { dailyGoalMinutes, dailyGoalXp } from '@boro/learning-engine';
 import { learnerCopy } from '../copy';
 
 /** Shared with the root layout, so a save updates the running theme. */
@@ -357,7 +357,10 @@ function rowView(id: SettingRowId, settings: UserSettings, copy: Translator): Se
         control: {
           kind: 'choice',
           options: withSelected(
-            orderedLabels(copy, GOAL_KEYS, (goal) => ({ xp: dailyGoalXp(goal) })),
+            orderedLabels(copy, GOAL_KEYS, (goal) => ({
+              minutes: dailyGoalMinutes(goal),
+              xp: dailyGoalXp(goal),
+            })),
             settings.dailyGoal,
           ),
         },

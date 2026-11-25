@@ -56,6 +56,8 @@ export const C = {
   writing: { freeDailyQuota: 2, superDailyQuota: 20, maxFixesShown: 3, humanSpotCheckRate: 0.05 },
   xp: { perCorrect: 2, completion: 10, perfect: 10, comboStart: 5, comboMax: 1.5, firstToday: 5 },
   goals: { casual: 25, regular: 50, serious: 110, intense: 170 },
+  /** The minutes each goal is named for (`03 ON-3`, `07 §9.1`'s table) — display only. */
+  goalMinutes: { casual: 5, regular: 10, serious: 20, intense: 30 },
   hearts: {
     max: 5,
     /** 2.5 hours per heart — softer than Duolingo's 5 h (`02 §5.4`). */

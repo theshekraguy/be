@@ -70,6 +70,11 @@ export function dailyGoalXp(goal: 'casual' | 'regular' | 'serious' | 'intense'):
   return C.goals[goal];
 }
 
+/** The minutes a goal is named for (`03 ON-3`) — what the picker shows beside the XP. */
+export function dailyGoalMinutes(goal: 'casual' | 'regular' | 'serious' | 'intense'): number {
+  return C.goalMinutes[goal];
+}
+
 /**
  * The goal setting a stored XP target came from, or null when it matches none of the
  * four (AQ26). The inverse of `dailyGoalXp`; every target the API writes is one of them.

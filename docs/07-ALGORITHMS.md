@@ -1543,6 +1543,7 @@ export const C = {
   writing: { freeDailyQuota: 2, superDailyQuota: 20, maxFixesShown: 3, humanSpotCheckRate: 0.05 },
   xp: { perCorrect: 2, completion: 10, perfect: 10, comboStart: 5, comboMax: 1.5, firstToday: 5 },
   goals: { casual: 25, regular: 50, serious: 110, intense: 170 },
+  goalMinutes: { casual: 5, regular: 10, serious: 20, intense: 30 },
   hearts: { max: 5, refillMs: 9_000_000, loseOnAttemptNo: 2, newUserGraceDays: 3 },
   streak: { repairWindowHours: 48, freeRepairEveryDays: 30, repairCostPearls: 100,
             atRiskHourLocal: 20.5, maxVacationDaysPerYear: 14 },

@@ -156,6 +156,7 @@ export {
   countsTowardLeague,
   dailyGoalFromXp,
   dailyGoalXp,
+  dailyGoalMinutes,
   sessionXp,
 } from './gamify/xp.js';
 export type { SessionSummary, XpBreakdown } from './gamify/xp.js';
