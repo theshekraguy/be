@@ -11,6 +11,7 @@ import {
   QueryClientProvider,
   useQuery,
 } from '@tanstack/react-query';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   HapticsProvider,
@@ -197,9 +198,13 @@ export default function RootLayout(): React.ReactElement | null {
 
   if (!fontsLoaded && fontError === null) return null;
 
+  // Gesture Handler 3 throws on any GestureDetector (the forest scene's pan and pinch)
+  // outside this root; web does not check, so only a phone shows the crash.
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemedApp />
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <ThemedApp />
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
