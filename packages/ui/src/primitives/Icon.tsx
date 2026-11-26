@@ -17,6 +17,8 @@ export const ICONS = {
   close: 'M6 6l12 12M18 6L6 18',
   chevronRight: 'M9 5l7 7-7 7',
   chevronLeft: 'M15 5l-7 7 7 7',
+  /** Right-pointing triangle; nudged ~1 unit right so it reads centred in the disc. */
+  play: 'M9 7l9 5-9 5z',
   heart: 'M12 20s-7-4.6-7-9.6A4.4 4.4 0 0112 7a4.4 4.4 0 017 3.4c0 5-7 9.6-7 9.6z',
   flame: 'M12 3c3 4 5 6 5 9a5 5 0 01-10 0c0-1.6.8-2.7 2-4 .3 1.2 1 2 2 2 0-3 .5-5 1-7z',
   leaf: 'M20 4C10 4 4 9 4 16c0 2 1 4 1 4s2-7 10-9c-4 3-6 5-7 9 8 1 12-5 12-16z',
