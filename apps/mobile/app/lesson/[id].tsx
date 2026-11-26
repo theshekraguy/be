@@ -592,8 +592,9 @@ function ProblemCard({
 }
 
 /**
- * The results scroll, with the unlock toast as a sibling so it stays at the
- * top of the safe area instead of scrolling away with the card.
+ * The results scroll, with the unlock toast above it in document flow so it
+ * stays at the top of the safe area (`04 §6` / Toast) without covering the
+ * results card. `layout="flow"` collapses the strip when the queue is empty.
  */
 function ResultsFrame({
   children,
@@ -605,12 +606,12 @@ function ResultsFrame({
   const theme = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
+      {overlay}
       <ScrollView style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
         <Box padding={5}>
           <Stack gap={7}>{children}</Stack>
         </Box>
       </ScrollView>
-      {overlay}
     </View>
   );
 }
@@ -656,6 +657,7 @@ function UnlockToasts({ ids }: { readonly ids: readonly string[] }): React.React
   return (
     <Toast
       key={current.id}
+      layout="flow"
       accessibilityLabel={t('achievement.unlockedNamed', { title })}
       onDismiss={onDismiss}
     >

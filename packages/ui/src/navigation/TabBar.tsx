@@ -108,11 +108,22 @@ function TabButton({ item }: { readonly item: TabBarItem }): ReactNode {
               height: PILL_HEIGHT,
               borderRadius: radius.pill,
               backgroundColor: theme.colors['brand/tint'],
+              zIndex: 0,
             },
             pillStyle,
           ]}
         />
-        <Icon name={item.icon} size="sm" color={tint} />
+        {/*
+          Web paints a positioned box over later unpositioned siblings, so the
+          absolute pill would hide the icon. A relative wrapper (and zIndex)
+          keeps the icon above the pill on web and on Android alike.
+        */}
+        <View
+          testID={item.testID !== undefined ? `${item.testID}-icon` : undefined}
+          style={{ position: 'relative', zIndex: 1 }}
+        >
+          <Icon name={item.icon} size="sm" color={tint} />
+        </View>
       </View>
       <Text token="label-s" color={tint}>
         {item.label}

@@ -54,6 +54,14 @@ describe('TabBar (04 §6.6)', () => {
     fireEvent.click(screen.getByTestId('tab-me'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  it('renders the active icon after the pill so it paints above on web', () => {
+    renderWithTheme(<TabBar items={items('home')} />);
+    const pill = screen.getByTestId('tab-home-pill');
+    const icon = screen.getByTestId('tab-home-icon');
+    expect(pill.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(icon.style.position).toBe('relative');
+  });
 });
 
 describe('TopBar, NavBar, StatusChip (04 §6.7, §6.12)', () => {

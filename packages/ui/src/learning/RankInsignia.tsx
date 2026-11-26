@@ -157,36 +157,40 @@ export function RankInsignia({
               />
             ) : null}
           </Svg>
-          {nameVisible ? (
-            <Text token={NAME_STYLE[size]} color="text/primary">
-              {rankName}
-            </Text>
-          ) : null}
-          {pipsVisible ? (
-            <Svg
-              width={pipSpan}
-              height={PIP_DIAMETER}
-              viewBox={`0 0 ${pipSpan} ${PIP_DIAMETER}`}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              {Array.from({ length: RANK_PIPS_OF }, (_, index) => {
-                const filled = index < pips;
-                return (
-                  <Circle
-                    key={index}
-                    cx={PIP_DIAMETER / 2 + index * (PIP_DIAMETER + PIP_GAP)}
-                    cy={PIP_DIAMETER / 2}
-                    r={filled ? PIP_DIAMETER / 2 : (PIP_DIAMETER - PIP_STROKE) / 2}
-                    fill={filled ? ink : 'none'}
-                    {...(filled
-                      ? {}
-                      : { stroke: theme.colors['rank/pip-empty'], strokeWidth: PIP_STROKE })}
-                    testID="rank-pip"
-                  />
-                );
-              })}
-            </Svg>
+          {nameVisible || pipsVisible ? (
+            <HStack gap={3} align="center" testID="rank-name-pips">
+              {nameVisible ? (
+                <Text token={NAME_STYLE[size]} color="text/primary">
+                  {rankName}
+                </Text>
+              ) : null}
+              {pipsVisible ? (
+                <Svg
+                  width={pipSpan}
+                  height={PIP_DIAMETER}
+                  viewBox={`0 0 ${pipSpan} ${PIP_DIAMETER}`}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  {Array.from({ length: RANK_PIPS_OF }, (_, index) => {
+                    const filled = index < pips;
+                    return (
+                      <Circle
+                        key={index}
+                        cx={PIP_DIAMETER / 2 + index * (PIP_DIAMETER + PIP_GAP)}
+                        cy={PIP_DIAMETER / 2}
+                        r={filled ? PIP_DIAMETER / 2 : (PIP_DIAMETER - PIP_STROKE) / 2}
+                        fill={filled ? ink : 'none'}
+                        {...(filled
+                          ? {}
+                          : { stroke: theme.colors['rank/pip-empty'], strokeWidth: PIP_STROKE })}
+                        testID="rank-pip"
+                      />
+                    );
+                  })}
+                </Svg>
+              ) : null}
+            </HStack>
           ) : null}
         </HStack>
       </View>

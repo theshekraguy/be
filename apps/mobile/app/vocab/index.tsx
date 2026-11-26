@@ -112,11 +112,9 @@ function PackList({
       keyExtractor={packListRowKey}
       getItemType={packListRowType}
       ListEmptyComponent={
-        <Box padding={5}>
-          <Card>
-            <Text token="body-m">{t('vocab.empty')}</Text>
-          </Card>
-        </Box>
+        <Card>
+          <Text token="body-m">{t('vocab.empty')}</Text>
+        </Card>
       }
       contentContainerStyle={{
         paddingHorizontal: layout.gutterMobile,

@@ -9,6 +9,12 @@ export interface ToastProps {
   readonly onDismiss: () => void;
   /** Already localised. Announced politely when the toast appears. */
   readonly accessibilityLabel: string;
+  /**
+   * `overlay` (default) pins to the top of the safe area and paints over
+   * siblings. `flow` stays in layout so the host can push content down —
+   * used on the lesson results screen so the toast does not cover the card.
+   */
+  readonly layout?: 'overlay' | 'flow';
   readonly testID?: string;
 }
 
@@ -23,7 +29,13 @@ export interface ToastProps {
  *
  * Mount one toast per item (`key` the id). The timer starts at mount.
  */
-export function Toast({ children, onDismiss, accessibilityLabel, testID }: ToastProps): ReactNode {
+export function Toast({
+  children,
+  onDismiss,
+  accessibilityLabel,
+  layout: toastLayout = 'overlay',
+  testID,
+}: ToastProps): ReactNode {
   const dismissed = useRef(false);
 
   const dismiss = useCallback(() => {
@@ -41,7 +53,11 @@ export function Toast({ children, onDismiss, accessibilityLabel, testID }: Toast
     <View
       pointerEvents="box-none"
       accessibilityLiveRegion="polite"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 }}
+      style={
+        toastLayout === 'overlay'
+          ? { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 }
+          : { alignSelf: 'stretch' }
+      }
       {...(testID !== undefined ? { testID } : {})}
     >
       <View style={{ marginTop: layout.itemGap, marginHorizontal: layout.gutterMobile }}>

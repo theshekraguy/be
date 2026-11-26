@@ -49,4 +49,14 @@ describe('Toast', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
+
+  it('flow layout stays in document flow instead of covering siblings', () => {
+    const { container } = renderWithTheme(
+      <Toast accessibilityLabel={label} onDismiss={() => undefined} layout="flow">
+        <Text token="body-m">অর্জন খুলেছে</Text>
+      </Toast>,
+    );
+    const host = container.querySelector('[aria-live="polite"]') as HTMLElement;
+    expect(host.style.position).not.toBe('absolute');
+  });
 });

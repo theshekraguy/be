@@ -153,6 +153,12 @@ describe('RankInsignia', () => {
     expect(RANK_INSIGNIA_SIZES.lg).toBe(space[11]);
   });
 
+  it('puts a token gap between the rank word and the pips', () => {
+    const { getByTestId } = renderWithTheme(<RankInsignia rank={1} pips={3} size="sm" />);
+    const row = getByTestId('rank-name-pips');
+    expect(row.style.gap).toBe(`${space[3]}px`);
+  });
+
   it('honours showName both ways', () => {
     const hidden = renderWithTheme(<RankInsignia rank={3} pips={1} size="lg" showName={false} />);
     expect(hidden.container.textContent).toBe('');

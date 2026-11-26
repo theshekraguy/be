@@ -69,7 +69,7 @@ export default function ReviewHub(): React.ReactElement {
 
         <Card>
           <ListRow
-            icon="book"
+            icon="review"
             label={t('mistakes.entry')}
             detail={t('review.hubLedger')}
             onPress={() => router.push('/mistakes')}
