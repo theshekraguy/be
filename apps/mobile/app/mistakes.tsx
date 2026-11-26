@@ -30,6 +30,7 @@ import {
   mistakeEmptyCopy,
   mistakeExpectedLine,
   mistakeProgressLabel,
+  mistakePromptText,
 } from '../src/mistakes/state';
 
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
@@ -44,10 +45,10 @@ const LOAD_MORE_AT = 0.5;
 /**
  * Open mistakes, newest first, one page at a time — a detail screen (`04 §6.7`).
  *
- * The prompt is not on the row — the list shows the answer the learner gave,
- * the answer that was right, the day, and how many counted days they have
- * toward leaving the ledger (P58). Practise is a separate quiz. Offline is the
- * app's one banner (`04 §6.11`).
+ * Each card shows the exercise prompt (when the API sent one), the answer the
+ * learner gave, the answer that was right, the day, and how many counted days
+ * they have toward leaving the ledger (P58). Practise is a separate quiz.
+ * Offline is the app's one banner (`04 §6.11`).
  */
 export default function MistakeLedgerScreen(): React.ReactElement {
   const { t } = useLocale();
@@ -147,10 +148,13 @@ function rowKey(row: Mistake): string {
 
 function MistakeRow({ mistake }: { readonly mistake: Mistake }): React.ReactElement {
   const copy = useLocale();
+  // The question heads the card so the two answers below read as its answers.
+  const prompt = mistakePromptText(mistake.prompt, copy.locale);
   const correct = mistakeExpectedLine(mistake.expectedAnswer, copy);
   return (
     <Card>
       <Stack gap={2}>
+        {prompt !== null ? <Text token="label-l">{prompt}</Text> : null}
         <Text token="body-m">
           {learnerCopy(copy, 'mistakes.yourAnswer', { answer: mistake.givenAnswer })}
         </Text>

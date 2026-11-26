@@ -14,6 +14,7 @@ import {
   mistakeExpectedLine,
   mistakeFeedback,
   mistakeProgressLabel,
+  mistakePromptText,
   playableRetries,
   retryFinished,
   retrySummary,
@@ -57,6 +58,24 @@ describe('mistakeExpectedLine', () => {
       'utf8',
     );
     expect(screen).toContain('mistakeExpectedLine(mistake.expectedAnswer, copy)');
+  });
+});
+
+describe('mistakePromptText', () => {
+  const prompt = {
+    bn: 'ইলিশ মাছের ইংরেজি কোনটি?',
+    en: 'Which English word means ইলিশ?',
+  };
+
+  it('picks the active locale and omits a null prompt', () => {
+    expect(mistakePromptText(prompt, 'bn')).toBe('ইলিশ মাছের ইংরেজি কোনটি?');
+    expect(mistakePromptText(prompt, 'en')).toBe('Which English word means ইলিশ?');
+    expect(mistakePromptText(null, 'bn')).toBeNull();
+    const screen = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../../../app/mistakes.tsx'),
+      'utf8',
+    );
+    expect(screen).toContain('mistakePromptText(mistake.prompt, copy.locale)');
   });
 });
 
