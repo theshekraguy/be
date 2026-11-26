@@ -198,8 +198,8 @@ export default function RootLayout(): React.ReactElement | null {
 
   if (!fontsLoaded && fontError === null) return null;
 
-  // Gesture Handler 3 throws on any GestureDetector (the forest scene's pan and pinch)
-  // outside this root; web does not check, so only a phone shows the crash.
+  // Gesture Handler 3 throws on any GestureDetector outside this root (the forest had
+  // one until P82); web does not check, so only a phone would show the crash.
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>

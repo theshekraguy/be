@@ -53,6 +53,13 @@ describe('I1 — every learner-visible string exists in bn AND en', () => {
       'settings.language.en',
       // The total's name is the loanword (`01 §9`). Digits are applied at render.
       'report.xp',
+      // Forest share card (`04 §9`): English lines live in both catalogues so the
+      // card language toggle is independent of the UI locale.
+      'forest.share.headlineEn',
+      'forest.share.headlineEnOne',
+      'forest.share.wordsLabelEn',
+      'forest.share.langEn',
+      'forest.share.domain',
     ];
     const bengali = /[ঀ-৿]/;
     for (const key of KEYS) {
@@ -69,6 +76,12 @@ describe('I1 — every learner-visible string exists in bn AND en', () => {
       // The option is the glyph or the language's own name (`03 §14`).
       'settings.numerals.bengali',
       'settings.language.bn',
+      // Forest share card (`04 §9`): Bangla lines (and the wordmark) stay Bangla
+      // in both catalogues so the card toggle does not follow the UI locale.
+      'forest.share.headlineBn',
+      'forest.share.wordsLabelBn',
+      'forest.share.langBn',
+      'forest.share.wordmark',
     ];
     for (const key of KEYS) {
       if (ALLOWED.includes(key)) continue;

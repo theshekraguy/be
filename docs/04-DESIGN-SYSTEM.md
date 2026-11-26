@@ -470,7 +470,7 @@ export const easing = {
 | **XP award** | Number counts up over 420 ms with `decelerate`, tabular digits · gold ring sweeps the progress arc · `spring.pop` on the final value |
 | **Streak tick** | Flame scales with `spring.pop`, warm radial glow fades in over 240 ms and out over 600 ms, one strong haptic. At milestone days, full-screen celebration (≤ 1.2 s, tap to skip) |
 | **Tree growth** ⭐ | On session end, the tree's `scale`/`leafCount` lerps from previous to new value over 1,100 ms with `spring.flow`; 2–4 new leaves unfurl with staggered 80 ms delays; a light shaft brightens; Shapla drifts past once. **This is the single most important animation in the product** — it is the daily payoff for a 45-day commitment. Budget real craft here. |
-| **Forest pan** | Gesture-tracked with `spring.track`; three parallax layers at 0.35× / 0.65× / 1.0×; momentum decay with rubber-band at the ends |
+| **Forest** | No pan or zoom (`03 §7.7`, P82): every tree fits on screen and stands still. Ambient only: breathing light rays and slow bubbles; off with reduced motion |
 | **Race countdown** ⭐ | Majhi raises the pole · `CountdownRing` sweeps 3→2→1 with one `spring.pop` and one haptic per digit · on "বাইচ শুরু!" the boats lurch forward together and the first item slides in. ≤ 1.4 s, and **not skippable** — it is the synchronisation moment. |
 | **Boat advance** | Each standings update lerps boat `translateX` with `spring.flow` over 600 ms. **Never animate a boat backwards** — if a player is overtaken, the *others* move forward past them. Being visibly dragged backwards reads as punishment, against the spirit of invariant I4. |
 | **Overtake** | A brief wake splash + light haptic, only when **your own** boat passes or is passed. Not for other players' overtakes, or a 10-boat race becomes a haptic storm. |
@@ -763,7 +763,7 @@ export function detectLiteMode(d: DeviceInfo): boolean {
 | Blur (`material`) | replaced with 94% opaque solid |
 | Caustics shader | off |
 | Forest parallax | 3 layers → 2 |
-| Tree ambient sway | off (growth animation kept — it's informational) |
+| Light-ray breathing | off (rays stay at rest; the bubbles keep rising) |
 | Race water glitter + wakes | off; boats still advance, because position is informational |
 | Lottie celebrations | replaced with a static illustration + `spring.pop` |
 | Shadows | `raised` collapses to hairline only |

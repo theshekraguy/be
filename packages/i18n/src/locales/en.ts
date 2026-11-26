@@ -201,6 +201,24 @@ export const en: Record<BnKey, string> = {
   'forest.scene.a11y': '{{count}} trees. Active tree at stage {{stage}}.',
   /** Canvas accessibility summary when there are no trees yet. TODO(copy). */
   'forest.scene.a11yEmpty': 'Empty forest. Start learning today and the seed will sprout.',
+  'forest.sheet.allWords': 'See all words',
+  'forest.share': 'Share',
+  /** TODO(copy): founder may retune the wording. */
+  'forest.share.headlineBn': 'আমার পানির নিচের বনে {{count}}টি গাছ',
+  /** Singular/plural like `review.dueDay` / `dueDays`. TODO(copy). */
+  'forest.share.headlineEnOne': '{{count}} tree in my underwater forest',
+  'forest.share.headlineEn': '{{count}} trees in my underwater forest',
+  /** TODO(copy). */
+  'forest.share.wordsLabelBn': 'শব্দ শিখেছি',
+  /** TODO(copy). */
+  'forest.share.wordsLabelEn': 'words learned',
+  'forest.share.wordmark': 'বড় ইলিশ',
+  'forest.share.domain': 'boroeilish.com',
+  'forest.share.langBn': 'বাংলা',
+  'forest.share.langEn': 'English',
+  /** TODO(copy). */
+  'forest.share.fail': 'Could not share. Try again',
+  'forest.share.previewA11y': 'Share card preview',
 
   // ── review ──────────────────────────────────────────────────────────────────
   'review.todaysSet': "Today's {{count}}",

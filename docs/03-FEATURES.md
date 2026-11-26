@@ -282,12 +282,12 @@ returns, especially in markets where a 4-day data outage is normal. Wilt creates
 
 | Element | Spec |
 |---|---|
-| Layout | Horizontal scrolling riverbed. Trees placed left→right in completion order, with the active tree rightmost under a shaft of light. |
-| Navigation | Swipe/drag to swim. 3-layer parallax (far silt, mid rocks, near plants). Pinch to zoom out to "whole forest" overview. |
+| Layout | **The forest fills the বন tab, and every tree fits on screen** (founder direction 2026-11-26, `24 §5` P82). Trees stand in up to three rows; the growing tree is front and centre under a shaft of light, the newest finished trees beside it, older ones further back and smaller. Static far-silt / mid-rock / near-plant layers behind them. |
+| Navigation | None: no pan, no zoom. The trees stand still. The screen is meant to feel calm: the learner comes here to rest and to see what they learned. |
 | Rendering | React Native Skia for the mobile forest (one canvas, declarative, 60 fps budget). Web uses the same scene description rendered to Canvas2D/WebGL via a shared `forest-scene` package. |
 | Perf budget | ≤ 350 draw calls, ≤ 60 particles in `lite` mode (vs 220 full), tree meshes are pre-baked sprite atlases per stage not procedural geometry. See `04 §7`. |
-| Interactions | Tap tree → Journal. Tap fish → a random learned word pops up (delightful, cheap). Tap the seed → "plant next tree" when available. |
-| Ambience | Optional soft water loop (off by default; respects silent mode). Subtle caustics shader, **disabled in lite mode**. |
+| Interactions | Tap tree → a sheet with what it learned: species, stage, dates, its newest words, and "see all words" → the full Journal. Tap fish → a random learned word pops up (delightful, cheap). Tap the seed → "plant next tree" when available. |
+| Ambience | Slow and soothing, around the trees, never on them: light rays from the surface that breathe (~10 s), a few slow rising bubbles. Off with reduced motion; lite keeps the bubbles only. Optional soft water loop (off by default; respects silent mode). Subtle caustics shader, **disabled in lite mode**. |
 | Empty state | A single seed with the mascot: *"আজ পড়া শুরু করলেই বীজ ফুটবে।"* |
 
 ### 7.8 Forest score & social flex

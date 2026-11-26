@@ -5,7 +5,7 @@ import {
   FOREST_QUERY_KEY,
   JOURNAL_ROW_ESTIMATE,
   JOURNAL_ROW_TAG_ESTIMATE,
-  TREE_CARD_ESTIMATE,
+  SHEET_WORD_COUNT,
   VIGOUR_THRIVING_AT,
   dateRangeLabel as dateRangeOf,
   forestCards as forestCardsOf,
@@ -14,6 +14,7 @@ import {
   journalEntries,
   journalQueryKey,
   journalRowEstimate,
+  sheetWords,
   learnedLabel as learnedOf,
   maturedCountLabel as maturedOf,
   singleParam,
@@ -61,7 +62,6 @@ function treeSummary(model: TreeCardModel): string {
 const body = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 const small = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
 const label = typography['label-s'].lineHeightBn ?? typography['label-s'].lineHeight;
-const title = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
 
 function tree(over: Partial<ForestTreeInput> = {}): ForestTreeInput {
   return {
@@ -250,8 +250,16 @@ describe('row estimates', () => {
     expect(JOURNAL_ROW_TAG_ESTIMATE).toBe(JOURNAL_ROW_ESTIMATE + label + space[2]);
     expect(journalRowEstimate(false)).toBe(JOURNAL_ROW_ESTIMATE);
     expect(journalRowEstimate(true)).toBe(JOURNAL_ROW_TAG_ESTIMATE);
-    expect(TREE_CARD_ESTIMATE).toBe(
-      title + body * 2 + small * 3 + space[2] * 5 + layout.cardPadding * 2 + space[3],
+  });
+});
+
+describe('sheetWords', () => {
+  it('keeps the newest few in server order and copes with a short journal', () => {
+    const rows = Array.from({ length: SHEET_WORD_COUNT + 3 }, (_, i) => ({ id: i }));
+    expect(sheetWords(rows).map((row) => row.id)).toEqual(
+      Array.from({ length: SHEET_WORD_COUNT }, (_, i) => i),
     );
+    expect(sheetWords(rows.slice(0, 2))).toEqual(rows.slice(0, 2));
+    expect(sheetWords([])).toEqual([]);
   });
 });

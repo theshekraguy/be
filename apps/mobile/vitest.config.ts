@@ -45,6 +45,8 @@ export default defineConfig({
         'src/home/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/forest/view.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/forest/scene/layout.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/forest/share/card.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/forest/share/capture.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/path/rows.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/mistakes/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/achievements/order.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },

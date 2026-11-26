@@ -12,7 +12,9 @@ import { FOREST_SCENE, palette } from '@boro/tokens';
 const SIZE = FOREST_SCENE.treeBaseSize;
 
 type SpriteKey =
-  `${TreeSpecies}-${0 | 1 | 2 | 3 | 4 | 5}` | 'seed' | 'layer-far' | 'layer-mid' | 'layer-near';
+  | `${TreeSpecies}-${0 | 1 | 2 | 3 | 4 | 5}`
+  | 'seed'
+  | `layer-${'far' | 'mid' | 'near'}-${number}x${number}`;
 
 const cache = new Map<SpriteKey, SkPicture>();
 
@@ -104,31 +106,35 @@ function recordSeed(): SkPicture {
   );
 }
 
-function recordLayer(kind: 'far' | 'mid' | 'near'): SkPicture {
-  const w = 240;
-  const h = FOREST_SCENE.height;
+/**
+ * A background layer recorded at the scene's own size, so it fills the screen
+ * without tiling. Shapes are fractions of the size; the real art replaces them.
+ */
+function recordLayer(kind: 'far' | 'mid' | 'near', w: number, h: number): SkPicture {
   return createPicture(
     (canvas) => {
       if (kind === 'far') {
         const silt = paint(palette.meghna[700]);
         silt.setAlphaf(0.55);
-        canvas.drawRect(Skia.XYWHRect(0, h * 0.55, w, h * 0.45), silt);
+        canvas.drawRect(Skia.XYWHRect(0, h * 0.7, w, h * 0.3), silt);
         const dune = paint(palette.meghna[600]);
         dune.setAlphaf(0.35);
-        canvas.drawOval(Skia.XYWHRect(-20, h * 0.62, 160, 80), dune);
-        canvas.drawOval(Skia.XYWHRect(100, h * 0.68, 180, 70), dune);
+        canvas.drawOval(Skia.XYWHRect(-w * 0.1, h * 0.72, w * 0.7, h * 0.16), dune);
+        canvas.drawOval(Skia.XYWHRect(w * 0.45, h * 0.76, w * 0.7, h * 0.14), dune);
       } else if (kind === 'mid') {
         const rock = paint(palette.meghna[500]);
         rock.setAlphaf(0.5);
-        canvas.drawOval(Skia.XYWHRect(20, h * 0.7, 48, 28), rock);
-        canvas.drawOval(Skia.XYWHRect(100, h * 0.74, 36, 22), rock);
-        canvas.drawOval(Skia.XYWHRect(170, h * 0.71, 52, 30), rock);
+        canvas.drawOval(Skia.XYWHRect(w * 0.06, h * 0.84, w * 0.16, h * 0.05), rock);
+        canvas.drawOval(Skia.XYWHRect(w * 0.42, h * 0.88, w * 0.12, h * 0.04), rock);
+        canvas.drawOval(Skia.XYWHRect(w * 0.74, h * 0.85, w * 0.18, h * 0.05), rock);
       } else {
         const weed = paint(palette.kelp[600]);
         weed.setAlphaf(0.45);
-        for (let i = 0; i < 6; i++) {
-          const x = 16 + i * 38;
-          canvas.drawRect(Skia.XYWHRect(x, h * 0.72, 5, h * 0.2), weed);
+        const blades = 9;
+        for (let i = 0; i < blades; i++) {
+          const x = (w * (i + 0.5)) / blades;
+          const tall = h * (0.06 + ((i * 7) % 5) * 0.012);
+          canvas.drawRect(Skia.XYWHRect(x, h - tall, 4, tall), weed);
         }
       }
     },
@@ -161,11 +167,18 @@ export function seedPicture(): SkPicture {
   return pic;
 }
 
-export function layerPicture(kind: 'far' | 'mid' | 'near'): SkPicture {
-  const key = `layer-${kind}` as SpriteKey;
+/** One cached Picture per layer and (rounded) scene size; a rotation records a new one. */
+export function layerPicture(
+  kind: 'far' | 'mid' | 'near',
+  width: number,
+  height: number,
+): SkPicture {
+  const w = Math.max(1, Math.round(width));
+  const h = Math.max(1, Math.round(height));
+  const key: SpriteKey = `layer-${kind}-${w}x${h}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
-  const pic = recordLayer(kind);
+  const pic = recordLayer(kind, w, h);
   cache.set(key, pic);
   return pic;
 }
