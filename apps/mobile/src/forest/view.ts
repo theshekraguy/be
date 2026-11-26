@@ -27,7 +27,6 @@ export const VIGOUR_THRIVING_AT = C.forest.vigourThrivingAt;
 const BODY_M = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 const BODY_S = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
 const LABEL_S = typography['label-s'].lineHeightBn ?? typography['label-s'].lineHeight;
-const TITLE_S = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
 
 /**
  * First-frame height of a journal row (lemma, gloss, the day), plus the gap
@@ -44,10 +43,6 @@ export const JOURNAL_ROW_TAG_ESTIMATE = JOURNAL_ROW_ESTIMATE + LABEL_S + space[2
 export function journalRowEstimate(forgotten: boolean): number {
   return forgotten ? JOURNAL_ROW_TAG_ESTIMATE : JOURNAL_ROW_ESTIMATE;
 }
-
-/** Same stand-in for a tree card: species, stage, count, dates, status, vigour. */
-export const TREE_CARD_ESTIMATE =
-  TITLE_S + BODY_M * 2 + BODY_S * 3 + space[2] * 5 + layout.cardPadding * 2 + space[3];
 
 const SPECIES_KEY = {
   hijol: 'forest.species.hijol',
@@ -169,6 +164,17 @@ export function treeSummary(model: TreeCardModel, copy: Translator): string {
     learnerCopy(copy, model.statusKey),
     learnerCopy(copy, model.vigourKey),
   ].join(', ');
+}
+
+/**
+ * How many words the tree sheet lists before "see all words" (P82): enough to
+ * remind, few enough that the sheet stays short on a small phone.
+ */
+export const SHEET_WORD_COUNT = 5;
+
+/** The newest words of a tree's journal, for the tree sheet. The server sends newest first. */
+export function sheetWords<T>(entries: readonly T[]): T[] {
+  return entries.slice(0, SHEET_WORD_COUNT);
 }
 
 /** Pages in fetch order. The server already ordered each page newest first. */

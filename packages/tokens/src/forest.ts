@@ -1,55 +1,67 @@
 /**
  * Underwater Forest scene numbers — `03 §7.7`, `04 §7`. Feature code reads these;
  * it never invents a spacing, particle cap or vigour floor of its own (R5).
+ *
+ * The scene fills the বন tab and fits every tree on screen: no pan, no zoom
+ * (founder direction 2026-11-26, `24 §5` P82). Sizes are fractions of the
+ * measured scene so one layout works on every phone.
  */
 
 export const FOREST_SCENE = {
-  /**
-   * Fixed height of the Skia block on the বন tab. Composed from the space scale
-   * so a literal px never lands in the screen.
-   */
-  height: 240,
-  /** Horizontal gap between tree centres, in world units (= px at zoom 1). */
-  treeSpacing: 120,
-  /** World padding before the first tree and after the last. */
-  edgePadding: 80,
-  /** Empty-forest world width so a lone seed still has room to pan a little. */
-  emptyWorldWidth: 320,
-  /** Sprite side length at stage 0 / within 0, before the growth scale. */
+  /** Sprite side length before any scale; the sprites are recorded at this size. */
   treeBaseSize: 64,
-  /** Hit circle radius as a fraction of the scaled sprite side. */
-  hitRadiusFactor: 0.55,
-  /** Baseline of the riverbed as a fraction of the scene height (from the top). */
-  bedY: 0.78,
-  /** Soft shaft over the active tree. */
-  lightShaftWidth: 72,
-  lightShaftOpacity: 0.28,
-  /** Parallax factors: far silt / mid rocks / near plants (`04 §7.3`). */
-  parallaxFar: 0.25,
-  parallaxMid: 0.55,
-  parallaxNear: 1,
+  /** A full-grown tree in the front row stands this fraction of the scene height. */
+  frontTreeHeight: 0.5,
+  /** Centre-to-centre gap in a row, as a fraction of a full-grown tree's width. */
+  treeSpacing: 0.65,
+  /** Each row further back is this much smaller … */
+  rowDepthScale: 0.78,
+  /** … and its riverbed sits this fraction of the scene height higher. */
+  rowRise: 0.08,
+  /** Tree counts that still fit in one row, then two. Past the last, three rows. */
+  rowBreaks: [3, 8],
+  /** Front-row riverbed, as a fraction of the scene height from the top. */
+  bedY: 0.86,
+  /** The soft shaft over the growing tree: its top width as a fraction of that tree's width (it fans to twice that). */
+  lightShaftWidth: 0.6,
+  lightShaftOpacity: 0.2,
+  /** Light rays from the surface: centre x and width as fractions of the scene width. */
+  rays: [
+    { x: 0.18, width: 0.14 },
+    { x: 0.52, width: 0.22 },
+    { x: 0.84, width: 0.11 },
+  ],
+  /** How far a ray leans: its foot is this fraction of the scene width right of its top. */
+  rayLean: 0.12,
+  /** A ray's resting opacity and how far it breathes either side. */
+  rayOpacity: 0.08,
+  rayOpacityPulse: 0.05,
+  /** Breathing speed (radians per second, ≈ 10 s a breath) and the phase step between rays. */
+  rayBreathRadPerSecond: 0.6,
+  rayPhaseStep: 2.1,
+  /** Background layers: far silt and near plants in lite; mid rocks too in full (`04 §7.3`). */
   layersFull: 3,
   layersLite: 2,
-  /** Ambient bubbles — pooled once, never per frame (`04 §7.2`). */
-  particlesFull: 220,
-  particlesLite: 60,
+  /** Ambient bubbles — pooled once, never per frame (`04 §7.2`). Few and slow: calm, not busy. */
+  particlesFull: 70,
+  particlesLite: 24,
+  /** Rise speed in px per second: the minimum plus up to this range. */
+  bubbleSpeedMin: 6,
+  bubbleSpeedRange: 12,
+  /** Bubble radius in px: the minimum plus up to this range. */
+  bubbleRadiusMin: 1.2,
+  bubbleRadiusRange: 2.4,
+  /** Sideways wobble of a rising bubble, in px, and its opacity. */
+  bubbleWobble: 6,
+  bubbleOpacity: 0.22,
   /**
    * Vigour is visual only (I4): the engine's `VIGOUR_FULL` is full colour and its
    * `VIGOUR_FLOOR` keeps this much saturation (never 0 — the tree stays visible).
    */
   vigourSaturationAtFloor: 0.35,
-  /** Pinch range: 1 = normal; min is whole-forest fit (computed). */
-  zoomMax: 1,
-  /** Tree sway amplitude in world units; off in lite / reduced motion. */
-  swayAmplitude: 2.5,
-  /** Sway angular speed (radians per second) and per-world-unit phase, so trees do not sway in step. */
-  swayRadPerSecond: 1.1,
-  swayPhasePerUnit: 0.01,
-  /** Sideways wobble of a rising bubble, in world units, and its opacity. */
-  bubbleWobble: 6,
-  bubbleOpacity: 0.28,
-  /** Seed sprite size in the empty state. */
+  /** Seed sprite size and its scale in the empty forest. */
   seedSize: 36,
+  seedScale: 2,
 } as const;
 
 export type ForestSceneToken = typeof FOREST_SCENE;

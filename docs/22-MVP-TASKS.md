@@ -139,7 +139,7 @@ Goal: the thing that makes people come back.
 | **T-039** | Achievements — 20, generic badge frames, unlock toasts | T-035 | `03 GM-10` | M | 2 |
 | **T-040** | Rank insignia — 4 silhouettes + pips, `RankInsignia` at 3 sizes, derived not stored | T-002 | `04 §1.2.2`, `07 §4.7` | S | 1 |
 | **T-041** | **GP ledger + tree model** — `gp_events` append-only, daily cap 110, sub-caps, stage thresholds, wilt floor 40, word-journal insertion on maturity. **Property tests mandatory** | T-023,T-035 | `07 §13` | **L** | 4 |
-| **T-042** | **Forest Skia scene** — sprite atlases per stage, continuous within-stage growth, 3-layer parallax, pinch-zoom, `lite` mode, ≤ 350 draw calls | T-041 | `03 §7.7`, `04 §7` | **L** | 6 |
+| **T-042** | **Forest Skia scene** — sprite atlases per stage, continuous within-stage growth, 3-layer parallax, pinch-zoom, `lite` mode, ≤ 350 draw calls. *Since P82 (2026-11-26): full-screen, every tree on screen, still trees, calm ambience, tap → tree sheet; no pan / pinch / parallax.* | T-041 | `03 §7.7`, `04 §7` | **L** | 6 |
 | **T-043** | **Word Journal** — leaves on the tree, tap → word card, filters incl. "words I've forgotten", per-tree stats | T-042 | `03 §7.5` | M | 3 |
 | **T-044** | Forest share card — on-device render, FB-first sizes, real forest silhouette | T-042 | `04 §9`, `20 §3.4` | M | 3 |
 

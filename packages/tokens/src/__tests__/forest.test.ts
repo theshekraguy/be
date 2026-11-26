@@ -10,6 +10,16 @@ describe('FOREST_SCENE', () => {
     expect(FOREST_SCENE.layersFull).toBe(3);
   });
 
+  it('keeps every ray and fraction inside the scene', () => {
+    for (const ray of FOREST_SCENE.rays) {
+      expect(ray.x).toBeGreaterThan(0);
+      expect(ray.x).toBeLessThan(1);
+    }
+    expect(FOREST_SCENE.rayOpacity - FOREST_SCENE.rayOpacityPulse).toBeGreaterThanOrEqual(0);
+    expect(FOREST_SCENE.frontTreeHeight).toBeLessThan(FOREST_SCENE.bedY);
+    expect(FOREST_SCENE.rowDepthScale).toBeLessThan(1);
+  });
+
   it('keeps vigour visual: saturation at the floor above zero', () => {
     expect(FOREST_SCENE.vigourSaturationAtFloor).toBeGreaterThan(0);
     expect(FOREST_SCENE.vigourSaturationAtFloor).toBeLessThan(1);

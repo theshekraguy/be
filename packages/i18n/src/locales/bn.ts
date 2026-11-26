@@ -234,6 +234,8 @@ export const bn = {
   'forest.scene.a11y': '{{count}}টা গাছ। সক্রিয় গাছ ধাপ {{stage}}।',
   /** Canvas accessibility summary when there are no trees yet. */
   'forest.scene.a11yEmpty': 'বন খালি। আজ পড়া শুরু করলেই বীজ ফুটবে।',
+  /** The tree sheet's way into the whole journal (P82). TODO(copy). */
+  'forest.sheet.allWords': 'সব শব্দ দেখো',
   /** Share entry on the বন tab (`03 §7.8`). Hidden when there are no trees. */
   'forest.share': 'শেয়ার করো',
   /**

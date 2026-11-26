@@ -3,7 +3,7 @@ export {
   describeScene,
   drawCallsWithinBudget,
   estimateDrawCalls,
-  hitTestTree,
+  treeHitBox,
   treeSpriteScale,
   vigourSaturation,
 } from './layout';

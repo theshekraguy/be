@@ -201,6 +201,7 @@ export const en: Record<BnKey, string> = {
   'forest.scene.a11y': '{{count}} trees. Active tree at stage {{stage}}.',
   /** Canvas accessibility summary when there are no trees yet. TODO(copy). */
   'forest.scene.a11yEmpty': 'Empty forest. Start learning today and the seed will sprout.',
+  'forest.sheet.allWords': 'See all words',
   'forest.share': 'Share',
   /** TODO(copy): founder may retune the wording. */
   'forest.share.headlineBn': 'আমার পানির নিচের বনে {{count}}টি গাছ',
