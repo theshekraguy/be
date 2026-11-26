@@ -25,6 +25,12 @@ const TRACK_HEIGHT = spaceAt(4) - spaceAt(1);
 /** The fish rides on the water: wider than the track is tall, and clearly visible. */
 const FISH_SIZE = spaceAt(8);
 /**
+ * How far the run label rises as it appears. A number, not a `spaceAt` call, because
+ * the label style is a worklet on the UI thread and cannot call a plain JS function
+ * (Expo Go crashed on the founder's phone, 2026-11-26).
+ */
+const LABEL_RISE = spaceAt(3);
+/**
  * A full-bodied hilsa facing forward (right), drawn on a 40 × 24 grid. Its own
  * shape rather than the slender rank silhouette, which is a 4 px sliver at this
  * size. White with a dark outline so it reads on the empty track and on the fill.
@@ -113,7 +119,7 @@ export function RiverProgress({ progress, run = 0, testID }: RiverProgressProps)
     const x = Math.max(0, fill.value * width - FISH_SIZE);
     return {
       opacity: label.value,
-      transform: [{ translateX: x }, { translateY: (1 - label.value) * spaceAt(3) }],
+      transform: [{ translateX: x }, { translateY: (1 - label.value) * LABEL_RISE }],
     };
   }, [label, fill, width]);
 
