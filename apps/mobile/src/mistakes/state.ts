@@ -45,6 +45,18 @@ export function mistakeExpectedLine(expectedAnswer: string, copy: Translator): s
   return learnerCopy(copy, 'mistakes.correctAnswer', { answer: expectedAnswer });
 }
 
+/**
+ * The exercise prompt in the learner's UI language. `null` when the API sent
+ * none — the card then looks as it did before the prompt field existed.
+ */
+export function mistakePromptText(
+  prompt: { readonly bn: string; readonly en: string } | null,
+  locale: 'bn' | 'en',
+): string | null {
+  if (prompt === null) return null;
+  return prompt[locale];
+}
+
 /** The empty ledger. The count is the same constant the progress line uses. */
 export function mistakeEmptyCopy(copy: Translator): string {
   return learnerCopy(copy, 'mistakes.empty', { count: MISTAKE_LEDGER.resolveAfterCorrects });

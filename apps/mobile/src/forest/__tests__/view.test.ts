@@ -14,6 +14,7 @@ import {
   journalEntries,
   journalQueryKey,
   journalRowEstimate,
+  journalSpeciesKey,
   sheetWords,
   learnedLabel as learnedOf,
   maturedCountLabel as maturedOf,
@@ -228,6 +229,17 @@ describe('the journal', () => {
   it('shares the home query key and keys a journal by its tree', () => {
     expect(FOREST_QUERY_KEY).toEqual(['forest']);
     expect(journalQueryKey('tree-1')).toEqual(['forest', 'journal', 'tree-1']);
+  });
+
+  it('names the journal from the forest tree species, else null', () => {
+    const forest = {
+      trees: [tree({ id: 't-hijol', species: 'hijol' }), tree({ id: 't-bot', species: 'bot' })],
+    };
+    expect(journalSpeciesKey('t-hijol', forest)).toBe('forest.species.hijol');
+    expect(journalSpeciesKey('t-bot', forest)).toBe('forest.species.bot');
+    expect(journalSpeciesKey('missing', forest)).toBeNull();
+    expect(journalSpeciesKey('t-hijol', undefined)).toBeNull();
+    expect(journalSpeciesKey('t-hijol', { trees: [] })).toBeNull();
   });
 });
 

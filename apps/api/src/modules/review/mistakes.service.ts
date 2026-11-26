@@ -38,7 +38,7 @@ import {
   parseOwnResponse,
   toEngineCard,
 } from '../learn/learn.service.js';
-import { mistakeDisplay } from './mistake-display.js';
+import { mistakeDisplay, mistakePromptOf } from './mistake-display.js';
 
 /**
  * The Mistake Ledger, read side — ring 2. `03 RV-2`, `02 §8.2`.
@@ -70,6 +70,7 @@ export class MistakesService {
           errorPatternId: row.errorPatternId,
           // No reviewed error-pattern content exists in v0.1. Grouping waits.
           patternLabel: null,
+          prompt: mistakePromptOf(row.payload),
           givenAnswer: shown.givenAnswer,
           expectedAnswer: shown.expectedAnswer,
           occurredAt: row.lastAt,

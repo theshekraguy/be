@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mistakeDisplay } from '../modules/review/mistake-display.js';
+import { mistakeDisplay, mistakePromptOf } from '../modules/review/mistake-display.js';
 
 /** En dash, the separator the ledger uses between the two sides of a pair. */
 const DASH = '\u2013';
@@ -105,5 +105,19 @@ describe('mistakeDisplay', () => {
       givenAnswer: '',
       expectedAnswer: '',
     });
+  });
+});
+
+describe('mistakePromptOf', () => {
+  it('returns a bilingual prompt and null when the payload has none', () => {
+    expect(
+      mistakePromptOf({
+        prompt: { bn: 'ইলিশ মাছের ইংরেজি কোনটি?', en: 'Which English word means ইলিশ?' },
+      }),
+    ).toEqual({ bn: 'ইলিশ মাছের ইংরেজি কোনটি?', en: 'Which English word means ইলিশ?' });
+    expect(mistakePromptOf({ skillKey: 'vocabulary' })).toBeNull();
+    expect(mistakePromptOf(null)).toBeNull();
+    expect(mistakePromptOf({ prompt: { en: 'Which one?' } })).toBeNull();
+    expect(mistakePromptOf({ prompt: 'not-localised' })).toBeNull();
   });
 });

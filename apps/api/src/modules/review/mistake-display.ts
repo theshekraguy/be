@@ -1,3 +1,5 @@
+import { type LocalisedText, LocalisedText as LocalisedTextSchema } from '@boro/schemas';
+
 /**
  * Display strings for one ledger row (`03 RV-2`).
  *
@@ -21,6 +23,18 @@ export function mistakeDisplay(
     givenAnswer: renderAnswer(given, labels),
     expectedAnswer: renderAnswer(expected, labels),
   };
+}
+
+/**
+ * The exercise prompt on the payload, or `null` when missing or not bilingual.
+ * Never trust the jsonb shape — `LocalisedTextSchema.safeParse` is the gate.
+ */
+export function mistakePromptOf(payload: unknown): LocalisedText | null {
+  if (payload === null || typeof payload !== 'object' || !('prompt' in payload)) {
+    return null;
+  }
+  const parsed = LocalisedTextSchema.safeParse((payload as { prompt?: unknown }).prompt);
+  return parsed.success ? parsed.data : null;
 }
 
 function labelsOf(payload: unknown): Map<string, string> {

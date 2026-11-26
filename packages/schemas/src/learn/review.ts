@@ -94,6 +94,11 @@ export const Mistake = z.object({
   skillKey: SkillKey,
   errorPatternId: Uuid.nullable(),
   patternLabel: LocalisedText.nullable(),
+  /**
+   * The exercise prompt from the item payload. `null` when the payload has none
+   * or it fails `LocalisedText` — the card then omits the question line.
+   */
+  prompt: LocalisedText.nullable(),
   givenAnswer: z.string(),
   expectedAnswer: z.string(),
   occurredAt: IsoDateTime,

@@ -45,7 +45,7 @@ interface Skin {
  */
 const SKINS: Record<PathNodeStatus, Skin> = {
   complete: { fill: 'success/fill', icon: 'check', iconColor: 'text/on-brand' },
-  current: { fill: 'brand/fill', icon: null, iconColor: 'text/on-brand' },
+  current: { fill: 'brand/fill', icon: 'play', iconColor: 'text/on-brand' },
   locked: { fill: 'bg/surface-sunken', icon: 'lock', iconColor: 'text/tertiary' },
 };
 

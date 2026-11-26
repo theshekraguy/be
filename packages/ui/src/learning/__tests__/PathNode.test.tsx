@@ -44,7 +44,7 @@ describe('PathNode', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('paints the current lesson larger, in the brand fill, with Start beside it', () => {
+  it('paints the current lesson larger, in the brand fill, with a play and Start beside it', () => {
     const onPress = vi.fn();
     const { getByRole, getByText, container } = renderWithTheme(
       <PathNode status="current" title="বাজার" onPress={onPress} />,
@@ -53,7 +53,10 @@ describe('PathNode', () => {
     expect(getByText(bn['lesson.start'])).toBeTruthy();
     expect(disc(container).style.width).toBe(`${PATH_NODE_CURRENT_SIZE}px`);
     expect(disc(container).style.backgroundColor).toBe(rgb(semantic.light['brand/fill']));
-    expect(container.querySelector('path')).toBeNull();
+    expect(container.querySelector('path')?.getAttribute('d')).toBe(ICONS.play);
+    expect(container.querySelector('path')?.getAttribute('stroke')).toBe(
+      semantic.light['text/on-brand'],
+    );
     fireEvent.click(getByRole('button'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
@@ -112,6 +115,10 @@ describe('PathNode', () => {
 
     const current = renderWithTheme(<PathNode status="current" />, { appearance: 'dark' });
     expect(disc(current.container).style.backgroundColor).toBe(rgb(semantic.dark['brand/fill']));
+    expect(current.container.querySelector('path')?.getAttribute('d')).toBe(ICONS.play);
+    expect(current.container.querySelector('path')?.getAttribute('stroke')).toBe(
+      semantic.dark['text/on-brand'],
+    );
 
     const locked = renderWithTheme(<PathNode status="locked" />, {
       appearance: 'dark',

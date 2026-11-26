@@ -9,7 +9,7 @@ export default meta;
 
 type Story = StoryObj<typeof PathNode>;
 
-/** Complete, current and locked, in both themes and both locales. */
+/** Complete (check), current (play), and locked, in both themes and both locales. */
 export const States: Story = {
   render: () => (
     <Stack gap={7}>

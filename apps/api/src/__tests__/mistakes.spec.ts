@@ -223,6 +223,10 @@ describeDb('T-045b · mistake ledger reads', () => {
       skillKey: 'vocabulary',
       errorPatternId: null,
       patternLabel: null,
+      prompt: {
+        bn: 'ইলিশ মাছের ইংরেজি কোনটি?',
+        en: 'Which English word means ইলিশ?',
+      },
       givenAnswer: 'Prawn',
       expectedAnswer: 'Hilsa',
       consecutiveCorrects: 0,

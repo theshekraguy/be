@@ -149,6 +149,23 @@ export function treeCard(tree: ForestTreeInput, copy: Translator): TreeCardModel
   };
 }
 
+/**
+ * Species i18n key for a journal NavBar title from a cached `ForestResponse`.
+ * Missing forest or unknown tree → null so the screen can fall back to
+ * `forest.journal`.
+ */
+export function journalSpeciesKey(
+  treeId: string,
+  forest:
+    | { readonly trees: readonly { readonly id: string; readonly species: TreeSpecies }[] }
+    | undefined,
+): BnKey | null {
+  if (forest === undefined) return null;
+  const tree = forest.trees.find((row) => row.id === treeId);
+  if (tree === undefined) return null;
+  return SPECIES_KEY[tree.species];
+}
+
 /** One card per tree, in `ordinal` order. GP and the vigour number are not on it. */
 export function forestCards(trees: readonly ForestTreeInput[], copy: Translator): TreeCardModel[] {
   return treesByOrdinal(trees).map((tree) => treeCard(tree, copy));

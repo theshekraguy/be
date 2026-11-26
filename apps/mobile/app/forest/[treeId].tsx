@@ -1,16 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { FlashList } from '@shopify/flash-list';
-import { typography } from '@boro/tokens';
+import { layout, typography } from '@boro/tokens';
 import {
   Box,
   Button,
   Card,
+  HStack,
   NavBar,
-  Pressable,
-  Skeleton,
   Stack,
   Text,
   TextSkeleton,
@@ -20,12 +19,14 @@ import {
 } from '@boro/ui';
 import type { JournalEntry } from '@boro/schemas';
 import { apiConfig } from '../../src/api/config';
-import { getJournal } from '../../src/api/client';
+import { getForest, getJournal } from '../../src/api/client';
 import {
+  FOREST_QUERY_KEY,
   forgottenRows,
   journalEntries,
   journalQueryKey,
   journalRowEstimate,
+  journalSpeciesKey,
   learnedLabel,
   singleParam,
 } from '../../src/forest/view';
@@ -33,6 +34,7 @@ import { sectionPending, sectionView } from '../../src/home/state';
 import { isNetworkFailure } from '../../src/net/connectivity';
 import { reviewErrorKey } from '../../src/review/session';
 
+const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 const SMALL_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
 
@@ -55,6 +57,12 @@ export default function JournalScreen(): React.ReactElement {
   const router = useRouter();
   const params = useLocalSearchParams<{ treeId: string | string[] }>();
   const treeId = singleParam(params.treeId);
+  // Same cache entry as the বন tab — no new endpoint; species for the NavBar.
+  const forest = useQuery({
+    queryKey: FOREST_QUERY_KEY,
+    queryFn: () => getForest(apiConfig()),
+    retry: 1,
+  });
   const journal = useInfiniteQuery({
     queryKey: journalQueryKey(treeId ?? ''),
     queryFn: ({ pageParam }) => {
@@ -75,9 +83,10 @@ export default function JournalScreen(): React.ReactElement {
     }, [refetch, treeId]),
   );
 
+  const speciesKey = treeId === null ? null : journalSpeciesKey(treeId, forest.data);
   const nav = (
     <NavBar
-      title={t('forest.journal')}
+      title={speciesKey !== null ? t(speciesKey) : t('forest.journal')}
       onBack={() => router.back()}
       backLabel={t('nav.back')}
       testID="journal-nav"
@@ -159,9 +168,6 @@ function JournalList({
 }): React.ReactElement {
   const theme = useTheme();
   const [onlyForgotten, setOnlyForgotten] = useState(false);
-  const onToggle = useCallback(() => {
-    setOnlyForgotten((value) => !value);
-  }, []);
   const rows = useMemo(
     () => forgottenRows(journalEntries(pages), onlyForgotten),
     [pages, onlyForgotten],
@@ -177,7 +183,7 @@ function JournalList({
   return (
     <Box padding={5} style={{ flex: 1 }}>
       <Stack gap={7} style={{ flex: 1 }}>
-        <ForgottenToggle on={onlyForgotten} onToggle={onToggle} />
+        <ForgottenToggle on={onlyForgotten} onChange={setOnlyForgotten} />
         {/* FlashList 2 has no `estimatedItemSize`. The row `minHeight` is that size. */}
         <FlashList
           data={rows}
@@ -239,34 +245,33 @@ function JournalRow({ entry }: { readonly entry: JournalEntry }): React.ReactEle
   );
 }
 
+/** Same row shape as settings: label left, Switch right (`settings.tsx` SwitchRow). */
 function ForgottenToggle({
   on,
-  onToggle,
+  onChange,
 }: {
   readonly on: boolean;
-  readonly onToggle: () => void;
+  readonly onChange: (value: boolean) => void;
 }): React.ReactElement {
+  const theme = useTheme();
   const { t } = useLocale();
+  const title = t('forest.onlyForgotten');
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={t('forest.onlyForgotten')}
-      accessibilityState={{ checked: on }}
-      onPress={onToggle}
-      style={{ alignSelf: 'stretch' }}
-    >
-      <Box
-        paddingX={4}
-        paddingY={2}
-        borderRadius="pill"
-        borderColor={on ? 'brand/text' : 'border/strong'}
-        background={on ? 'bg/surface-sunken' : 'bg/surface'}
-      >
-        <Text token="body-s" color={on ? 'brand/text' : 'text/secondary'}>
-          {t('forest.onlyForgotten')}
-        </Text>
-      </Box>
-    </Pressable>
+    <HStack gap={3} align="center" style={{ minHeight: layout.minTouchTarget }}>
+      <Stack grow>
+        <Text token="title-s">{title}</Text>
+      </Stack>
+      <Switch
+        value={on}
+        onValueChange={onChange}
+        accessibilityLabel={title}
+        trackColor={{
+          false: theme.colors['border/strong'],
+          true: theme.colors['brand/fill'],
+        }}
+        thumbColor={theme.colors['bg/surface']}
+      />
+    </HStack>
   );
 }
 
@@ -329,7 +334,7 @@ function JournalSkeleton(): React.ReactElement {
   return (
     <Box padding={5}>
       <Stack gap={7}>
-        <Skeleton width="100%" height={spaceAt(8)} borderRadius="pill" />
+        <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
         <Stack gap={3}>
           <RowSkeleton />
           <RowSkeleton />

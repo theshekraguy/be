@@ -10,6 +10,7 @@ import {
 } from '../learn/session.js';
 import {
   GradeCardResponse,
+  Mistake,
   MistakeAnswerResponse,
   ReviewQueueQuery,
   SrsCard,
@@ -85,6 +86,36 @@ describe('lesson session requests', () => {
       { kind: 'skipped' },
     ];
     for (const s of shapes) expect(SubmittedAnswer.safeParse(s).success, s.kind).toBe(true);
+  });
+});
+
+describe('Mistake.prompt', () => {
+  const row = {
+    id: UUID,
+    exerciseId: UUID,
+    skillKey: 'vocabulary' as const,
+    errorPatternId: null,
+    patternLabel: null,
+    givenAnswer: 'Prawn',
+    expectedAnswer: 'Hilsa',
+    occurredAt: NOW,
+    consecutiveCorrects: 0,
+    resolvedAt: null,
+  };
+
+  it('accepts null and a bilingual prompt', () => {
+    expect(Mistake.parse({ ...row, prompt: null }).prompt).toBeNull();
+    expect(
+      Mistake.parse({
+        ...row,
+        prompt: { bn: 'ইলিশ মাছের ইংরেজি কোনটি?', en: 'Which English word means ইলিশ?' },
+      }).prompt,
+    ).toEqual({ bn: 'ইলিশ মাছের ইংরেজি কোনটি?', en: 'Which English word means ইলিশ?' });
+  });
+
+  it('rejects a one-language prompt', () => {
+    expect(Mistake.safeParse({ ...row, prompt: { en: 'Which one?' } }).success).toBe(false);
+    expect(Mistake.safeParse({ ...row, prompt: { bn: 'কোনটি?' } }).success).toBe(false);
   });
 });
 
