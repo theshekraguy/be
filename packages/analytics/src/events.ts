@@ -154,6 +154,17 @@ export const EVENTS = {
     wordCount: z.number().int().min(0),
   }),
   'forest.journal_opened': z.object({ wordCount: z.number().int().min(0) }),
+  /** Preview sheet opened from the বন tab (`03 §7.8`, `04 §9`). */
+  'forest.share_card_opened': z.object({ trees: z.number().int().min(0) }),
+  /**
+   * Share sheet closed after a capture (`20` SO-9). On Android,
+   * `Sharing.shareAsync` resolves the same way for a real share and a dismiss,
+   * so this counts sheet close — not a confirmed post (P78).
+   */
+  'forest.share_card_shared': z.object({
+    trees: z.number().int().min(0),
+    language: z.enum(['bn', 'en']),
+  }),
 
   // ── vocabulary lab (`03 LB-3`, AQ29) ─────────────────────────────────────────
   'vocab.pack_opened': z.object({

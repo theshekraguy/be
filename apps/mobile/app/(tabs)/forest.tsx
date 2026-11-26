@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Link, useFocusEffect, useScrollToTop, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import {
   Box,
   Button,
   Card,
+  HStack,
   Pressable,
   Stack,
   Text,
@@ -19,7 +20,7 @@ import {
 } from '@boro/ui';
 import type { ForestResponse } from '@boro/schemas';
 import { apiConfig } from '../../src/api/config';
-import { getForest } from '../../src/api/client';
+import { getForest, getProgress } from '../../src/api/client';
 import { ForestScene, ForestSceneSkeleton } from '../../src/forest/scene';
 import {
   FOREST_QUERY_KEY,
@@ -30,6 +31,8 @@ import {
   treeSummary,
   type TreeCardModel,
 } from '../../src/forest/view';
+import { canShareForest } from '../../src/forest/share/card';
+import { ShareSheet, emitShareCardOpened } from '../../src/forest/share/ShareSheet';
 import { sectionPending, sectionView } from '../../src/home/state';
 import { isNetworkFailure } from '../../src/net/connectivity';
 import { reviewErrorKey } from '../../src/review/session';
@@ -43,9 +46,8 @@ const SMALL_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lin
  * sits as a fixed-height block under the TopBar; the tree list scrolls below.
  * Home opens this from the tree widget.
  *
- * Read-only, so there is no outbox entry (I2). The same `['forest']` query as
- * home. Vigour on a card is a word, never a number (I4). Offline is the app's
- * one banner (`04 §6.11`).
+ * Share card (`03 §7.8`, T-044) is local capture — no outbox entry. Read-only
+ * forest data also needs none (I2). Offline is the app's one banner (`04 §6.11`).
  */
 export default function ForestScreen(): React.ReactElement {
   const { t } = useLocale();
@@ -103,6 +105,20 @@ function ForestList({ data }: { readonly data: ForestResponse }): React.ReactEle
   const listRef = useRef<FlashListRef<TreeCardModel>>(null);
   useScrollToTop(listRef);
 
+  const [shareOpen, setShareOpen] = useState(false);
+  const tzOffsetMinutes = -new Date().getTimezoneOffset();
+  const progress = useQuery({
+    queryKey: ['me', 'progress', tzOffsetMinutes],
+    queryFn: () => getProgress(apiConfig(), tzOffsetMinutes),
+    retry: 1,
+  });
+
+  const openShare = useCallback(() => {
+    if (!canShareForest(data)) return;
+    emitShareCardOpened(data.trees.length);
+    setShareOpen(true);
+  }, [data]);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
       <ForestScene forest={data} />
@@ -111,10 +127,23 @@ function ForestList({ data }: { readonly data: ForestResponse }): React.ReactEle
         data={cards}
         renderItem={renderTree}
         keyExtractor={treeKey}
-        ListHeaderComponent={<ForestHeader score={score} words={words} />}
+        ListHeaderComponent={
+          <ForestHeader
+            score={score}
+            words={words}
+            showShare={canShareForest(data)}
+            onShare={openShare}
+          />
+        }
         ListEmptyComponent={EmptyForest}
         ListFooterComponent={ListEndGap}
         style={{ flex: 1 }}
+      />
+      <ShareSheet
+        visible={shareOpen}
+        forest={data}
+        progress={progress.data}
+        onClose={() => setShareOpen(false)}
       />
     </View>
   );
@@ -131,14 +160,30 @@ function renderTree({ item }: { readonly item: TreeCardModel }): React.ReactElem
 function ForestHeader({
   score,
   words,
+  showShare,
+  onShare,
 }: {
   readonly score: string;
   readonly words: string;
+  readonly showShare: boolean;
+  readonly onShare: () => void;
 }): React.ReactElement {
+  const { t } = useLocale();
   return (
     <Box paddingX={5} style={{ paddingTop: spaceAt(4), paddingBottom: spaceAt(4) }}>
       <Stack gap={3}>
-        <Text token="body-m">{score}</Text>
+        <HStack gap={3} align="center" justify="space-between">
+          <Text token="body-m">{score}</Text>
+          {showShare ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              label={t('forest.share')}
+              onPress={onShare}
+              testID="forest-share-open"
+            />
+          ) : null}
+        </HStack>
         <Text token="body-m">{words}</Text>
       </Stack>
     </Box>

@@ -234,6 +234,38 @@ export const bn = {
   'forest.scene.a11y': '{{count}}টা গাছ। সক্রিয় গাছ ধাপ {{stage}}।',
   /** Canvas accessibility summary when there are no trees yet. */
   'forest.scene.a11yEmpty': 'বন খালি। আজ পড়া শুরু করলেই বীজ ফুটবে।',
+  /** Share entry on the বন tab (`03 §7.8`). Hidden when there are no trees. */
+  'forest.share': 'শেয়ার করো',
+  /**
+   * Share-card Bangla headline (`04 §9`). `{{count}}` is the tree count.
+   * TODO(copy): founder may retune the wording.
+   */
+  'forest.share.headlineBn': 'আমার পানির নিচের বনে {{count}}টি গাছ',
+  /**
+   * Share-card English headline (used when the sheet language toggle is EN).
+   * Singular/plural like `review.dueDay` / `dueDays`. TODO(copy).
+   */
+  'forest.share.headlineEnOne': '{{count}} tree in my underwater forest',
+  'forest.share.headlineEn': '{{count}} trees in my underwater forest',
+  /** Matured-words label on the card when the toggle is Bangla. TODO(copy). */
+  'forest.share.wordsLabelBn': 'শব্দ শিখেছি',
+  /** Matured-words label on the card when the toggle is English. TODO(copy). */
+  'forest.share.wordsLabelEn': 'words learned',
+  /** Wordmark stand-in until the custom display face lands (DQ1). */
+  'forest.share.wordmark': 'বড় ইলিশ',
+  /** Marketing domain under the wordmark (`04 §9`). */
+  'forest.share.domain': 'boroeilish.com',
+  /** Language toggle — Bangla side. */
+  'forest.share.langBn': 'বাংলা',
+  /** Language toggle — English side. */
+  'forest.share.langEn': 'English',
+  /**
+   * Calm inline failure after capture or share fails. Dismissal is not an error.
+   * TODO(copy).
+   */
+  'forest.share.fail': 'শেয়ার করা যায়নি। আবার চেষ্টা করো',
+  /** Screen-reader name for the scaled preview in the sheet. */
+  'forest.share.previewA11y': 'শেয়ার কার্ডের প্রিভিউ',
 
   // ── review ──────────────────────────────────────────────────────────────────
   /** `07 §2.6`: show today's capped set, never the full backlog. */
