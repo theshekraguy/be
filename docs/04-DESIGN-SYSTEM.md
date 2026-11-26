@@ -820,6 +820,9 @@ gold rewards so celebrations still feel warm.
 | Sound design (≤ 14 SFX) | Contractor | 48 kHz AAC, ≤ 40 KB each | `packages/assets/sfx` |
 | Token export | Automated | `pnpm tokens:build` → CSS vars, RN object, Figma JSON, Tailwind preset | CI |
 
+**Prompts, free tools and the artist brief for the mascots, badges, app icon and SFX:**
+`25-ASSET-PROMPTS.md`.
+
 **Handoff rule:** a design is "done" when its tokens exist in `packages/tokens`, its component exists in
 `packages/ui` with a Storybook story, and its contrast pairs are in the CI matrix. A Figma file alone is
 not a deliverable.
@@ -835,6 +838,7 @@ not a deliverable.
 | DQ3 | Is `teal.600` distinctive enough against Duolingo green at app-icon scale? Test icon recognition at 48 px against a tray of competitor icons. |
 | DQ5 | The race zone is the brand's only loud register (`§2.1`). Does daylight-surface teal with sun glitter sit coherently beside the dark Deep zone, or read as a different app? Mock both side by side before building `RaceCanvas`. |
 | DQ6 | Join-code glyphs: Crockford base32 already drops I/L/O/U. Should `JoinCodeDisplay` also use a numeral style that visually separates 0/O and 1/I? A mistyped code is a lost player. |
+| DQ7 | Mascots, rickshaw badges and the app icon: commission people for the finals (Ilu and the 12+ badges, as `§1.3` says), or ship AI-assisted art for v0.1? AI-made art is weakly protectable and every tool's free-tier terms differ. Prompts, tools and the artist brief: `25-ASSET-PROMPTS.md`. |
 | DQ4 | Ambient forest audio: ship at launch, or does it risk feeling cheap without proper sound design? Recommendation: ship silent, add in v1.5 with a real sound designer. |
 
 ### 11.1 Raised by the contrast gate (`pnpm tokens:contrast`, 2026-11-10)
