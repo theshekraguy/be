@@ -31,3 +31,74 @@ export const MVP_BD_SIZE = 400;
  * 400 cap cuts. The other packs follow in number order.
  */
 export const PRIORITY_PACKS: readonly string[] = ['01', '02', '18'];
+
+/**
+ * `07-generate-ex` (`09 §5`). Bump on ANY change to what a generator emits for the same
+ * input; every generated row records it, like `PROMPT_VERSION` does for enrichment.
+ */
+export const GENERATOR_VERSION = 'generate-v1';
+
+/**
+ * Namespace for the name-based (RFC 9562 v5) ids the generator mints. A fixed value, so
+ * the same slug always gives the same exercise, sense and mnemonic id, and `09-load` can
+ * upsert on them. Never change it: every id in `data/final/` would change with it.
+ */
+export const CONTENT_ID_NAMESPACE = '3f0c8c52-6b8e-4f43-9a51-0d4b7d1e2a6c';
+
+/** `09 §5.1`: a distractor's frequency rank is within ±25% of the answer's. */
+export const DISTRACTOR_FREQUENCY_TOLERANCE = 0.25;
+
+/** `09 §5`: `mcq_text` is "1 correct + 3 distractors"; `fill_blank` chips use the same count. */
+export const MCQ_DISTRACTOR_COUNT = 3;
+
+/** `09 §5`: `match_pairs` is "5 pairs from the same pack". */
+export const MATCH_PAIRS_COUNT = 5;
+
+/** `packages/schemas` `TapBuildExercise.tiles`: 2–14 tiles. */
+export const TAP_BUILD_MIN_TILES = 2;
+export const TAP_BUILD_MAX_TILES = 14;
+
+/** `07 §3.2`: `tap_build` allows up to 3 alternate orders. */
+export const TAP_BUILD_MAX_ALTERNATES = 3;
+
+/** `packages/schemas` `ExerciseAnswerKey.alternates`: at most 16. */
+export const ANSWER_KEY_MAX_ALTERNATES = 16;
+
+/** The gap marker `FillBlankExercise.template` requires, also used to mask a mnemonic. */
+export const BLANK = '___';
+
+/**
+ * `09 §5.2` spot-check rates. `tap_build`, `type_translate_en` and `mnemonic_recall` are
+ * not in that table; until the founder sets them they get the conservative 100%
+ * (P-row, `09 §11` NQ7). TODO(spec): the three unlisted rates.
+ */
+export const SPOT_CHECK_RATE = {
+  mcq_text: 0.05,
+  mcq_audio: 0.05,
+  match_pairs: 0.05,
+  dictation: 0.05,
+  fill_blank: 0.1,
+  word_form: 0.1,
+  error_correct: 1,
+  tap_build: 1,
+  type_translate_en: 1,
+  mnemonic_recall: 1,
+} as const;
+
+/**
+ * Which Skill Lab each type feeds — `20 §6.1`, the first lab listed for the type.
+ * `20 §6.1` says `type_translate_en` feeds "production", which is not a lab; `02 §5.2`
+ * lists grammar and vocab, and a gloss-to-word item is vocabulary.
+ */
+export const EXERCISE_SKILL = {
+  mcq_text: 'vocabulary',
+  mcq_audio: 'listening',
+  match_pairs: 'vocabulary',
+  tap_build: 'grammar',
+  type_translate_en: 'vocabulary',
+  fill_blank: 'grammar',
+  word_form: 'grammar',
+  dictation: 'listening',
+  error_correct: 'grammar',
+  mnemonic_recall: 'vocabulary',
+} as const;
