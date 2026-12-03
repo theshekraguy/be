@@ -1,5 +1,8 @@
 # Multi-agent workflow — Claude Code supervises, Cursor Agent (Grok) implements
 
+> **Opt-in since 2026-12-04.** Claude implements tasks itself by default. This Cursor loop runs only
+> when the founder types `/supervise cursor` (see `.claude/skills/supervise/SKILL.md`).
+
 ```
  you ──► Claude Code (supervisor)                       Cursor Agent CLI (worker, Grok)
           │ picks task from GitHub issues / Notion board
