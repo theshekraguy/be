@@ -5,6 +5,7 @@ import {
   SyncBatchResponse,
   SyncQuestClaimPayload,
   SyncReviewGradePayload,
+  SyncSessionCreatePayload,
   SyncSessionAnswerPayload,
   SyncSessionCompletePayload,
   type OutboxEntry,
@@ -77,8 +78,14 @@ export class SyncService {
     private readonly auth: AuthService,
     private readonly clock: Clock,
   ) {
-    // `session.create`, `word.capture` and `note.upsert` are not replayable yet (AQ31).
+    // `word.capture` and `note.upsert` are not replayable yet (AQ31).
     this.routes = {
+      // T-032c: no online twin, so its idempotency scope is a sync-only path.
+      'session.create': route(
+        SyncSessionCreatePayload,
+        (p) => `/v1/sync/lesson-sessions/${p.sessionId}`,
+        (l, p, key) => learn.createOfflineSession(l.userId, p.sessionId, p.body, key),
+      ),
       'session.answer': route(
         SyncSessionAnswerPayload,
         (p) => `/v1/learn/lesson-sessions/${p.sessionId}/answers`,

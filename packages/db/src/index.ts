@@ -50,6 +50,8 @@ export {
   listExercisesByIds,
   listSessionRatings,
   createLessonSession,
+  findLessonVersion,
+  insertOfflineSession,
   findCardIdsForSenses,
   findSessionByIdempotencyKey,
   findLiveLesson,

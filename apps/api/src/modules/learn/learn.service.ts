@@ -57,6 +57,8 @@ import {
   type Exercise,
   type QueueItem,
   type SubmitAnswerRequest,
+  OfflineSessionCreated,
+  type OfflineSessionCreate,
 } from '@boro/schemas';
 import {
   bumpSessionCounters,
@@ -65,6 +67,8 @@ import {
   findCardIdsForSenses,
   findSessionByIdempotencyKey,
   createLessonSession,
+  findLessonVersion,
+  insertOfflineSession,
   ensureHeartsState,
   findLiveLesson,
   findOpenSession,
@@ -179,6 +183,64 @@ export class LearnService {
       hearts: hearts.dto,
       srsInjected,
       expiresAt: new Date(nowMs + SESSION_TTL_MS).toISOString(),
+    });
+  }
+
+  /**
+   * A session the device started offline from a downloaded pack, replayed through
+   * `POST /v1/sync/batch` (T-032c, AQ31 (8)). The device chose the id, so the answers
+   * it queued after it can name it.
+   *
+   * `05 §8.3`: progress is never rejected for content drift, so ANY published version
+   * of the lesson is accepted — but only with exactly that version's items, in order.
+   * The server still decides what a session may contain (I8); it just checks the
+   * device's copy of it instead of building a fresh queue.
+   */
+  async createOfflineSession(
+    userId: string,
+    sessionId: string,
+    req: OfflineSessionCreate,
+    idempotencyKey: string,
+  ): Promise<OfflineSessionCreated> {
+    const version = await findLessonVersion(this.db, req.lessonId, req.lessonVersionId);
+    if (version === null) {
+      throw new NotFoundError('LESSON_NOT_FOUND', {
+        meta: { lessonId: req.lessonId, lessonVersionId: req.lessonVersionId },
+      });
+    }
+    const snapshotIds = snapshotItemIds(version.payload);
+    if (snapshotIds.join() !== req.itemIds.join()) {
+      throw new AppError('VALIDATION_FAILED', {
+        detail: 'itemIds are not the items of this lesson version',
+        meta: { lessonVersionId: req.lessonVersionId },
+      });
+    }
+
+    const session = await insertOfflineSession(this.db, {
+      id: sessionId,
+      userId,
+      lessonId: req.lessonId,
+      lessonVersion: version.version,
+      mode: 'normal',
+      itemCount: snapshotIds.length,
+      // Offline, the device plays the pack alone: no due reviews are mixed in.
+      srsInjected: 0,
+      itemIds: snapshotIds,
+      startedAt: req.clientStartedAt,
+      clientTzOffsetMinutes: req.tzOffsetMinutes,
+      idempotencyKey,
+    });
+    // The id is another learner's: refuse it, and say nothing about whose.
+    if (session === null || session.lessonId !== req.lessonId) {
+      throw new AppError('VALIDATION_FAILED', {
+        detail: 'sessionId is already in use',
+        meta: { sessionId },
+      });
+    }
+    return parseOwnResponse(OfflineSessionCreated, {
+      sessionId: session.id,
+      lessonVersion: version.version,
+      itemCount: snapshotIds.length,
     });
   }
 
@@ -1102,4 +1164,10 @@ export function toEngineCard(row: CardRow): Card {
     learningSteps: row.learningSteps,
     maturedAt: row.maturedAt !== null ? Date.parse(row.maturedAt) : null,
   };
+}
+
+/** A lesson version's exercise ids, in the order its snapshot froze them (the pack's). */
+function snapshotItemIds(payload: unknown): string[] {
+  const exercises = (payload as { exercises?: readonly { id?: unknown }[] } | null)?.exercises;
+  return (exercises ?? []).flatMap((e) => (typeof e.id === 'string' ? [e.id] : []));
 }

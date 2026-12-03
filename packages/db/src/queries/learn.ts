@@ -9,7 +9,7 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
-import { exercises, lessons, units } from '../schema/curriculum.js';
+import { exercises, lessonVersions, lessons, units } from '../schema/curriculum.js';
 import { heartsState } from '../schema/gamification.js';
 import { lessonSessions, srsCards, srsReviews } from '../schema/learning.js';
 import { writeMistake, type MistakeWrite } from './mistakes.js';
@@ -177,6 +177,54 @@ export async function createLessonSession(db: Database, s: NewSession): Promise<
     throw new Error('lesson_sessions insert returned no row');
   }
   return row as SessionRow;
+}
+
+/**
+ * A session the device started offline, under the id the device chose (T-032c), so
+ * the answers it queued after it can name it. Idempotent by that id: a second insert
+ * returns this learner's existing row. Null when the id is another learner's — a
+ * collision, or a forged id; never theirs to reuse.
+ */
+export async function insertOfflineSession(
+  db: Database,
+  s: NewSession & { readonly id: string },
+): Promise<SessionRow | null> {
+  await db
+    .insert(lessonSessions)
+    .values({
+      id: s.id,
+      userId: s.userId,
+      lessonId: s.lessonId,
+      lessonVersion: s.lessonVersion,
+      mode: s.mode,
+      itemCount: s.itemCount,
+      srsInjected: s.srsInjected,
+      ...(s.itemIds !== undefined ? { itemIds: [...s.itemIds] } : {}),
+      startedAt: s.startedAt,
+      clientTzOffsetMinutes: s.clientTzOffsetMinutes,
+      ...(s.idempotencyKey !== undefined ? { idempotencyKey: s.idempotencyKey } : {}),
+    })
+    .onConflictDoNothing();
+  const [row] = await db
+    .select()
+    .from(lessonSessions)
+    .where(and(eq(lessonSessions.id, s.id), eq(lessonSessions.userId, s.userId)))
+    .limit(1);
+  return (row as SessionRow | undefined) ?? null;
+}
+
+/** A published version of a lesson: its number and frozen snapshot (`06` lesson_versions). */
+export async function findLessonVersion(
+  db: Database,
+  lessonId: string,
+  lessonVersionId: string,
+): Promise<{ readonly version: number; readonly payload: unknown } | null> {
+  const [row] = await db
+    .select({ version: lessonVersions.version, payload: lessonVersions.payload })
+    .from(lessonVersions)
+    .where(and(eq(lessonVersions.id, lessonVersionId), eq(lessonVersions.lessonId, lessonId)))
+    .limit(1);
+  return row ?? null;
 }
 
 /** The session a learner already created under this key, if any (`05 §4.3`). */
