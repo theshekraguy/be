@@ -3,12 +3,12 @@
  * takes as arguments. Screens call these; tests call `packSync.ts` with fakes.
  */
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
-import type { LessonPackContent } from '@boro/schemas';
+import type { LessonPackContent, LessonPackManifest } from '@boro/schemas';
 import { analytics } from '../analytics/analytics';
 import { getPackBody, getUnitPackManifest } from '../api/client';
 import { apiConfig } from '../api/config';
 import { offlineDb } from './db/client';
-import { sqlitePackStore } from './packStore';
+import { sqlitePackStore, type StoredPackMeta } from './packStore';
 import {
   openUnitPack,
   prunePacks,
@@ -46,4 +46,19 @@ export function readUnitPack(unitId: string): Promise<LessonPackContent | null> 
 
 export function pruneIdlePacks(): Promise<string[]> {
   return prunePacks(deps());
+}
+
+/** The manifest alone: what the size-before-download step shows (`03 PA-6`). */
+export function fetchPackManifest(unitId: string): Promise<LessonPackManifest> {
+  return deps().fetchManifest(unitId);
+}
+
+/** Every pack on the device, without bodies: the unit banners' "available offline". */
+export function listStoredPacks(): Promise<StoredPackMeta[]> {
+  return deps().store.list();
+}
+
+/** `03 PA-6`: a pinned pack is never auto-pruned. */
+export function setPackPinned(unitId: string, pinned: boolean): Promise<void> {
+  return deps().store.setPinned(unitId, pinned);
 }

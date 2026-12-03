@@ -40,6 +40,7 @@ import {
 } from '../../src/path/rows';
 import { reviewErrorKey } from '../../src/review/session';
 import { TRAIL_DOT, rowTrail } from '../../src/path/trail';
+import { UnitPackControl } from '../../src/offline/UnitPackControl';
 
 /** The faint fish in the corner of a unit banner. */
 const BANNER_FISH = spaceAt(12) + spaceAt(8);
@@ -302,6 +303,7 @@ function UnitHeader({ row }: { readonly row: UnitHeaderRow }): React.ReactElemen
           <Text token="body-s" color="text/secondary">
             {row.doneLabel}
           </Text>
+          <UnitPackControl unitId={row.unitId} heading={row.heading} />
         </Stack>
       </Box>
     </View>
