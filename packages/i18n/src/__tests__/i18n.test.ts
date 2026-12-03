@@ -53,6 +53,10 @@ describe('I1 — every learner-visible string exists in bn AND en', () => {
       'settings.language.en',
       // The total's name is the loanword (`01 §9`). Digits are applied at render.
       'report.xp',
+      // The lesson-complete stats: the same loanwords the Bangla forest and report
+      // lines use ('আজ {{gp}} GP'). Digits are applied at render.
+      'lesson.stat.gp',
+      'lesson.stat.xpValue',
       // Forest share card (`04 §9`): English lines live in both catalogues so the
       // card language toggle is independent of the UI locale.
       'forest.share.headlineEn',

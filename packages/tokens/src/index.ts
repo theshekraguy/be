@@ -33,7 +33,7 @@ export type { ForestSceneToken } from './forest.js';
 export { SHARE_CARD } from './shareCard.js';
 export type { ShareCardToken } from './shareCard.js';
 
-export { spring, duration, easing, moment, haptics } from './motion.js';
+export { spring, duration, easing, moment, entrance, haptics } from './motion.js';
 export type { SpringToken, DurationToken, HapticToken } from './motion.js';
 
 export { contrastRatio, relativeLuminance, WCAG } from './contrast/ratio.js';

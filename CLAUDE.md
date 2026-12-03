@@ -387,4 +387,5 @@ Every constant ............ docs/07 §14           Entitlements ................
 Content quality gates ..... docs/09 §4            Definition of Done ................ docs/22 §12
 Agent conventions, in full  docs/11               Mnemonic style guide .............. docs/13 §4.2
 What is built, and verified  docs/24              Decisions not in the docs .......... docs/24 §5
+Asset prompts + free tools . docs/25
 ```

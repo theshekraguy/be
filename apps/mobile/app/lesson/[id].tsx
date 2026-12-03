@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView } from 'react-native';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -10,6 +10,8 @@ import {
   ExerciseShell,
   HStack,
   Icon,
+  Mascot,
+  PopIn,
   Stack,
   Text,
   TextSkeleton,
@@ -18,6 +20,7 @@ import {
   useTheme,
 } from '@boro/ui';
 import { problemCodeKey } from '@boro/i18n';
+import { moment } from '@boro/tokens';
 import type {
   CompleteSessionRequest,
   CompleteSessionResponse,
@@ -43,6 +46,9 @@ import {
   type ToastQueue,
   type MappedUnlock,
 } from '../../src/achievements/unlocks';
+import { badgeArt } from '../../src/achievements/art';
+import { MASCOTS } from '../../src/mascots/art';
+import { playSfx } from '../../src/platform/sfx';
 import { apiConfig } from '../../src/api/config';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
 import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
@@ -73,11 +79,11 @@ import {
   feedbackKey,
   heartRowCount,
   nextStep,
-  stageChanged,
   type CheckpointView,
 } from '../../src/lesson/results';
 import { nextRun, shownRun } from '../../src/lesson/run';
 import { AnswerProblem } from '../../src/flow/AnswerProblem';
+import { Celebration } from '../../src/lesson/Celebration';
 import { QuitSheet, useQuitConfirmation } from '../../src/flow/quit';
 import { reviewErrorKey } from '../../src/review/session';
 
@@ -289,17 +295,7 @@ export default function LessonScreen(): React.ReactElement {
   }
 
   if (results !== undefined) {
-    return (
-      <ResultsFrame
-        overlay={
-          results.achievementsUnlocked.length > 0 ? (
-            <UnlockToasts ids={results.achievementsUnlocked} />
-          ) : null
-        }
-      >
-        <Results data={results} />
-      </ResultsFrame>
-    );
+    return <Results data={results} />;
   }
 
   if (stuck) {
@@ -416,13 +412,33 @@ function LessonFrame({ children }: { readonly children: React.ReactNode }): Reac
 }
 
 function LoadingCard(): React.ReactElement {
+  const { t } = useLocale();
+  // `04 §5.3`: past `loadingMascotAfterMs`, Chingri keeps the learner company. The
+  // skeleton stays: it is the layout, and Chingri is only company.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), moment.loadingMascotAfterMs);
+    return () => clearTimeout(id);
+  }, []);
   return (
-    <Card>
-      <Stack gap={4}>
-        <TextSkeleton lineHeight={28} lines={2} />
-        <TextSkeleton lineHeight={26} lines={4} gap={3} />
-      </Stack>
-    </Card>
+    <Stack gap={5}>
+      <Card>
+        <Stack gap={4}>
+          <TextSkeleton lineHeight={28} lines={2} />
+          <TextSkeleton lineHeight={26} lines={4} gap={3} />
+        </Stack>
+      </Card>
+      {slow ? (
+        <PopIn kind="rise">
+          <HStack gap={3} align="center" testID="lesson-loading-chingri">
+            <Mascot art={MASCOTS.chingri} size="sm" />
+            <Text token="body-m" color="text/secondary">
+              {t('loading.chingri')}
+            </Text>
+          </HStack>
+        </PopIn>
+      ) : null}
+    </Stack>
   );
 }
 
@@ -454,7 +470,7 @@ function AnswerFeedback({
   const dueLine = due !== undefined ? nextReviewLabel(due, Date.now(), copy) : null;
   const tone = graded.correct ? 'success/text' : 'danger/text';
   // Lives in the tinted action dock (`04 §6.9`) — no card of its own.
-  return (
+  const body = (
     <Stack gap={3}>
       <HStack gap={3} align="center">
         <Icon name={graded.correct ? 'check' : 'close'} size="lg" color={tone} />
@@ -472,6 +488,19 @@ function AnswerFeedback({
       ) : null}
       {onExplain !== null ? <ExplainButton onPress={onExplain} /> : null}
     </Stack>
+  );
+  if (graded.correct) return body;
+  // `04 §5.3` "Answer wrong": Chingri peeks in from the bottom-left. Chingri takes
+  // the blame for mistakes (`04 §1.2`), so the miss reads as shared, not scolded.
+  return (
+    <HStack gap={3} align="flex-end">
+      <PopIn kind="rise" testID="lesson-wrong-chingri">
+        <Mascot art={MASCOTS.chingri} size="sm" />
+      </PopIn>
+      <Stack gap={0} grow>
+        {body}
+      </Stack>
+    </HStack>
   );
 }
 
@@ -494,37 +523,21 @@ function Results({ data }: { readonly data: CompleteSessionResponse }): React.Re
   });
   const step = nextStep(data.nextSuggestion);
   const view = checkpointView(checkpoint, path.data ?? null, copy);
-  const tree = data.tree;
   return (
-    <Card>
-      <Stack gap={3}>
-        <Text token="title-m">{t('lesson.complete')}</Text>
-        {view !== null ? <CheckpointBlock view={view} /> : null}
-        <Text token="body-l">{t('lesson.xpEarned', { xp: data.xp.total })}</Text>
-        <Text token="body-l">{t('lesson.pearlsEarned', { count: data.pearls })}</Text>
-        <Text token="body-l">{t('streak.days', { count: data.streak.currentLength })}</Text>
-        {tree !== null ? (
-          <Text token="body-l">{t('lesson.gpEarned', { gp: tree.gpAwarded })}</Text>
-        ) : null}
-        {tree !== null && stageChanged(tree) ? (
-          <Stack gap={2}>
-            <Text token="body-l">{t('forest.stageUp')}</Text>
-            <Text token="body-m" color="text/secondary">
-              {t('a11y.treeStage', { stage: tree.stageAfter })}
-            </Text>
-          </Stack>
-        ) : null}
-        <Text token="body-m" color="text/secondary">
-          {t('lesson.dailyGoal', {
-            earned: data.dailyGoal.earnedXp,
-            target: data.dailyGoal.targetXp,
-          })}
-        </Text>
+    <Celebration
+      data={data}
+      overlay={
+        data.achievementsUnlocked.length > 0 ? (
+          <UnlockToasts ids={data.achievementsUnlocked} />
+        ) : null
+      }
+      extra={view !== null ? <CheckpointBlock view={view} /> : null}
+      action={
         <Link href={step.href as Href} asChild>
-          <Button variant="slab" size="lg" label={t(step.labelKey)} />
+          <Button variant="slab" size="lg" label={t(step.labelKey)} testID="results-next" />
         </Link>
-      </Stack>
-    </Card>
+      }
+    />
   );
 }
 
@@ -536,9 +549,13 @@ function Results({ data }: { readonly data: CompleteSessionResponse }): React.Re
 function CheckpointBlock({ view }: { readonly view: CheckpointView }): React.ReactElement {
   return (
     <Stack gap={3}>
-      <Text token="title-s" accessibilityRole="header">
-        {view.heading}
-      </Text>
+      {/* Kakra, the examiner, appears only for checkpoints and exams (`04 §1.2`). */}
+      <HStack gap={3} align="center">
+        <Mascot art={MASCOTS.kakra} size="sm" testID="checkpoint-kakra" />
+        <Text token="title-s" accessibilityRole="header">
+          {view.heading}
+        </Text>
+      </HStack>
       <Text token="body-l">{view.scoreLabel}</Text>
       <Text token="body-l">{view.outcome}</Text>
       {view.repairs.map((item) => (
@@ -592,31 +609,6 @@ function ProblemCard({
 }
 
 /**
- * The results scroll, with the unlock toast above it in document flow so it
- * stays at the top of the safe area (`04 §6` / Toast) without covering the
- * results card. `layout="flow"` collapses the strip when the queue is empty.
- */
-function ResultsFrame({
-  children,
-  overlay,
-}: {
-  readonly children: React.ReactNode;
-  readonly overlay: React.ReactNode;
-}): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-      {overlay}
-      <ScrollView style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-        <Box padding={5}>
-          <Stack gap={7}>{children}</Stack>
-        </Box>
-      </ScrollView>
-    </View>
-  );
-}
-
-/**
  * One toast per id in `achievementsUnlocked`, in that order. The ids are not
  * keys (GQ22), so this reads the achievements catalogue and skips an id it
  * cannot name. A failed read shows no toast — the results card stands on its
@@ -652,6 +644,11 @@ function UnlockToasts({ ids }: { readonly ids: readonly string[] }): React.React
 
   const { t } = useLocale();
   const current = queue.current;
+  const currentId = current?.id ?? null;
+  // `25 §5` #9: each unlock toast arrives with the achievement flourish.
+  useEffect(() => {
+    if (currentId !== null) playSfx('achievement');
+  }, [currentId]);
   if (current === null) return null;
   const title = t(current.titleKey);
   return (
@@ -668,6 +665,7 @@ function UnlockToasts({ ids }: { readonly ids: readonly string[] }): React.React
           locked={false}
           size="sm"
           accessibilityLabel={title}
+          art={badgeArt(current.key, current.tier)}
         />
         <Stack gap={1} grow>
           <Text token="label-m">{t('achievement.unlocked')}</Text>

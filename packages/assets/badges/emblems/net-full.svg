@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="জাল ভরা — net full">
+<title>জাল ভরা — net full</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M85 130Q256 80 427 130L390 370Q256 435 122 370Z" fill="#f2bd3f"/>
+<path d="M85 130L427 130M122 370Q256 435 390 370" fill="none" stroke-width="16"/>
+<path d="M105 175L398 350M155 125L365 390M220 105L300 410M407 175L114 350M357 125L147 390M292 105L212 410" fill="none" stroke="#087f91" stroke-width="7"/>
+<path d="M110 230L395 230M120 290L385 290M137 340L375 340" fill="none" stroke="#e84b35" stroke-width="6"/>
+<path d="M125 218Q180 175 230 210L260 190L252 230L263 265Q190 282 125 245L105 265L112 225L105 200Z" fill="#f2bd3f"/>
+<circle cx="151" cy="222" r="6" fill="#171313" stroke="none"/>
+<path d="M250 286Q310 236 365 270L400 250L390 290L402 325Q320 350 250 310L225 330L232 290L225 265Z" fill="#e66b83"/>
+<circle cx="278" cy="283" r="6" fill="#171313" stroke="none"/>
+<path d="M185 330Q225 300 265 325L285 310L280 340L290 365Q230 380 185 350L165 365L170 335L165 315Z" fill="#397fb4"/>
+<circle cx="205" cy="333" r="5" fill="#171313" stroke="none"/>
+<path d="M210 195l7-12 7 12-7 12ZM333 250l7-12 7 12-7 12ZM248 315l6-10 6 10-6 10Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

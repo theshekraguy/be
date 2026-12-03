@@ -58,6 +58,19 @@ const SKINS: Record<ButtonVariant, Skin> = {
   slab: { fill: 'brand/fill', text: 'text/on-brand', border: null, edge: 'brand/fill-hover' },
 };
 
+/**
+ * A disabled slab is not a faded teal one: at half opacity its lip shows
+ * through and it still reads as "press me" (found in the 2026-11-26 design
+ * pass). It turns grey instead — sunken face, muted label, a grey lip — the way
+ * an unanswered lesson's check button should look.
+ */
+const SLAB_DISABLED: Skin = {
+  fill: 'bg/surface-sunken',
+  text: 'text/tertiary',
+  border: null,
+  edge: 'border/strong',
+};
+
 const SIZES: Record<ButtonSize, { readonly height: number; readonly token: TypeToken }> = {
   // `04 §6`: 44 pt is the minimum touch target, so `sm` does not go below it.
   sm: { height: layout.minTouchTarget, token: 'label-m' },
@@ -80,9 +93,11 @@ export function Button({
   testID,
 }: ButtonProps): ReactNode {
   const theme = useTheme();
-  const skin = SKINS[variant];
   const dims = SIZES[size];
   const inert = disabled || loading;
+  // A loading slab keeps its colour (it is working, not unavailable).
+  const greySlab = variant === 'slab' && disabled && !loading;
+  const skin = greySlab ? SLAB_DISABLED : SKINS[variant];
 
   const pressed = useSharedValue(0);
 
@@ -121,9 +136,9 @@ export function Button({
       borderRadius: variant === 'slab' || variant === 'primary' ? radius.pill : radius.md,
       ...(skin.fill !== null ? { backgroundColor: theme.colors[skin.fill] } : {}),
       ...(skin.border !== null ? { borderWidth: 1, borderColor: theme.colors[skin.border] } : {}),
-      opacity: inert ? opacity.disabled : 1,
+      opacity: inert && !greySlab ? opacity.disabled : 1,
     }),
-    [dims.height, variant, skin.fill, skin.border, theme.colors, inert],
+    [dims.height, variant, skin.fill, skin.border, theme.colors, inert, greySlab],
   );
 
   const face = (

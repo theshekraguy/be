@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="একশো দিন — hundred day streak">
+<title>একশো দিন — hundred day streak</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M256 45L284 100L335 72L337 132L398 126L377 183L433 211L386 253L438 293L378 313L397 373L337 360L320 422L269 386L237 438L214 380L153 402L164 341L103 322L139 271L82 235L137 201L108 146L170 148L177 87L226 115Z" fill="#f2bd3f"/>
+<circle cx="256" cy="256" r="137" fill="#e84b35"/><circle cx="256" cy="256" r="112" fill="#f2bd3f"/>
+<path d="M202 230Q220 208 239 230M273 230Q292 208 310 230" fill="none" stroke-width="10"/>
+<path d="M256 244L243 276H269Z" fill="#e84b35"/><path d="M205 302Q256 351 307 302" fill="none" stroke-width="12"/>
+<circle cx="216" cy="270" r="10" fill="#e66b83" stroke="none"/><circle cx="296" cy="270" r="10" fill="#e66b83" stroke="none"/>
+<path d="M256 160l7-12 7 12-7 12Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

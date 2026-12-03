@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#0B2E44"/>
+  <circle cx="512" cy="512" r="392" fill="#008174"/>
+  <!-- Single, right-facing hilsa silhouette -->
+  <path d="M185 510
+           C232 455 306 398 405 376
+           C508 352 644 379 737 430
+           C780 453 817 481 850 512
+           C817 543 780 571 737 594
+           C644 645 508 672 405 648
+           C306 626 232 569 185 510 Z"
+        fill="#F7FAFB" stroke="#0B2E44" stroke-width="20"
+        stroke-linejoin="round"/>
+  <!-- Forked tail -->
+  <path d="M205 510
+           C160 468 123 432 92 405
+           C101 455 120 491 153 510
+           C120 529 101 565 92 615
+           C123 588 160 552 205 510 Z"
+        fill="#F7FAFB" stroke="#0B2E44" stroke-width="20"
+        stroke-linejoin="round"/>
+  <!-- Teal sheen band -->
+  <path d="M310 454
+           C410 405 548 407 654 442
+           C594 462 532 477 465 481
+           C405 484 354 475 310 454 Z"
+        fill="#00B3A0"/>
+  <!-- Small, restrained fin details -->
+  <path d="M490 625 C531 588 585 572 641 572
+           C603 612 551 636 490 625 Z"
+        fill="#9DAEB8" stroke="#0B2E44" stroke-width="13"
+        stroke-linejoin="round"/>
+  <path d="M553 391 C593 354 641 340 687 347
+           C650 378 604 397 553 391 Z"
+        fill="#EDF2F4" stroke="#0B2E44" stroke-width="13"
+        stroke-linejoin="round"/>
+  <!-- Eye -->
+  <circle cx="764" cy="493" r="13" fill="#0B2E44"/>
+  <!-- Gill curve -->
+  <path d="M711 465 C690 491 690 526 712 550"
+        fill="none" stroke="#9DAEB8" stroke-width="12"
+        stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="স্মৃতির রক্ষক — memory keeper">
+<title>স্মৃতির রক্ষক — memory keeper</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M185 112H327L347 160H165Z" fill="#f2bd3f"/><path d="M210 112Q256 45 302 112" fill="none" stroke-width="12"/>
+<path d="M165 160H347L329 350H183Z" fill="#087f91"/><path d="M190 185H322L312 320H200Z" fill="#f2bd3f"/>
+<path d="M256 295Q207 246 256 200Q305 246 256 295Z" fill="#e84b35"/><path d="M256 276Q235 246 256 222Q277 246 256 276Z" fill="#f8e7b5" stroke-width="5"/>
+<path d="M165 160L145 185V325L183 350M347 160L367 185V325L329 350" fill="none" stroke-width="9"/>
+<path d="M180 350H332L315 390H197Z" fill="#f2bd3f"/><path d="M205 404Q256 424 307 404" fill="none" stroke="#e84b35" stroke-width="8"/>
+<path d="M190 172l6-10 6 10-6 10ZM316 172l6-10 6 10-6 10Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

@@ -12,6 +12,8 @@ import { LITE_MODE } from '@boro/tokens';
 
 export const DEFAULT_THEME = 'system' satisfies UserSettings['theme'];
 export const DEFAULT_LITE = 'auto' satisfies UserSettings['liteMode'];
+/** `03 §14`: sound effects default on. */
+export const DEFAULT_SOUND_EFFECTS = true satisfies UserSettings['soundEffects'];
 
 /** Until `GET /v1/me/settings` resolves, the app follows the phone. */
 export function themeChoice(settings: UserSettings | undefined): UserSettings['theme'] {
@@ -21,6 +23,11 @@ export function themeChoice(settings: UserSettings | undefined): UserSettings['t
 /** Until the read resolves, lite mode stays on auto. */
 export function liteChoice(settings: UserSettings | undefined): UserSettings['liteMode'] {
   return settings?.liteMode ?? DEFAULT_LITE;
+}
+
+/** Until the read resolves, sound effects follow the default. */
+export function soundEffectsChoice(settings: UserSettings | undefined): boolean {
+  return settings?.soundEffects ?? DEFAULT_SOUND_EFFECTS;
 }
 
 export interface ReadableDevice {

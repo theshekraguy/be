@@ -6,7 +6,8 @@ import { Button } from '../controls/Button.js';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { spaceAt } from '../primitives/Box.js';
 import { Skeleton, TextSkeleton } from '../primitives/Skeleton.js';
-import { Stack } from '../primitives/Stack.js';
+import { HStack, Stack } from '../primitives/Stack.js';
+import { Mascot, type MascotArt } from '../illustration/Mascot.js';
 import { Text } from '../primitives/Text.js';
 import { useTheme } from '../theme/useTheme.js';
 import { BottomSheet } from './BottomSheet.js';
@@ -33,6 +34,8 @@ export interface ExplainSheetProps {
   readonly locale: Locale;
   readonly status: ExplainSheetStatus;
   readonly explanation: ExplainSheetExplanation | null;
+  /** Boro Bhai, who teaches in this sheet (`04 §1.2`). Without it, the title stands alone. */
+  readonly teacher?: MascotArt | undefined;
   readonly testID?: string;
 }
 
@@ -51,6 +54,7 @@ export function ExplainSheet({
   locale,
   status,
   explanation,
+  teacher,
   testID,
 }: ExplainSheetProps): ReactNode {
   const { t } = useLocale();
@@ -64,9 +68,14 @@ export function ExplainSheet({
       {...(testID !== undefined ? { testID } : {})}
     >
       <Stack gap={5}>
-        <Text token="title-m" accessibilityRole="header">
-          {title}
-        </Text>
+        <HStack gap={3} align="center">
+          {teacher !== undefined ? (
+            <Mascot art={teacher} size="sm" testID="explain-teacher" />
+          ) : null}
+          <Text token="title-m" accessibilityRole="header">
+            {title}
+          </Text>
+        </HStack>
 
         {status === 'loading' ? <ExplainSkeleton /> : null}
 

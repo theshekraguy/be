@@ -182,16 +182,18 @@ describe('activeTree', () => {
     activeTreeId: 'tree-1',
     totalMaturedWords: 12,
     trees: [
-      { id: 'tree-1', species: 'hijol' as const, stage: 2, within: 0.4 },
-      { id: 'tree-2', species: 'koroch' as const, stage: 5, within: 1 },
+      { id: 'tree-1', species: 'hijol' as const, stage: 2, within: 0.4, vigour: 80 },
+      { id: 'tree-2', species: 'koroch' as const, stage: 5, within: 1, vigour: 100 },
     ],
   };
 
   it('names the active tree and clamps its within-stage fraction', () => {
     expect(activeTree(forest)).toEqual({
+      species: 'hijol',
       speciesKey: 'forest.species.hijol',
       stage: 2,
       within: 0.4,
+      vigour: 80,
       maturedWords: 12,
     });
     expect(activeTree({ ...forest, trees: [{ ...forest.trees[0]!, within: 1.4 }] })?.within).toBe(
@@ -200,7 +202,7 @@ describe('activeTree', () => {
     expect(
       activeTree({
         ...forest,
-        trees: [{ id: 'tree-1', species: 'bot', stage: 0, within: -1 }],
+        trees: [{ id: 'tree-1', species: 'bot', stage: 0, within: -1, vigour: 100 }],
         totalMaturedWords: -3,
       }),
     ).toMatchObject({ speciesKey: 'forest.species.bot', within: 0, maturedWords: 0 });
@@ -216,7 +218,7 @@ describe('activeTree', () => {
       expect(
         activeTree({
           ...forest,
-          trees: [{ id: 'tree-1', species, stage: 1, within: 0.2 }],
+          trees: [{ id: 'tree-1', species, stage: 1, within: 0.2, vigour: 100 }],
         })?.speciesKey,
       ).toBe(`forest.species.${species}`);
     }
@@ -285,12 +287,14 @@ describe('heroLesson (04 §6.8)', () => {
   it('names the unit and lesson and previews up to three nodes', () => {
     expect(heroLesson(path, 'c')).toEqual({
       unitTitle: t('U2'),
+      unitNumber: 2,
       lessonTitle: t('C'),
       position: 1,
       count: 4,
       upcoming: ['next', 'later', 'later'],
     });
     expect(heroLesson(path, 'b')?.upcoming).toEqual(['next']);
+    expect(heroLesson(path, 'b')?.unitNumber).toBe(1);
     expect(heroLesson(path, 'd')?.lessonTitle).toBeNull();
   });
   it('is null without a path, without a next lesson, or for an unknown id', () => {

@@ -15,6 +15,7 @@ const config: StorybookConfig = {
         ...cfg.resolve?.alias,
         // Same stand-in the tests use, for the same reason.
         'react-native-svg': new URL('../src/__tests__/svgWeb.tsx', import.meta.url).pathname,
+        'expo-image': new URL('../src/__tests__/imageWeb.tsx', import.meta.url).pathname,
       },
     };
     return cfg;

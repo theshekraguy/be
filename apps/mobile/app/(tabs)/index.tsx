@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { Link, Redirect, useFocusEffect, useScrollToTop, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { formatNumber } from '@boro/i18n';
-import { layout, radius, typography } from '@boro/tokens';
+import { entrance, layout, opacity, radius, typography } from '@boro/tokens';
 import {
   BottomSheet,
   Box,
@@ -12,7 +12,10 @@ import {
   GOAL_RING_SIZES,
   GoalRing,
   HStack,
+  HilsaMark,
+  Mascot,
   Icon,
+  PopIn,
   Pressable,
   RANK_INSIGNIA_SIZES,
   RankInsignia,
@@ -45,6 +48,8 @@ import {
   type ApiError,
 } from '../../src/api/client';
 import { FOREST_QUERY_KEY } from '../../src/forest/view';
+import { MASCOTS } from '../../src/mascots/art';
+import { TreeThumb } from '../../src/forest/scene/TreeThumb';
 import {
   activeTree,
   chestState,
@@ -72,8 +77,14 @@ const RANK_ROW = Math.max(
 );
 /** Spoken 0–100, the same scale the goal ring and the lesson bar use. */
 const PERCENT = 100;
+/** The home tree glance: big enough to see the tree's shape, small enough for a row. */
+const TREE_THUMB = spaceAt(11) + spaceAt(4);
+/** The faint hilsa behind the hero card's words. */
+const HERO_FISH = spaceAt(13) + spaceAt(10);
+/** Dots in the water between two mini-path nodes. */
+const TRAIL_DOTS = [0, 1, 2] as const;
 /** A mini-path node on the hero card. */
-const NODE = spaceAt(5);
+const NODE = spaceAt(7);
 /** The outline of a mini-path node that is not next. */
 const NODE_RING = spaceAt(1);
 
@@ -236,49 +247,59 @@ export default function Home(): React.ReactElement {
                 }}
               />
             ) : null}
-            <Section slot={progress} skeleton={<HeroSkeleton />}>
-              {(data) => (
-                <HeroCard
-                  nextLessonId={data.nextLessonId}
-                  hero={heroLesson(path.data, data.nextLessonId)}
-                />
-              )}
-            </Section>
+            {/* The Dashboard zone's gentle entrance (`04 §2.1`): each section rises in
+                turn on first show. Reduced motion and lite skip it (PopIn). */}
+            <PopIn kind="rise">
+              <Section slot={progress} skeleton={<HeroSkeleton />}>
+                {(data) => (
+                  <HeroCard
+                    nextLessonId={data.nextLessonId}
+                    hero={heroLesson(path.data, data.nextLessonId)}
+                  />
+                )}
+              </Section>
+            </PopIn>
 
-            <Stack gap={4}>
-              <SectionTitle text={t('home.today')} />
-              <Section slot={progress} skeleton={<TodaySkeleton />}>
-                {(data) => <TodayCard progress={data} onRank={() => setExplainer('rank')} />}
-              </Section>
-              <Section slot={quests} skeleton={<CardSkeleton lines={3} />}>
-                {(data) =>
-                  showQuestsCard(data.quests) ? (
-                    <QuestsCard
-                      data={data}
-                      pearls={awarded?.pearls ?? null}
-                      claiming={isPending}
-                      claimError={isError ? claimError : null}
-                      onClaim={onClaim}
-                      onRetry={onRetryClaim}
-                    />
-                  ) : null
-                }
-              </Section>
-            </Stack>
+            <PopIn kind="rise" delayMs={entrance.staggerMs}>
+              <Stack gap={4}>
+                <SectionTitle text={t('home.today')} />
+                <Section slot={progress} skeleton={<TodaySkeleton />}>
+                  {(data) => <TodayCard progress={data} onRank={() => setExplainer('rank')} />}
+                </Section>
+                <Section slot={quests} skeleton={<CardSkeleton lines={3} />}>
+                  {(data) =>
+                    showQuestsCard(data.quests) ? (
+                      <QuestsCard
+                        data={data}
+                        pearls={awarded?.pearls ?? null}
+                        claiming={isPending}
+                        claimError={isError ? claimError : null}
+                        onClaim={onClaim}
+                        onRetry={onRetryClaim}
+                      />
+                    ) : null
+                  }
+                </Section>
+              </Stack>
+            </PopIn>
 
-            <Stack gap={4}>
-              <SectionTitle text={t('nav.review')} />
-              <Section slot={progress} skeleton={<CardSkeleton lines={2} />}>
-                {(data) => <DueCard count={data.dueReviews} />}
-              </Section>
-            </Stack>
+            <PopIn kind="rise" delayMs={entrance.staggerMs * 2}>
+              <Stack gap={4}>
+                <SectionTitle text={t('nav.review')} />
+                <Section slot={progress} skeleton={<CardSkeleton lines={2} />}>
+                  {(data) => <DueCard count={data.dueReviews} />}
+                </Section>
+              </Stack>
+            </PopIn>
 
-            <Stack gap={4}>
-              <SectionTitle text={t('nav.forest')} />
-              <Section slot={forest} skeleton={<CardSkeleton lines={3} />}>
-                {(data) => <TreeCard forest={data} />}
-              </Section>
-            </Stack>
+            <PopIn kind="rise" delayMs={entrance.staggerMs * 3}>
+              <Stack gap={4}>
+                <SectionTitle text={t('nav.forest')} />
+                <Section slot={forest} skeleton={<CardSkeleton lines={3} />}>
+                  {(data) => <TreeCard forest={data} />}
+                </Section>
+              </Stack>
+            </PopIn>
           </>
         )}
       </ScrollView>
@@ -334,37 +355,62 @@ function HeroCard({
   const { t, locale } = useLocale();
   const state = continueState(nextLessonId);
   if (state.kind === 'done') {
+    // Still the hero (the one tinted card, `04 §6.8`), now at rest: Ilu, proud
+    // (`04 §1.2.1`: Ilu carries empty states), the line, and the way to the path.
     return (
-      <Card>
-        <Stack gap={3}>
-          <Text token="title-s">{t('home.allLessonsDone')}</Text>
+      <Box background="brand/tint" borderRadius="lg" padding={6} testID="home-hero-done">
+        <Stack gap={5} align="center">
+          <Mascot art={MASCOTS.ilu.proud} size="lg" />
+          <Text token="title-m" align="center">
+            {t('home.allLessonsDone')}
+          </Text>
           <Link href="/path" asChild>
             <Button variant="secondary" size="lg" label={t('path.see')} />
           </Link>
         </Stack>
-      </Card>
+      </Box>
     );
   }
+  const unitName =
+    hero === null
+      ? null
+      : hero.unitTitle !== null
+        ? hero.unitTitle[locale]
+        : t('path.unit', { n: hero.unitNumber });
+  const lessonName =
+    hero === null
+      ? t('lesson.continue')
+      : hero.lessonTitle !== null
+        ? hero.lessonTitle[locale]
+        : t('lesson.checkpointLesson', { n: hero.position });
   return (
-    <Box background="brand/tint" borderRadius="lg" padding={6} testID="home-hero">
-      <Stack gap={4}>
-        {hero !== null ? (
-          <Stack gap={1}>
-            {hero.unitTitle !== null ? (
-              <Text token="label-m" color="brand/text">
-                {hero.unitTitle[locale]}
-              </Text>
-            ) : null}
-            <Text token="title-m">
-              {hero.lessonTitle !== null ? hero.lessonTitle[locale] : t('lesson.continue')}
+    <Box
+      background="brand/tint"
+      borderRadius="lg"
+      padding={6}
+      testID="home-hero"
+      style={{ overflow: 'hidden' }}
+    >
+      {/* The brand fish swims behind the card's words: felt, not read. */}
+      <HilsaMark
+        width={HERO_FISH}
+        opacity={opacity.decorativeMark}
+        style={{ position: 'absolute', right: -spaceAt(5), top: spaceAt(4) }}
+      />
+      <Stack gap={5}>
+        <Stack gap={1}>
+          {unitName !== null ? (
+            <Text token="label-m" color="brand/text">
+              {unitName}
             </Text>
+          ) : null}
+          <Text token="title-l">{lessonName}</Text>
+          {hero !== null ? (
             <Text token="body-s" color="text/secondary">
               {t('home.heroPosition', { n: hero.position, count: hero.count })}
             </Text>
-          </Stack>
-        ) : (
-          <Text token="title-m">{t('lesson.continue')}</Text>
-        )}
+          ) : null}
+        </Stack>
         {hero !== null ? <MiniPath nodes={hero.upcoming} /> : null}
         <Link href={state.href as Href} asChild>
           <Button variant="slab" size="lg" label={t('lesson.continue')} testID="home-continue" />
@@ -374,7 +420,10 @@ function HeroCard({
   );
 }
 
-/** The next node filled, the ones after it outlined, joined by a short line. */
+/**
+ * The next lessons as a short trail: the next one a filled node with a play
+ * mark, the ones after it hollow, joined by dotted water (`04 §6.8`).
+ */
 function MiniPath({
   nodes,
 }: {
@@ -382,33 +431,44 @@ function MiniPath({
 }): React.ReactElement {
   const theme = useTheme();
   return (
-    <HStack gap={2} align="center">
-      {nodes.map((kind, index) => (
-        <HStack key={index} gap={2} align="center">
-          {index > 0 ? (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <HStack gap={2} align="center">
+        {nodes.map((kind, index) => (
+          <HStack key={index} gap={2} align="center">
+            {index > 0 ? (
+              <HStack gap={1} align="center">
+                {TRAIL_DOTS.map((dot) => (
+                  <View
+                    key={dot}
+                    style={{
+                      width: NODE_RING * 2,
+                      height: NODE_RING * 2,
+                      borderRadius: radius.pill,
+                      backgroundColor: theme.colors['border/strong'],
+                    }}
+                  />
+                ))}
+              </HStack>
+            ) : null}
             <View
               style={{
                 width: NODE,
-                height: NODE_RING,
-                backgroundColor: theme.colors['border/strong'],
+                height: NODE,
                 borderRadius: radius.pill,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor:
+                  kind === 'next' ? theme.colors['brand/fill'] : theme.colors['bg/surface'],
+                borderWidth: kind === 'next' ? 0 : NODE_RING,
+                borderColor: theme.colors['border/strong'],
               }}
-            />
-          ) : null}
-          <View
-            style={{
-              width: NODE,
-              height: NODE,
-              borderRadius: radius.pill,
-              backgroundColor:
-                kind === 'next' ? theme.colors['brand/fill'] : theme.colors['bg/surface'],
-              borderWidth: kind === 'next' ? 0 : NODE_RING,
-              borderColor: theme.colors['border/strong'],
-            }}
-          />
-        </HStack>
-      ))}
-    </HStack>
+            >
+              {kind === 'next' ? <Icon name="play" size="sm" color="text/on-brand" /> : null}
+            </View>
+          </HStack>
+        ))}
+      </HStack>
+    </View>
   );
 }
 
@@ -461,12 +521,34 @@ function DueCard({ count }: { readonly count: number }): React.ReactElement {
   return (
     <Card>
       {state.kind === 'clear' ? (
-        <Text token="body-m" color="text/secondary">
-          {t('home.nothingDue')}
-        </Text>
+        <HStack gap={4} align="center">
+          <Box
+            background="success/tint"
+            borderRadius="pill"
+            style={{ width: NODE, height: NODE, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="check" size="sm" color="success/text" />
+          </Box>
+          <Stack grow>
+            <Text token="body-m" color="text/secondary">
+              {t('home.nothingDue')}
+            </Text>
+          </Stack>
+        </HStack>
       ) : (
-        <Stack gap={3}>
-          <Text token="body-m">{t('home.dueCount', { count: state.count })}</Text>
+        <Stack gap={4}>
+          <HStack gap={4} align="center">
+            <Box
+              background="brand/tint"
+              borderRadius="pill"
+              style={{ width: NODE, height: NODE, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Icon name="review" size="sm" color="brand/text" />
+            </Box>
+            <Stack grow>
+              <Text token="title-s">{t('home.dueCount', { count: state.count })}</Text>
+            </Stack>
+          </HStack>
           <Link href="/review/session" asChild>
             <Button variant="secondary" size="lg" label={t('home.startReview')} />
           </Link>
@@ -486,7 +568,16 @@ function TreeCard({ forest }: { readonly forest: ForestResponse }): React.ReactE
       <Pressable accessibilityRole="link" accessibilityLabel={label}>
         <Card>
           <HStack gap={4} align="center">
-            <Icon name="tree" color="success/text" />
+            {tree === null ? (
+              <Icon name="tree" color="success/text" />
+            ) : (
+              <TreeThumb
+                species={tree.species}
+                stage={tree.stage}
+                vigour={tree.vigour}
+                size={TREE_THUMB}
+              />
+            )}
             {tree === null ? (
               <Stack grow>
                 <Text token="body-m">{t('forest.noTree')}</Text>

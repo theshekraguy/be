@@ -108,4 +108,28 @@ describe('ExplainSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: bn['lesson.explainGotIt'] }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('puts the teacher beside the title when given one, and nothing when not', () => {
+    const withTeacher = renderWithTheme(
+      <LocaleProvider locale="bn">
+        <ExplainSheet
+          visible
+          onClose={vi.fn()}
+          locale="bn"
+          status="ready"
+          explanation={sample}
+          teacher="boro-bhai.svg"
+        />
+      </LocaleProvider>,
+    );
+    expect(screen.getByTestId('explain-teacher').getAttribute('src')).toBe('boro-bhai.svg');
+    withTeacher.unmount();
+
+    renderWithTheme(
+      <LocaleProvider locale="bn">
+        <ExplainSheet visible onClose={vi.fn()} locale="bn" status="ready" explanation={sample} />
+      </LocaleProvider>,
+    );
+    expect(screen.queryByTestId('explain-teacher')).toBeNull();
+  });
 });

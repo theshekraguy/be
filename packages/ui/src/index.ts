@@ -11,6 +11,8 @@ export type { Appearance, Theme } from './theme/types.js';
 
 export { HapticsProvider, HapticsContext, useHaptics } from './platform/HapticsProvider.js';
 export type { PlayHaptic } from './platform/HapticsProvider.js';
+export { SoundProvider, SoundContext, useSound } from './platform/SoundProvider.js';
+export type { PlaySound, UiSound } from './platform/SoundProvider.js';
 export { AudioProvider, AudioContext, useAudio } from './platform/AudioProvider.js';
 export type { AudioPlayback } from './platform/AudioProvider.js';
 
@@ -28,6 +30,15 @@ export { Skeleton, TextSkeleton } from './primitives/Skeleton.js';
 export type { SkeletonProps, TextSkeletonProps } from './primitives/Skeleton.js';
 export { Icon, ICONS, ICON_SIZES } from './primitives/Icon.js';
 export type { IconProps, IconName, IconSize } from './primitives/Icon.js';
+
+export { HilsaMark, HILSA_PATH, HILSA_VIEWBOX } from './illustration/HilsaMark.js';
+export type { HilsaMarkProps } from './illustration/HilsaMark.js';
+export { Mascot, MASCOT_SIZES } from './illustration/Mascot.js';
+export type { MascotArt, MascotProps, MascotSize } from './illustration/Mascot.js';
+export { PopIn } from './motion/PopIn.js';
+export type { PopInProps, PopInKind } from './motion/PopIn.js';
+export { CountUp, useCountUp, countAt, decelerate } from './motion/CountUp.js';
+export type { CountUpProps, CountUpTiming } from './motion/CountUp.js';
 
 export { Button } from './controls/Button.js';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './controls/Button.js';
@@ -77,6 +88,7 @@ export {
 } from './learning/AchievementBadge.js';
 export type {
   AchievementBadgeProps,
+  BadgeArt,
   BadgeSize,
   BadgeCategory,
   BadgeTier,

@@ -4,7 +4,6 @@ import { radius, space, type SemanticToken } from '@boro/tokens';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { Icon, type IconName } from '../primitives/Icon.js';
 import { Pressable } from '../primitives/Pressable.js';
-import { HStack } from '../primitives/Stack.js';
 import { Text } from '../primitives/Text.js';
 import { useTheme } from '../theme/useTheme.js';
 
@@ -98,7 +97,10 @@ export function PathNode({ status, title, onPress, testID }: PathNodeProps): Rea
       onPress={locked ? undefined : onPress}
       {...(testID !== undefined ? { testID } : {})}
     >
-      <HStack gap={3} align="center">
+      {/* The disc is the node's whole layout box, so it sits exactly on its lane
+          and the path's trail meets it (P87). The "শুরু করো" word hangs to its right,
+          out of flow. */}
+      <View>
         <View
           testID="path-node-disc"
           style={{
@@ -113,11 +115,21 @@ export function PathNode({ status, title, onPress, testID }: PathNodeProps): Rea
           {skin.icon !== null ? <Icon name={skin.icon} size="lg" color={skin.iconColor} /> : null}
         </View>
         {status === 'current' ? (
-          <Text token="label-l" color="brand/text">
-            {word}
-          </Text>
+          <View
+            style={{
+              position: 'absolute',
+              left: diameter + space[3],
+              top: 0,
+              bottom: 0,
+              justifyContent: 'center',
+            }}
+          >
+            <Text token="label-l" color="brand/text" numberOfLines={1}>
+              {word}
+            </Text>
+          </View>
         ) : null}
-      </HStack>
+      </View>
       {locked ? (
         // Off the layout, still in the accessibility tree: web reads it via
         // aria-describedby, and the native hint is `accessibilityHint`.

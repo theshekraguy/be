@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="বেড়ে ওঠা — growing tall">
+<title>বেড়ে ওঠা — growing tall</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M252 405Q264 300 255 190" fill="none" stroke="#80502f" stroke-width="25"/>
+<path d="M257 286L145 220M257 250L368 182M255 326L154 310" fill="none" stroke="#80502f" stroke-width="13"/>
+<path d="M145 220Q104 165 160 140Q215 165 196 216Z" fill="#32865a"/><path d="M368 182Q414 125 360 102Q306 124 315 175Z" fill="#087f91"/><path d="M154 310Q105 270 88 315Q117 360 158 338Z" fill="#32865a"/>
+<path d="M145 220L188 170M368 182L324 135M154 310L118 314" fill="none" stroke="#f8e7b5" stroke-width="6"/>
+<g fill="#e84b35"><path d="M210 168Q180 193 202 220Q226 208 210 168Z"/><path d="M220 180Q243 202 218 225Q197 210 220 180Z"/><path d="M297 138Q267 163 291 190Q316 176 297 138Z"/><path d="M307 150Q331 173 305 195Q284 180 307 150Z"/><path d="M183 282Q154 304 179 329Q203 316 183 282Z"/><path d="M194 293Q216 315 191 335Q169 320 194 293Z"/></g>
+<path d="M80 414Q256 385 432 414" fill="none" stroke="#087f91" stroke-width="12"/>
+<path d="M158 180l6-10 6 10-6 10ZM357 142l6-10 6 10-6 10Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

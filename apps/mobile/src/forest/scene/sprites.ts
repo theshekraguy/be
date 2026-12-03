@@ -1,13 +1,22 @@
 /**
- * Placeholder tree / seed / layer sprites for the Underwater Forest.
+ * Tree / seed / layer sprites for the Underwater Forest, each recorded once
+ * via Skia `createPicture` and cached by key.
  *
- * Real atlases replace THIS MODULE ONLY — same `(species, stage)` keys, same
- * Picture cache shape. Until then every draw is a simple kelp/meghna shape
- * recorded once via Skia `createPicture`.
+ * Trees are painted from `treeArt.ts` (pure shapes per species and stage).
+ * Real atlases may replace these later — same `(species, stage)` keys, same
+ * Picture cache shape.
  */
-import { Skia, createPicture, type SkPicture } from '@shopify/react-native-skia';
+import {
+  PaintStyle,
+  Skia,
+  StrokeCap,
+  createPicture,
+  type SkCanvas,
+  type SkPicture,
+} from '@shopify/react-native-skia';
 import type { TreeSpecies } from '@boro/schemas';
 import { FOREST_SCENE, palette } from '@boro/tokens';
+import { treeShapes, type Shape } from './treeArt';
 
 const SIZE = FOREST_SCENE.treeBaseSize;
 
@@ -25,69 +34,48 @@ function paint(color: string): ReturnType<typeof Skia.Paint> {
   return p;
 }
 
-function trunkColor(species: TreeSpecies): string {
-  switch (species) {
-    case 'hijol':
-      return palette.kelp[800];
-    case 'koroch':
-      return palette.kelp[700];
-    case 'sundari':
-      return palette.meghna[600];
-    case 'bot':
-      return palette.kelp[900];
+function paintShape(canvas: SkCanvas, shape: Shape): void {
+  const p = paint(shape.color);
+  p.setAlphaf(shape.alpha);
+  if (shape.kind === 'oval') {
+    const rect = Skia.XYWHRect(
+      shape.cx - shape.rx,
+      shape.cy - shape.ry,
+      shape.rx * 2,
+      shape.ry * 2,
+    );
+    if (shape.rotate === 0) {
+      canvas.drawOval(rect, p);
+      return;
+    }
+    canvas.save();
+    canvas.rotate(shape.rotate, shape.cx, shape.cy);
+    canvas.drawOval(rect, p);
+    canvas.restore();
+    return;
   }
-}
-
-function canopyColor(species: TreeSpecies, stage: number): string {
-  const steps = [
-    palette.kelp[400],
-    palette.kelp[500],
-    palette.kelp[500],
-    palette.kelp[600],
-    palette.kelp[600],
-    palette.kelp[700],
-  ] as const;
-  const base = steps[Math.max(0, Math.min(5, stage))] ?? palette.kelp[500];
-  if (species === 'sundari') return palette.teal[600];
-  if (species === 'bot') return palette.kelp[500];
-  return base;
+  if (shape.kind === 'poly') {
+    const [first, ...rest] = shape.points;
+    if (first === undefined) return;
+    const path = Skia.PathBuilder.Make().moveTo(first[0], first[1]);
+    for (const [x, y] of rest) path.lineTo(x, y);
+    canvas.drawPath(path.close().build(), p);
+    return;
+  }
+  p.setStyle(PaintStyle.Stroke);
+  p.setStrokeWidth(shape.width);
+  p.setStrokeCap(StrokeCap.Round);
+  const path = Skia.PathBuilder.Make()
+    .moveTo(shape.from[0], shape.from[1])
+    .quadTo(shape.via[0], shape.via[1], shape.to[0], shape.to[1])
+    .build();
+  canvas.drawPath(path, p);
 }
 
 function recordTree(species: TreeSpecies, stage: 0 | 1 | 2 | 3 | 4 | 5): SkPicture {
   return createPicture(
     (canvas) => {
-      const cx = SIZE / 2;
-      const ground = SIZE * 0.92;
-      const trunkW = 4 + stage;
-      const trunkH = SIZE * (0.28 + stage * 0.08);
-      const trunk = paint(trunkColor(species));
-      canvas.drawRect(Skia.XYWHRect(cx - trunkW / 2, ground - trunkH, trunkW, trunkH), trunk);
-
-      if (stage === 0) {
-        // Seed / sprout tip.
-        const tip = paint(canopyColor(species, 0));
-        canvas.drawCircle(cx, ground - trunkH - 4, 5, tip);
-        return;
-      }
-
-      const canopy = paint(canopyColor(species, stage));
-      const r = SIZE * (0.16 + stage * 0.05);
-      const cy = ground - trunkH - r * 0.35;
-      canvas.drawCircle(cx, cy, r, canopy);
-      if (stage >= 3) {
-        canvas.drawCircle(cx - r * 0.55, cy + r * 0.15, r * 0.7, canopy);
-        canvas.drawCircle(cx + r * 0.55, cy + r * 0.15, r * 0.7, canopy);
-      }
-      if (stage >= 5) {
-        const fruit = paint(palette.gold[400]);
-        canvas.drawCircle(cx - r * 0.2, cy + r * 0.4, 3, fruit);
-        canvas.drawCircle(cx + r * 0.35, cy + r * 0.1, 3, fruit);
-      }
-      if (species === 'sundari' && stage >= 2) {
-        const root = paint(trunkColor(species));
-        canvas.drawRect(Skia.XYWHRect(cx - trunkW * 2, ground - 4, trunkW * 0.7, 8), root);
-        canvas.drawRect(Skia.XYWHRect(cx + trunkW, ground - 4, trunkW * 0.7, 8), root);
-      }
+      for (const shape of treeShapes(species, stage)) paintShape(canvas, shape);
     },
     { width: SIZE, height: SIZE },
   );
