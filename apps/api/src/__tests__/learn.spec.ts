@@ -29,6 +29,7 @@ import {
   seedReviewCard,
   seedReviewExercise,
   seedReviewSense,
+  seedStreak,
   setAccountCreatedAt,
   type Database,
 } from '@boro/db';
@@ -743,6 +744,20 @@ describeDb('T-008 · one exercise end to end', () => {
       expect(body.dailyGoal).toEqual({ targetXp: 50, earnedXp: 27, met: false });
       expect(body.nextSuggestion.kind).toBe('lesson');
       expect(body.questProgress).toEqual([]);
+    });
+
+    it('earns a streak freeze on the 10th day of a streak (03 GM-3, 07 GQ26)', async () => {
+      // Yesterday on the learner's clock (UTC+6, the offset every body here sends).
+      const yesterday = new Date(Date.now() + 360 * 60_000 - 86_400_000).toISOString().slice(0, 10);
+      await seedStreak(db, LEARNER, {
+        currentLength: 9,
+        longestLength: 9,
+        lastActiveDate: yesterday,
+      });
+      const res = await complete(await answeredSession(), randomUUID());
+      expect(res.statusCode, res.body).toBe(200);
+      const body = CompleteSessionResponse.parse(res.json());
+      expect(body.streak).toMatchObject({ currentLength: 10, freezesHeld: 1 });
     });
 
     it('keeps every ledger equal to its rollup (11 §8.2)', async () => {

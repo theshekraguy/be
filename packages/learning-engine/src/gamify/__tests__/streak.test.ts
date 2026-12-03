@@ -144,3 +144,46 @@ describe('liveStreakLength — P55', () => {
     expect(liveStreakLength({ ...s, lastActiveDate: null }, DAY)).toBe(0);
   });
 });
+
+describe('freeze earning — 03 GM-3, 07 §15 GQ26', () => {
+  const walk = (from: StreakState, days: number): StreakState => {
+    let s = from;
+    let day = s.lastActiveDate ?? DAY;
+    for (let i = 0; i < days; i++) {
+      day = addDays(day, 1);
+      s = resolveStreak(s, day, true, T0);
+    }
+    return s;
+  };
+
+  it('earns one on the 10th day, not on the 9th or the 11th', () => {
+    const nine = streak({ currentLength: 8, longestLength: 8 });
+    expect(walk(nine, 1).freezesHeld).toBe(0);
+    expect(walk(nine, 2).freezesHeld).toBe(1);
+    expect(walk(nine, 3).freezesHeld).toBe(1);
+  });
+
+  it(`holds at most ${C.streak.freezeMaxHeld}`, () => {
+    expect(walk(EMPTY_STREAK, 50).freezesHeld).toBe(C.streak.freezeMaxHeld);
+  });
+
+  it('does not earn twice for the same day replayed', () => {
+    const s = walk(streak({ currentLength: 9, longestLength: 9 }), 1);
+    expect(resolveStreak(s, s.lastActiveDate ?? DAY, true, T0).freezesHeld).toBe(1);
+  });
+
+  it('spends the freeze first, so a learner at the cap still gains one on a 10th day', () => {
+    const atCap = streak({ currentLength: 19, longestLength: 19, freezesHeld: 2 });
+    const after = resolveStreak(atCap, addDays(DAY, 2), true, T0);
+    expect(after.frozeYesterday).toBe(true);
+    expect(after.currentLength).toBe(20);
+    expect(after.freezesHeld).toBe(2);
+  });
+
+  it('earns when a repair restores the streak to a 10th day', () => {
+    const broken = resolveStreak(streak({ currentLength: 9 }), addDays(DAY, 5), true, T0);
+    expect(applyRepair(broken, addDays(DAY, 5), true).freezesHeld).toBe(1);
+    const other = resolveStreak(streak({ currentLength: 12 }), addDays(DAY, 5), true, T0);
+    expect(applyRepair(other, addDays(DAY, 5), true).freezesHeld).toBe(0);
+  });
+});

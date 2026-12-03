@@ -328,6 +328,48 @@ describe('Streak: a timezone change can neither mint nor destroy a day', () => {
     );
   });
 
+  it('earns a freeze only on a 10th day, never past the cap, never below zero (GM-3, GQ26)', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: C.streak.freezeMaxHeld }),
+        fc.array(fc.integer({ min: 0, max: 4 }), { minLength: 1, maxLength: 80 }),
+        (start, gaps) => {
+          let s: StreakState = { ...EMPTY_STREAK, freezesHeld: start };
+          let day = '2026-01-01';
+          for (const gap of gaps) {
+            day = addDays(day, gap);
+            const before = s;
+            s = resolveStreak(s, day, true, T0);
+            expect(s.freezesHeld).toBeGreaterThanOrEqual(0);
+            expect(s.freezesHeld).toBeLessThanOrEqual(C.streak.freezeMaxHeld);
+            const spent = s.frozeYesterday && s !== before ? 1 : 0;
+            const gained = s.freezesHeld - (before.freezesHeld - spent);
+            if (gained !== 0) {
+              expect(gained).toBe(1);
+              expect(s.currentLength % C.streak.freezeEarnEveryDays).toBe(0);
+            }
+          }
+        },
+      ),
+    );
+  });
+
+  it('gives a learner who never misses min(cap, floor(days / 10)) freezes (GM-3)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 120 }), (days) => {
+        let s: StreakState = EMPTY_STREAK;
+        let day = '2026-01-01';
+        for (let i = 0; i < days; i++) {
+          s = resolveStreak(s, day, true, T0);
+          day = addDays(day, 1);
+        }
+        expect(s.freezesHeld).toBe(
+          Math.min(C.streak.freezeMaxHeld, Math.floor(days / C.streak.freezeEarnEveryDays)),
+        );
+      }),
+    );
+  });
+
   it('qualifies on any of the three documented paths, and on nothing less', () => {
     fc.assert(
       fc.property(

@@ -35,6 +35,9 @@ import { AchievementsService } from './modules/achievements/achievements.service
 import { ACHIEVEMENTS_SERVICE } from './modules/achievements/achievements.tokens.js';
 import { QuestsService } from './modules/quests/quests.service.js';
 import { QUESTS_SERVICE } from './modules/quests/quests.tokens.js';
+import { SyncController } from './modules/sync/sync.controller.js';
+import { SyncService } from './modules/sync/sync.service.js';
+import { SYNC_SERVICE } from './modules/sync/sync.tokens.js';
 import { HealthService, type DatabaseProbe } from './modules/health/health.service.js';
 import { HEALTH_SERVICE } from './modules/health/health.tokens.js';
 import { createGoogleVerifier } from '@boro/identity';
@@ -83,6 +86,7 @@ export class AppModule {
         ReviewController,
         MistakesController,
         QuestsController,
+        SyncController,
         AchievementsController,
         BillingController,
         ForestController,
@@ -249,6 +253,34 @@ export class AppModule {
               { refreshTtlSeconds: env.JWT_REFRESH_TTL_SECONDS },
             ),
           inject: [DATABASE],
+        },
+        {
+          provide: SYNC_SERVICE,
+          useFactory: (
+            db: Database,
+            store: MemoryIdempotencyStore,
+            learn: LearnService,
+            grader: GradeService,
+            quests: QuestsService,
+            auth: AuthService,
+          ): SyncService =>
+            new SyncService(
+              db,
+              store,
+              learn,
+              grader,
+              quests,
+              auth,
+              systemClock(() => Date.now()),
+            ),
+          inject: [
+            DATABASE,
+            MemoryIdempotencyStore,
+            LEARN_SERVICE,
+            GRADE_SERVICE,
+            QUESTS_SERVICE,
+            AUTH_SERVICE,
+          ],
         },
         AuthGuard,
         OptionalAuthGuard,

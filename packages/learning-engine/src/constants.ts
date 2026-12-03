@@ -72,6 +72,12 @@ export const C = {
     repairCostPearls: 100,
     atRiskHourLocal: 20.5,
     maxVacationDaysPerYear: 14,
+    /**
+     * `03 GM-3`, free tier: one freeze is earned on every 10th day of a streak, and at
+     * most 2 are held. Super's "2/month, hold 4" waits for Super (`20 §3.4`: no IAP).
+     */
+    freezeEarnEveryDays: 10,
+    freezeMaxHeld: 2,
   },
   gp: { dailyCap: 110, subCaps: { review: 30, speaking: 5, writing: 2 } },
   forest: {
@@ -162,6 +168,14 @@ export const C = {
      * whole sentence does not "find" a one-word mistake.
      */
     errorSpanMinOverlap: 0.6,
+  },
+  offline: {
+    /**
+     * `03 PA-6`: a downloaded unit pack not opened for this many days is pruned
+     * from the device unless pinned. Counted from the last time it was opened,
+     * falling back to its download (`24 §5` P97), so a unit still in use stays.
+     */
+    packPruneAfterDays: 30,
   },
 } as const;
 

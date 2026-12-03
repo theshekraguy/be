@@ -63,6 +63,8 @@ export default defineConfig({
         'src/copy.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/platform/audio.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/platform/sfx.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/offline/packSync.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/api/request.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
       },
       exclude: [
         'src/**/__tests__/**',

@@ -211,6 +211,17 @@ export const EVENTS = {
   }),
 
   // ── offline sync (I2) ───────────────────────────────────────────────────────
+  /** `05 §8.4`, P96: a unit pack verified and stored on the device. */
+  'offline.pack_downloaded': z.object({
+    sizeBytes: z.number().int().positive(),
+    version: z.number().int().min(1),
+    replaced: z.boolean(),
+  }),
+  /** A pack that was never stored or served: a hash mismatch on download, a body that
+   *  is not the pack the manifest named, or a stored pack that no longer verifies. */
+  'offline.pack_rejected': z.object({ reason: z.enum(['checksum', 'contract', 'corrupt']) }),
+  /** `03 PA-6`, P97: idle packs removed from the device. */
+  'offline.pack_pruned': z.object({ count: z.number().int().positive() }),
   'sync.batch_sent': z.object({
     entryCount: z.number().int().positive(),
     offlineMs: z.number().int().min(0),

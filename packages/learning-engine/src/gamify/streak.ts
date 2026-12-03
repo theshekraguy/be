@@ -85,11 +85,11 @@ export function resolveStreak(
 
   if (gap === 1) return extend(prev, todayLocal);
 
-  // One freeze covers exactly one missed day.
+  // One freeze covers exactly one missed day. It is spent before today's extension can
+  // earn one back, so a learner at the cap who lands on a 10th day still gains it.
   if (gap === 2 && prev.freezesHeld > 0) {
     return {
-      ...extend(prev, todayLocal),
-      freezesHeld: prev.freezesHeld - 1,
+      ...extend({ ...prev, freezesHeld: prev.freezesHeld - 1 }, todayLocal),
       frozeYesterday: true,
     };
   }
@@ -112,6 +112,7 @@ function extend(prev: StreakState, todayLocal: LocalDate): StreakState {
   return {
     ...prev,
     currentLength,
+    freezesHeld: withEarnedFreeze(prev.freezesHeld, currentLength),
     longestLength: Math.max(prev.longestLength, currentLength),
     lastActiveDate: todayLocal,
     frozeYesterday: false,
@@ -119,6 +120,17 @@ function extend(prev: StreakState, todayLocal: LocalDate): StreakState {
     repairAvailableUntilMs: null,
     previousLengthForRepair: null,
   };
+}
+
+/**
+ * `03 GM-3`: a freeze is earned on reaching every `freezeEarnEveryDays`-th day of a
+ * streak, up to `freezeMaxHeld` (`07 §15` GQ26). Only a length the learner newly
+ * reaches calls this, so replaying a day earns nothing twice; a streak that breaks and
+ * regrows earns again, which is still one per 10 days of streak.
+ */
+export function withEarnedFreeze(freezesHeld: number, lengthReached: number): number {
+  const earns = lengthReached > 0 && lengthReached % C.streak.freezeEarnEveryDays === 0;
+  return earns && freezesHeld < C.streak.freezeMaxHeld ? freezesHeld + 1 : freezesHeld;
 }
 
 export interface RepairEligibility {
@@ -155,6 +167,7 @@ export function applyRepair(
   return {
     ...state,
     currentLength: restored,
+    freezesHeld: withEarnedFreeze(state.freezesHeld, restored),
     longestLength: Math.max(state.longestLength, restored),
     lastActiveDate: todayLocal,
     brokenAt: null,
