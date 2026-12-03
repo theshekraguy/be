@@ -4,15 +4,19 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
- * `packages/ui` is React Native. It renders here only with the same three things
- * Storybook uses: the `react-native` → `react-native-web` alias, `__DEV__`, and a
- * DOM stand-in for `react-native-svg` (its package entry pulls Flow sources).
+ * `packages/ui` is React Native. It renders here only with the same things
+ * Storybook uses: the `react-native` → `react-native-web` alias, `__DEV__`, and
+ * DOM stand-ins for `react-native-svg` (its package entry pulls Flow sources) and
+ * `expo-image` (its entry pulls in Expo's Metro HMR client, which Vite cannot load).
  *
  * `fileURLToPath` rather than `URL.pathname`: on Windows `pathname` keeps a
  * leading slash in front of the drive letter and the alias fails to resolve.
  */
 const svgStandIn = fileURLToPath(
   new URL('../../packages/ui/src/__tests__/svgWeb.tsx', import.meta.url),
+);
+const imageStandIn = fileURLToPath(
+  new URL('../../packages/ui/src/__tests__/imageWeb.tsx', import.meta.url),
 );
 
 export default defineConfig(({ mode }) => {
@@ -27,6 +31,7 @@ export default defineConfig(({ mode }) => {
       alias: {
         'react-native': 'react-native-web',
         'react-native-svg': svgStandIn,
+        'expo-image': imageStandIn,
       },
       // `.web.*` first, the way Metro resolves for web. Without it a package that
       // ships a native entry is loaded raw and fails to parse.

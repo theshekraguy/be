@@ -51,6 +51,7 @@ export default defineConfig({
         'src/mistakes/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/achievements/order.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/achievements/unlocks.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/achievements/art.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/account/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/onboarding/gate.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/onboarding/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },

@@ -84,6 +84,7 @@ export {
 } from './learning/AchievementBadge.js';
 export type {
   AchievementBadgeProps,
+  BadgeArt,
   BadgeSize,
   BadgeCategory,
   BadgeTier,

@@ -1,14 +1,15 @@
 # packages/assets
 
-Art and sound that code cannot draw (`04 §10`). Not a workspace package yet: nothing imports from
-here, so there is no `package.json`. The task that first renders one of these adds it.
+Art and sound that code cannot draw (`04 §10`). The workspace package `@boro/assets` holds files
+only: an app imports one by its path (`@boro/assets/badges/frames/gold.svg`), and Metro bundles it
+as an asset (`svg` and `m4a` are in Metro's default `assetExts`). SVGs are drawn with `expo-image`, never as components.
 
 | Folder | What | Status |
 |---|---|---|
 | `brand/` | `app-icon.svg` (`04 §1.1` short mark) and `app-icon-foreground.svg` (adaptive-icon layer) | **Wired**: `apps/mobile/assets/icon.png` and `adaptive-icon.png`, set in `app.config.ts` |
 | `mascots/` | `ilu-expressions.svg` (6 expressions on one sheet), `boro-bhai.svg`, `chingri.svg`, `kakra.svg`, `shapla.svg` | Not wired |
-| `badges/frames/` | `bronze.svg`, `silver.svg`, `gold.svg`, the rickshaw-art frames for tiers 1, 2 and 3 | Not wired. v0.1 uses generic tier rings (`20 GM-10`); shipping these is `04 §11` DQ7 (PR #199) |
-| `badges/emblems/` | one emblem per achievement, named by its slug (`03 GM-10`, migration `0010`) | Not wired, same as the frames. The emblem sits in the frame's cream centre |
+| `badges/frames/` | `bronze.svg`, `silver.svg`, `gold.svg`, the rickshaw-art frames for tiers 1, 2 and 3 | **Wired**: `AchievementBadge` via `apps/mobile/src/achievements/art.ts` (`24 §5` P89) |
+| `badges/emblems/` | one emblem per achievement, named by its slug (`03 GM-10`, migration `0010`) | **Wired**, with the frames. The emblem sits in the frame's cream centre at half the badge's diameter |
 | `sfx/` | 13 SFX, 48 kHz mono AAC, under 14 KB each; `_source/` holds the WAVs; `SOURCES.md` lists provenance | Not wired: there is no SFX player yet |
 
 ## What was changed from the files as delivered

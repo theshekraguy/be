@@ -43,6 +43,7 @@ import {
   type ToastQueue,
   type MappedUnlock,
 } from '../../src/achievements/unlocks';
+import { badgeArt } from '../../src/achievements/art';
 import { apiConfig } from '../../src/api/config';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
 import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
@@ -617,6 +618,7 @@ function UnlockToasts({ ids }: { readonly ids: readonly string[] }): React.React
           locked={false}
           size="sm"
           accessibilityLabel={title}
+          art={badgeArt(current.key, current.tier)}
         />
         <Stack gap={1} grow>
           <Text token="label-m">{t('achievement.unlocked')}</Text>

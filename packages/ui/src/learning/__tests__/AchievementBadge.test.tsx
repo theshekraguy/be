@@ -150,4 +150,49 @@ describe('AchievementBadge', () => {
     expect(BADGE_SIZES.md).toBe(space[12]);
     expect(BADGE_SIZES.lg).toBe(space[13]);
   });
+
+  describe('with rickshaw art', () => {
+    const art = { frame: 'frame-gold.svg', emblem: 'emblem-first-catch.svg' };
+
+    it('draws the frame with the emblem in it, and no generic ring or category icon', () => {
+      const { getByTestId, container } = renderWithTheme(
+        <AchievementBadge
+          tier="gold"
+          category="learning"
+          locked={false}
+          size="md"
+          accessibilityLabel={label}
+          art={art}
+        />,
+      );
+      expect(getByTestId('badge-frame').getAttribute('src')).toBe(art.frame);
+      expect(getByTestId('badge-frame').getAttribute('width')).toBe(String(BADGE_SIZES.md));
+      const emblem = getByTestId('badge-emblem');
+      expect(emblem.getAttribute('src')).toBe(art.emblem);
+      expect(emblem.getAttribute('width')).toBe(String(BADGE_SIZES.md / 2));
+      expect(emblem.getAttribute('data-tint')).toBeNull();
+      expect(container.querySelector('circle')).toBeNull();
+      expect(container.querySelector('path')).toBeNull();
+    });
+
+    it('locked, shows the emblem as a muted silhouette in the sunken disc, with no frame', () => {
+      const { getByTestId, queryByTestId, container } = renderWithTheme(
+        <AchievementBadge
+          tier="gold"
+          category="learning"
+          locked
+          size="md"
+          accessibilityLabel={label}
+          art={art}
+        />,
+      );
+      expect(queryByTestId('badge-frame')).toBeNull();
+      expect(getByTestId('badge-emblem').getAttribute('data-tint')).toBe(
+        semantic.light['text/tertiary'],
+      );
+      expect(ring(container)?.getAttribute('stroke')).toBe(semantic.light['border/strong']);
+      expect(ring(container)?.getAttribute('fill')).toBe(semantic.light['bg/surface-sunken']);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+    });
+  });
 });
