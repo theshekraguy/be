@@ -2,10 +2,10 @@
  * Reads for `POST /v1/review/cards/{id}/grade` — ring 3. The write is
  * `gradeReviewCard` in `completion.ts`, beside the other reward paths.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { exercises } from '../schema/curriculum.js';
-import { srsCards } from '../schema/learning.js';
+import { srsCards, srsReviews } from '../schema/learning.js';
 import type { CardRow } from './learn.js';
 
 export interface GradableCard extends CardRow {
@@ -75,4 +75,43 @@ export async function findLiveExercise(
     .where(and(eq(exercises.id, exerciseId), eq(exercises.status, 'live')))
     .limit(1);
   return rows[0] ?? null;
+}
+
+export interface CardReviewLog {
+  /** `srs_cards.created_at`: where a replay of the log starts (`newCard`). */
+  readonly createdAt: string;
+  readonly reviews: readonly {
+    readonly id: string;
+    readonly rating: number;
+    readonly reviewedAt: string;
+    readonly dueAfter: string | null;
+  }[];
+}
+
+/**
+ * A card's whole review log, oldest first — what `05 §8.3` replays when a review
+ * arrives after later ones (T-032b). Served by `srs_reviews_card_idx`
+ * (`card_id, reviewed_at`); a card has tens of reviews, not thousands.
+ */
+export async function loadCardReviewLog(
+  db: Database,
+  userId: string,
+  cardId: string,
+): Promise<CardReviewLog | null> {
+  const [card] = await db
+    .select({ createdAt: srsCards.createdAt })
+    .from(srsCards)
+    .where(and(eq(srsCards.id, cardId), eq(srsCards.userId, userId)));
+  if (card === undefined) return null;
+  const reviews = await db
+    .select({
+      id: srsReviews.id,
+      rating: srsReviews.rating,
+      reviewedAt: srsReviews.reviewedAt,
+      dueAfter: srsReviews.dueAfter,
+    })
+    .from(srsReviews)
+    .where(eq(srsReviews.cardId, cardId))
+    .orderBy(asc(srsReviews.reviewedAt), asc(srsReviews.id));
+  return { createdAt: card.createdAt, reviews };
 }
