@@ -15,6 +15,7 @@ import type { SubmitAnswerResponse } from '@boro/schemas';
 import { apiConfig } from '../api/config';
 import { getExplanation } from '../api/client';
 import { autoOpenKey } from './explain';
+import { MASCOTS } from '../mascots/art';
 
 export function explanationQueryKey(id: string): readonly ['learn', 'explanation', string] {
   return ['learn', 'explanation', id] as const;
@@ -106,6 +107,7 @@ export function LessonExplainSheet({
       locale={locale}
       status={status}
       explanation={query.data ?? null}
+      teacher={MASCOTS.boroBhai}
       testID="lesson-explain"
     />
   );

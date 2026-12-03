@@ -31,6 +31,8 @@ export type { IconProps, IconName, IconSize } from './primitives/Icon.js';
 
 export { HilsaMark, HILSA_PATH, HILSA_VIEWBOX } from './illustration/HilsaMark.js';
 export type { HilsaMarkProps } from './illustration/HilsaMark.js';
+export { Mascot, MASCOT_SIZES } from './illustration/Mascot.js';
+export type { MascotArt, MascotProps, MascotSize } from './illustration/Mascot.js';
 export { PopIn } from './motion/PopIn.js';
 export type { PopInProps, PopInKind } from './motion/PopIn.js';
 export { CountUp, useCountUp, countAt, decelerate } from './motion/CountUp.js';

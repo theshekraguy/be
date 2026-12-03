@@ -13,6 +13,7 @@ import {
   GoalRing,
   HStack,
   HilsaMark,
+  Mascot,
   Icon,
   PopIn,
   Pressable,
@@ -47,6 +48,7 @@ import {
   type ApiError,
 } from '../../src/api/client';
 import { FOREST_QUERY_KEY } from '../../src/forest/view';
+import { MASCOTS } from '../../src/mascots/art';
 import { TreeThumb } from '../../src/forest/scene/TreeThumb';
 import {
   activeTree,
@@ -79,8 +81,6 @@ const PERCENT = 100;
 const TREE_THUMB = spaceAt(11) + spaceAt(4);
 /** The faint hilsa behind the hero card's words. */
 const HERO_FISH = spaceAt(13) + spaceAt(10);
-/** The resting fish when every lesson for now is done. */
-const HERO_DONE_FISH = spaceAt(11) + spaceAt(8);
 /** Dots in the water between two mini-path nodes. */
 const TRAIL_DOTS = [0, 1, 2] as const;
 /** A mini-path node on the hero card. */
@@ -355,12 +355,12 @@ function HeroCard({
   const { t, locale } = useLocale();
   const state = continueState(nextLessonId);
   if (state.kind === 'done') {
-    // Still the hero (the one tinted card, `04 §6.8`), now at rest: a fish
-    // blowing bubbles, the line, and the way to the path.
+    // Still the hero (the one tinted card, `04 §6.8`), now at rest: Ilu, proud
+    // (`04 §1.2.1`: Ilu carries empty states), the line, and the way to the path.
     return (
       <Box background="brand/tint" borderRadius="lg" padding={6} testID="home-hero-done">
         <Stack gap={5} align="center">
-          <HilsaMark width={HERO_DONE_FISH} bubbles />
+          <Mascot art={MASCOTS.ilu.proud} size="lg" />
           <Text token="title-m" align="center">
             {t('home.allLessonsDone')}
           </Text>

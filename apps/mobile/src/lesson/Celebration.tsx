@@ -21,7 +21,15 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { useDerivedValue, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
+import Animated, {
+  interpolate,
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   Canvas,
   Circle,
@@ -35,12 +43,23 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { formatNumber } from '@boro/i18n';
 import type { CompleteSessionResponse, TreeSpecies } from '@boro/schemas';
-import { FOREST_SCENE, entrance, opacity, palette, radius, space, spring } from '@boro/tokens';
+import {
+  FOREST_SCENE,
+  entrance,
+  moment,
+  opacity,
+  palette,
+  radius,
+  space,
+  spring,
+} from '@boro/tokens';
 import {
   CountUp,
   GoalRing,
   HStack,
   Icon,
+  MASCOT_SIZES,
+  Mascot,
   PopIn,
   Stack,
   Text,
@@ -54,6 +73,7 @@ import {
 import { apiConfig } from '../api/config';
 import { getForest } from '../api/client';
 import { FOREST_QUERY_KEY } from '../forest/view';
+import { MASCOTS } from '../mascots/art';
 import { treePicture } from '../forest/scene/sprites';
 import { TREE_GROUND, treeHeight } from '../forest/scene/treeArt';
 import { rewardTiles, treeGrowth, type RewardTile } from './results';
@@ -276,31 +296,65 @@ function TreeMoment({
 
   return (
     <Stack gap={2} align="center">
-      {species !== null ? (
-        <Canvas style={{ width: TREE_BOX, height: TREE_BOX }}>
-          <Circle
-            cx={TREE_BOX / 2}
-            cy={TREE_BOX * 0.55}
-            r={TREE_BOX / 2}
-            opacity={opacity.celebrationShaft}
-          >
-            <RadialGradient
-              c={vec(TREE_BOX / 2, TREE_BOX * 0.55)}
+      <View style={{ width: TREE_BOX, height: TREE_BOX }}>
+        {species !== null ? (
+          <Canvas style={{ width: TREE_BOX, height: TREE_BOX }}>
+            <Circle
+              cx={TREE_BOX / 2}
+              cy={TREE_BOX * 0.55}
               r={TREE_BOX / 2}
-              colors={[palette.kelp[300], 'transparent']}
-            />
-          </Circle>
-          <Group transform={transform}>
-            <Picture picture={treePicture(species, tree.stageAfter)} />
-          </Group>
-        </Canvas>
-      ) : (
-        <View style={{ width: TREE_BOX, height: TREE_BOX }} />
-      )}
+              opacity={opacity.celebrationShaft}
+            >
+              <RadialGradient
+                c={vec(TREE_BOX / 2, TREE_BOX * 0.55)}
+                r={TREE_BOX / 2}
+                colors={[palette.kelp[300], 'transparent']}
+              />
+            </Circle>
+            <Group transform={transform}>
+              <Picture picture={treePicture(species, tree.stageAfter)} />
+            </Group>
+          </Canvas>
+        ) : null}
+        {growth.stageUp ? <ShaplaDrift still={still} /> : null}
+      </View>
       <Text token="title-m" align="center">
         {growth.stageUp ? t('forest.stageUp') : t('lesson.treeGrewLittle')}
       </Text>
     </Stack>
+  );
+}
+
+const SHAPLA = MASCOT_SIZES.sm;
+
+/**
+ * `04 §5.3` "Tree growth": on a new stage, Shapla, the forest guardian, drifts
+ * past once, across the top of the tree while it grows (same start and length as
+ * the growth). Fades in and out at the edges. Still (reduced motion, lite, or a
+ * tap to skip): Shapla rests at the top right, so the stage-up still has its guardian.
+ */
+function ShaplaDrift({ still }: { readonly still: boolean }): React.ReactElement {
+  const progress = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) {
+      progress.value = 1;
+      return;
+    }
+    progress.value = 0;
+    progress.value = withDelay(BEAT * 3, withTiming(1, { duration: moment.treeGrowthMs }));
+  }, [still, progress]);
+  const drift = useAnimatedStyle(() => ({
+    opacity: still ? 1 : interpolate(progress.value, [0, 0.2, 0.8, 1], [0, 1, 1, 0]),
+    transform: [{ translateX: progress.value * (TREE_BOX - SHAPLA) }],
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ position: 'absolute', top: 0, left: 0 }, drift]}
+      testID="celebration-shapla"
+    >
+      <Mascot art={MASCOTS.shapla} size="sm" />
+    </Animated.View>
   );
 }
 

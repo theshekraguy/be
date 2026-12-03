@@ -11,9 +11,11 @@ import type { CSSProperties, ReactNode } from 'react';
 
 export type ImageSource = { readonly uri?: string };
 
+type Style = { readonly width?: number; readonly height?: number } & Record<string, unknown>;
+
 interface Props {
   readonly source: ImageSource | number | string;
-  readonly style?: { readonly width?: number; readonly height?: number } & Record<string, unknown>;
+  readonly style?: Style | readonly (Style | undefined | null | false)[];
   readonly tintColor?: string;
   readonly testID?: string;
 }
@@ -24,7 +26,15 @@ function srcOf(source: Props['source']): string {
   return source.uri ?? '';
 }
 
-export function Image({ source, style, tintColor, testID }: Props): ReactNode {
+/** RN takes a style array; the DOM takes one object. Later entries win, as in RN. */
+function flat(style: Props['style']): Style | undefined {
+  if (style === undefined) return undefined;
+  if (!Array.isArray(style)) return style as Style;
+  return Object.assign({}, ...style.filter(Boolean)) as Style;
+}
+
+export function Image({ source, style: raw, tintColor, testID }: Props): ReactNode {
+  const style = flat(raw);
   return (
     <img
       src={srcOf(source)}

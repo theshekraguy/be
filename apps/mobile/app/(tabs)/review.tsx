@@ -6,7 +6,7 @@ import { layout } from '@boro/tokens';
 import {
   Button,
   Card,
-  HilsaMark,
+  Mascot,
   ListRow,
   Stack,
   Text,
@@ -17,6 +17,7 @@ import {
 } from '@boro/ui';
 import { apiConfig } from '../../src/api/config';
 import { getProgress } from '../../src/api/client';
+import { MASCOTS } from '../../src/mascots/art';
 import { dueState } from '../../src/home/state';
 import { progressQueryKey } from '../../src/report/view';
 
@@ -55,10 +56,10 @@ export default function ReviewHub(): React.ReactElement {
           {due === null ? (
             <TextSkeleton lineHeight={layout.minTouchTarget} lines={2} gap={3} />
           ) : due.kind === 'clear' ? (
-            // `04 §6.12`: an empty state is an illustration and one line. The way
+            // `04 §6.12`: an empty state is an illustration (Ilu, `04 §1.2.1`) and one line. The way
             // forward (the ledger, word packs) is the group right below.
             <Stack gap={3} align="center" style={{ paddingVertical: layout.itemGap }}>
-              <HilsaMark width={layout.minTouchTarget * 2} bubbles color="text/tertiary" />
+              <Mascot art={MASCOTS.ilu.happy} size="md" />
               <Text token="body-l" color="text/secondary" align="center">
                 {t('home.nothingDue')}
               </Text>

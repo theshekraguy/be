@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"><defs>
+    
+    <g id="tail-duo">
+      
+      <path d="M -86,0 C -112,-38 -144,-54 -156,-42 C -166,-32 -152,-10 -132,0 C -152,10 -166,32 -156,42 C -144,54 -112,38 -86,0 Z" fill="#00B3A0" />
+      
+      <path d="M -90,3 C -112,18 -140,38 -154,41 C -142,50 -113,34 -90,3 Z" fill="#008174" />
+      
+      <path d="M -112,-16 C -126,-29 -142,-39 -150,-38 C -145,-30 -132,-19 -118,-11 Z" fill="#EDF2F4" opacity="0.55" />
+      
+      <path d="M -86,0 C -112,-38 -144,-54 -156,-42 C -166,-32 -152,-10 -132,0 C -152,10 -166,32 -156,42 C -144,54 -112,38 -86,0 Z" fill="none" stroke="#0B2E44" stroke-width="4.4" stroke-linejoin="round" />
+    </g>
+
+    <g id="dorsal-duo">
+      
+      <path d="M -36,-50 C -40,-76 -46,-94 -34,-96 C -18,-99 10,-78 24,-55 Z" fill="#00B3A0" />
+      
+      <path d="M -36,-57 C -38,-73 -41,-87 -33,-90 C -27,-91 -20,-84 -16,-77 C -25,-76 -31,-67 -32,-57 Z" fill="#EDF2F4" opacity="0.55" />
+      <path d="M -36,-50 C -40,-76 -46,-94 -34,-96 C -18,-99 10,-78 24,-55 Z" fill="none" stroke="#0B2E44" stroke-width="4.2" stroke-linejoin="round" />
+    </g>
+
+    <g id="pectoral-duo">
+      
+      <path d="M 28,12 C 6,-2 -16,8 -14,28 C -12,48 12,48 30,26 C 34,21 33,15 28,12 Z" fill="#00B3A0" />
+      
+      <path d="M -13,26 C -10,44 11,46 28,26 C 13,38 -4,38 -13,26 Z" fill="#008174" />
+      
+      <path d="M 14,9 C 4,6 -6,10 -8,17 C -3,12 6,11 14,13 Z" fill="#EDF2F4" opacity="0.55" />
+      <path d="M 28,12 C 6,-2 -16,8 -14,28 C -12,48 12,48 30,26 C 34,21 33,15 28,12 Z" fill="none" stroke="#0B2E44" stroke-width="4.2" stroke-linejoin="round" />
+    </g>
+
+    
+    <g id="body-duo-standard">
+      
+      <path d="M -88,0 C -54,-52 24,-72 90,-48 C 122,-36 142,-12 143,6 C 142,28 114,62 56,66 C -12,70 -62,42 -88,0 Z" fill="#EDF2F4" />
+      
+      <path d="M -86,0 C -50,-48 26,-68 92,-46 C 98,-44 103,-41 107,-38 C 40,-52 -32,-36 -86,0 Z" fill="#00B3A0" />
+      
+      <path d="M -82,0 C -30,-34 38,-46 102,-35 C 98,-31 94,-27 90,-24 C 32,-35 -30,-24 -82,0 Z" fill="#008174" />
+      
+      <path d="M -80,8 C -50,45 -4,66 56,61 C 94,58 124,38 138,16 C 118,40 86,52 50,52 C -4,52 -48,34 -80,8 Z" fill="#9DAEB8" />
+      
+      <path d="M -38,-12 C -16,-22 10,-25 32,-22 C 37,-21 37,-14 31,-14 C 10,-16 -14,-13 -35,-4 C -40,-2 -43,-10 -38,-12 Z" fill="#FFFFFF" />
+
+      
+      <path d="M -22,12 C -22,22 -4,22 -4,12 Z" fill="#9DAEB8" />
+      <path d="M 6,12 C 6,22 24,22 24,12 Z" fill="#9DAEB8" />
+      <path d="M -8,26 C -8,36 10,36 10,26 Z" fill="#9DAEB8" />
+
+      
+      <path d="M -88,0 C -54,-52 24,-72 90,-48 C 122,-36 142,-12 143,6 C 142,28 114,62 56,66 C -12,70 -62,42 -88,0 Z" fill="none" stroke="#0B2E44" stroke-width="4.6" stroke-linejoin="round" />
+      
+      <path d="M -80,-2 C -28,-35 36,-46 98,-35" fill="none" stroke="#0B2E44" stroke-width="3.4" stroke-linecap="round" />
+      
+      <path d="M 94,-42 C 58,-26 48,24 74,60" fill="none" stroke="#0B2E44" stroke-width="3.8" stroke-linecap="round" />
+      
+      <path d="M 70,-33 C 40,-26 34,26 65,41 C 51,21 53,-14 70,-33 Z" fill="#FFB300" stroke="#0B2E44" stroke-width="3.6" stroke-linejoin="round" />
+      
+      <ellipse cx="94" cy="18" rx="11.5" ry="6" fill="#F0397A" />
+    </g>
+
+    
+    <g id="eye-duo-dot">
+      <circle cx="0" cy="0" r="12.5" fill="#0B2E44" />
+      
+      <circle cx="-4.5" cy="-4.5" r="4.2" fill="#FFFFFF" />
+    </g>
+  </defs>
+
+  
+  <g transform="translate(215, 215)">
+    <use href="#tail-duo" />
+    <use href="#dorsal-duo" />
+    <use href="#body-duo-standard" />
+    
+    <g transform="translate(94, -8)">
+      <use href="#eye-duo-dot" />
+    </g>
+    <g transform="translate(129, -8) scale(0.86, 0.96)">
+      <use href="#eye-duo-dot" />
+    </g>
+    
+    <path d="M 107,6 C 111,13 120,13 124,6" fill="none" stroke="#0B2E44" stroke-width="3.8" stroke-linecap="round" />
+    
+    <use href="#pectoral-duo" />
+  </g>
+
+  
+  
+  </svg>

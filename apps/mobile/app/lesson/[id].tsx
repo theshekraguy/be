@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -10,6 +10,8 @@ import {
   ExerciseShell,
   HStack,
   Icon,
+  Mascot,
+  PopIn,
   Stack,
   Text,
   TextSkeleton,
@@ -18,6 +20,7 @@ import {
   useTheme,
 } from '@boro/ui';
 import { problemCodeKey } from '@boro/i18n';
+import { moment } from '@boro/tokens';
 import type {
   CompleteSessionRequest,
   CompleteSessionResponse,
@@ -44,6 +47,7 @@ import {
   type MappedUnlock,
 } from '../../src/achievements/unlocks';
 import { badgeArt } from '../../src/achievements/art';
+import { MASCOTS } from '../../src/mascots/art';
 import { apiConfig } from '../../src/api/config';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
 import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
@@ -407,13 +411,33 @@ function LessonFrame({ children }: { readonly children: React.ReactNode }): Reac
 }
 
 function LoadingCard(): React.ReactElement {
+  const { t } = useLocale();
+  // `04 §5.3`: past `loadingMascotAfterMs`, Chingri keeps the learner company. The
+  // skeleton stays: it is the layout, and Chingri is only company.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), moment.loadingMascotAfterMs);
+    return () => clearTimeout(id);
+  }, []);
   return (
-    <Card>
-      <Stack gap={4}>
-        <TextSkeleton lineHeight={28} lines={2} />
-        <TextSkeleton lineHeight={26} lines={4} gap={3} />
-      </Stack>
-    </Card>
+    <Stack gap={5}>
+      <Card>
+        <Stack gap={4}>
+          <TextSkeleton lineHeight={28} lines={2} />
+          <TextSkeleton lineHeight={26} lines={4} gap={3} />
+        </Stack>
+      </Card>
+      {slow ? (
+        <PopIn kind="rise">
+          <HStack gap={3} align="center" testID="lesson-loading-chingri">
+            <Mascot art={MASCOTS.chingri} size="sm" />
+            <Text token="body-m" color="text/secondary">
+              {t('loading.chingri')}
+            </Text>
+          </HStack>
+        </PopIn>
+      ) : null}
+    </Stack>
   );
 }
 
@@ -445,7 +469,7 @@ function AnswerFeedback({
   const dueLine = due !== undefined ? nextReviewLabel(due, Date.now(), copy) : null;
   const tone = graded.correct ? 'success/text' : 'danger/text';
   // Lives in the tinted action dock (`04 §6.9`) — no card of its own.
-  return (
+  const body = (
     <Stack gap={3}>
       <HStack gap={3} align="center">
         <Icon name={graded.correct ? 'check' : 'close'} size="lg" color={tone} />
@@ -463,6 +487,19 @@ function AnswerFeedback({
       ) : null}
       {onExplain !== null ? <ExplainButton onPress={onExplain} /> : null}
     </Stack>
+  );
+  if (graded.correct) return body;
+  // `04 §5.3` "Answer wrong": Chingri peeks in from the bottom-left. Chingri takes
+  // the blame for mistakes (`04 §1.2`), so the miss reads as shared, not scolded.
+  return (
+    <HStack gap={3} align="flex-end">
+      <PopIn kind="rise" testID="lesson-wrong-chingri">
+        <Mascot art={MASCOTS.chingri} size="sm" />
+      </PopIn>
+      <Stack gap={0} grow>
+        {body}
+      </Stack>
+    </HStack>
   );
 }
 
@@ -511,9 +548,13 @@ function Results({ data }: { readonly data: CompleteSessionResponse }): React.Re
 function CheckpointBlock({ view }: { readonly view: CheckpointView }): React.ReactElement {
   return (
     <Stack gap={3}>
-      <Text token="title-s" accessibilityRole="header">
-        {view.heading}
-      </Text>
+      {/* Kakra, the examiner, appears only for checkpoints and exams (`04 §1.2`). */}
+      <HStack gap={3} align="center">
+        <Mascot art={MASCOTS.kakra} size="sm" testID="checkpoint-kakra" />
+        <Text token="title-s" accessibilityRole="header">
+          {view.heading}
+        </Text>
+      </HStack>
       <Text token="body-l">{view.scoreLabel}</Text>
       <Text token="body-l">{view.outcome}</Text>
       {view.repairs.map((item) => (
