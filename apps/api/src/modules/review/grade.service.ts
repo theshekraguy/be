@@ -5,16 +5,22 @@ import {
   localDate,
   reviewReward,
   scheduleCard,
+  slotLateReview,
   speciesForOrdinal,
   thresholds,
+  type Card,
   type Clock,
+  type LoggedReview,
+  type Rating,
   type ReviewReward,
+  type ScheduleResult,
 } from '@boro/learning-engine';
 import { GradeCardResponse, type GradeCardRequest } from '@boro/schemas';
 import {
   findLearnerCard,
   findLiveExercise,
   gradeReviewCard,
+  loadCardReviewLog,
   type Database,
   type RewardWrites,
 } from '@boro/db';
@@ -63,7 +69,16 @@ export class GradeService {
 
     // An offline review keeps the moment it was done (P39's rule), never a future one.
     const atMs = Math.min(Date.parse(req.clientTs), this.clock.now());
-    if (card.state === 'new' || card.dueAt === null || Date.parse(card.dueAt) > atMs) {
+    // `05 §8.3`: a review done before the card's latest one (an offline grade synced
+    // after an online one) is slotted into the log, not applied on top (T-032b).
+    const late =
+      card.lastReviewAt !== null && atMs < Date.parse(card.lastReviewAt)
+        ? await this.replayableLog(userId, cardId, card.reps)
+        : null;
+    if (
+      late === null &&
+      (card.state === 'new' || card.dueAt === null || Date.parse(card.dueAt) > atMs)
+    ) {
       throw new AppError('SRS_CARD_NOT_DUE', { meta: { cardId } });
     }
 
@@ -97,10 +112,17 @@ export class GradeService {
       },
       thresholds({ type: exercise.type, medianElapsedMs: exercise.medianElapsedMs }),
     );
-    const result = scheduleCard(toEngineCard(card), rating, atMs, DEFAULT_SRS);
+    const {
+      review: scheduled,
+      card: next,
+      maturedNow,
+    } = late === null
+      ? onTop(scheduleCard(toEngineCard(card), rating, atMs, DEFAULT_SRS))
+      : slotInto(late, rating, atMs, card.maturedAt, cardId);
     const at = new Date(atMs).toISOString();
     const today = localDate(atMs, req.tzOffsetMinutes);
-    const due = new Date(result.card.due).toISOString();
+    const due = new Date(next.due).toISOString();
+    const lastReviewAt = new Date(next.lastReviewAt ?? atMs).toISOString();
 
     let reward: ReviewReward | null = null;
     await gradeReviewCard(this.db, {
@@ -114,14 +136,15 @@ export class GradeService {
       defaultGoalXp: dailyGoalXp('regular'),
       review: {
         rating,
-        stateBefore: card.state,
-        stabilityBefore: card.stability,
-        difficultyBefore: card.difficulty,
-        stabilityAfter: result.card.stability,
-        difficultyAfter: result.card.difficulty,
-        elapsedDays: result.review.elapsedDays,
-        scheduledDays: result.card.scheduledDays,
-        dueAfter: due,
+        stateBefore: scheduled.review.stateBefore,
+        stabilityBefore: scheduled.review.stabilityBefore,
+        difficultyBefore: scheduled.review.difficultyBefore,
+        stabilityAfter: scheduled.card.stability,
+        difficultyAfter: scheduled.card.difficulty,
+        elapsedDays: scheduled.review.elapsedDays,
+        scheduledDays: scheduled.card.scheduledDays,
+        // What THIS review set. For a late one it differs from the card's final due.
+        dueAfter: new Date(scheduled.card.due).toISOString(),
         elapsedMs: req.elapsedMs,
         exerciseId: exercise.id,
         sessionId: null,
@@ -129,17 +152,17 @@ export class GradeService {
         idempotencyKey,
       },
       after: {
-        state: result.card.state,
-        stability: result.card.stability,
-        difficulty: result.card.difficulty,
+        state: next.state,
+        stability: next.stability,
+        difficulty: next.difficulty,
         dueAt: due,
-        lastReviewAt: at,
-        reps: result.card.reps,
-        lapses: result.card.lapses,
-        elapsedDays: result.card.elapsedDays,
-        scheduledDays: result.card.scheduledDays,
-        learningSteps: result.card.learningSteps,
-        maturedNow: result.maturedNow,
+        lastReviewAt,
+        reps: next.reps,
+        lapses: next.lapses,
+        elapsedDays: next.elapsedDays,
+        scheduledDays: next.scheduledDays,
+        learningSteps: next.learningSteps,
+        maturedNow: maturedNow,
       },
       decide: (day, newlyMatured) => {
         const r = reviewReward({
@@ -171,30 +194,88 @@ export class GradeService {
         wordSenseId: card.wordSenseId,
         skillId: card.skillId,
         direction: card.direction,
-        state: result.card.state,
-        stability: result.card.stability,
-        difficulty: result.card.difficulty,
+        state: next.state,
+        stability: next.stability,
+        difficulty: next.difficulty,
         due,
-        lastReviewedAt: at,
-        reps: result.card.reps,
-        lapses: result.card.lapses,
-        scheduledDays: result.card.scheduledDays,
-        maturedAt: card.maturedAt ?? (result.maturedNow ? at : null),
-        suspended: result.card.state === 'suspended',
+        lastReviewedAt: lastReviewAt,
+        reps: next.reps,
+        lapses: next.lapses,
+        scheduledDays: next.scheduledDays,
+        maturedAt: card.maturedAt ?? (maturedNow ? lastReviewAt : null),
+        suspended: next.state === 'suspended',
       },
       srsUpdate: {
         cardId: card.id,
-        stability: result.card.stability,
-        difficulty: result.card.difficulty,
+        stability: next.stability,
+        difficulty: next.difficulty,
         due,
-        state: result.card.state,
-        scheduledDays: result.card.scheduledDays,
-        maturedNow: result.maturedNow,
+        state: next.state,
+        scheduledDays: next.scheduledDays,
+        maturedNow: maturedNow,
       },
       xpAwarded: r.xp,
       gpAwarded: r.gp.awarded,
     });
   }
+
+  /**
+   * The card's log, when it is complete enough to replay: one row per rep, each with
+   * the due date it set. A card whose history predates its log (a seeded fixture)
+   * is not replayable, and keeps the in-order path.
+   */
+  private async replayableLog(
+    userId: string,
+    cardId: string,
+    reps: number,
+  ): Promise<{ readonly createdAt: number; readonly log: LoggedReview[] } | null> {
+    const found = await loadCardReviewLog(this.db, userId, cardId);
+    if (found === null || found.reviews.length !== reps) return null;
+    const log: LoggedReview[] = [];
+    for (const r of found.reviews) {
+      if (r.dueAfter === null) return null;
+      log.push({
+        rating: r.rating as Rating,
+        reviewedAt: Date.parse(r.reviewedAt),
+        sequence: r.id,
+        dueAfter: Date.parse(r.dueAfter),
+      });
+    }
+    return { createdAt: Date.parse(found.createdAt), log };
+  }
+}
+
+interface Scheduled {
+  /** The review being recorded: its before-state and what it set. */
+  readonly review: ScheduleResult;
+  /** The card after it — for a late review, the whole log replayed. */
+  readonly card: Card;
+  readonly maturedNow: boolean;
+}
+
+function onTop(result: ScheduleResult): Scheduled {
+  return { review: result, card: result.card, maturedNow: result.maturedNow };
+}
+
+function slotInto(
+  late: { readonly createdAt: number; readonly log: readonly LoggedReview[] },
+  rating: Rating,
+  atMs: number,
+  maturedAt: string | null,
+  cardId: string,
+): Scheduled {
+  const out = slotLateReview(
+    late.createdAt,
+    late.log,
+    rating,
+    atMs,
+    maturedAt === null ? null : Date.parse(maturedAt),
+    DEFAULT_SRS,
+  );
+  // Not due at the moment it was done, by the due date the server had set then.
+  if (out.kind === 'not_due')
+    throw new AppError('SRS_CARD_NOT_DUE', { meta: { cardId, late: true } });
+  return { review: out.review, card: out.card, maturedNow: out.maturedNow };
 }
 
 function toRewardWrites(r: ReviewReward, before: Parameters<typeof streakWrites>[1]): RewardWrites {
