@@ -40,6 +40,7 @@ import {
 } from '../src/settings/device';
 import { SETTINGS_QUERY_KEY } from '../src/settings/state';
 import { connectivity, outcomeOf } from '../src/net/connectivity';
+import { useSyncLoop } from '../src/offline/useSyncLoop';
 
 // Held until the fonts are registered. Showing a frame of Latin fallback and then
 // swapping to Hind Siliguri is the FOUT `04 §4.1` bundles fonts to avoid.
@@ -72,6 +73,7 @@ const queryClient = new QueryClient({
  * last under the gesture bar — found on a physical Android 14 phone (T-007).
  */
 function Screens(): React.ReactElement {
+  useSyncLoop();
   const theme = useTheme();
   return (
     <SafeAreaView

@@ -184,6 +184,8 @@ export const C = {
     backoffBaseMs: 1_000,
     /** … capped at 5 minutes, with jitter. */
     backoffMaxMs: 300_000,
+    /** `05 §8.2`: the sync loop also runs on this timer, besides foreground and reconnect. */
+    intervalMs: 60_000,
   },
 } as const;
 
