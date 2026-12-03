@@ -64,8 +64,9 @@ describe('OptionChip', () => {
     expect(play).not.toHaveBeenCalled();
     expect(mounted.container.querySelector('path')).not.toBeNull();
 
+    /** The learner's pick, checked: `selected` → `to`. */
     function Grade({ to }: { readonly to: OptionChipState }): ReactNode {
-      const [state, setState] = useState<OptionChipState>('default');
+      const [state, setState] = useState<OptionChipState>('selected');
       return <OptionChip id="cat" label="cat" state={state} onPress={() => setState(to)} />;
     }
 
@@ -87,5 +88,25 @@ describe('OptionChip', () => {
     expect(play).toHaveBeenCalledWith('buttonPress');
     expect(play).not.toHaveBeenCalledWith('correct');
     expect(play).not.toHaveBeenCalledWith('wrong');
+  });
+
+  it('stays silent when a wrong pick reveals the right option (default → correct)', () => {
+    const play = vi.fn();
+    /** Another option, not the pick: the check marks it `correct` to show the answer. */
+    function Reveal(): ReactNode {
+      const [state, setState] = useState<OptionChipState>('default');
+      return (
+        <>
+          <OptionChip id="cat" label="cat" state={state} />
+          <button type="button" onClick={() => setState('correct')}>
+            check
+          </button>
+        </>
+      );
+    }
+    const revealed = renderWithTheme(<Reveal />, { play });
+    fireEvent.click(revealed.getByText('check'));
+    expect(revealed.getByRole('radio').getAttribute('aria-checked')).toBe('true');
+    expect(play).not.toHaveBeenCalled();
   });
 });

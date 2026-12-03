@@ -59,6 +59,11 @@ export const moment = {
   rankTransformMs: 700,
   /** Above this, show Chingri doing something useless and funny — never a spinner. */
   loadingMascotAfterMs: 800,
+  /**
+   * A sheet that opens by itself after a wrong answer waits this long, so the wrong
+   * sound and the settle land first and the page turn follows instead of stacking.
+   */
+  explainAutoOpenDelayMs: 600,
   maxCelebrationMs: 1200,
 } as const;
 

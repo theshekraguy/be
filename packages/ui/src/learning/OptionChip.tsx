@@ -127,8 +127,11 @@ export function OptionChip({
     // must not replay the pop. The transition is the event.
     if (from === state) return;
 
-    if (state === 'correct') play('correct');
-    else if (state === 'wrong') play('wrong');
+    // Only the learner's own pick sounds: it was `selected` when the answer was
+    // checked. A wrong pick also reveals the right option (`default` → `correct`),
+    // and that must not play "correct" over the "wrong" (founder, 2026-12-03).
+    if (from === 'selected' && state === 'correct') play('correct');
+    else if (from === 'selected' && state === 'wrong') play('wrong');
 
     const instant = { duration: 0 };
     if (state === 'correct' && !theme.reduceMotion) {

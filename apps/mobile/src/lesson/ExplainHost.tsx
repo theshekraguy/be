@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { layout, radius } from '@boro/tokens';
+import { layout, moment, radius } from '@boro/tokens';
 import {
   ExplainSheet,
   HStack,
@@ -58,8 +58,13 @@ export function useExplanationSheet(
     const key = autoOpenKey(graded, attemptIdentity);
     if (key === null) return;
     if (autoOpenedFor.current === key) return;
-    autoOpenedFor.current = key;
-    setOpen(true);
+    // A beat after the answer, not with it: the wrong sound first, then the sheet.
+    // Marked as opened only when it opens, so a re-render inside the beat re-arms it.
+    const timer = setTimeout(() => {
+      autoOpenedFor.current = key;
+      setOpen(true);
+    }, moment.explainAutoOpenDelayMs);
+    return () => clearTimeout(timer);
   }, [graded, attemptIdentity]);
 
   return {

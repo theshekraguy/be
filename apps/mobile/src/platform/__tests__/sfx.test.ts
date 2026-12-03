@@ -25,6 +25,7 @@ async function settle(): Promise<void> {
   await Promise.resolve();
 }
 
+// Players are cached for the module's life, so each test plays sounds no earlier test has.
 describe('sfx', () => {
   beforeEach(() => {
     setSfxEnabled(true);
@@ -35,9 +36,9 @@ describe('sfx', () => {
     createAudioPlayer.mockReturnValueOnce(player);
     const before = createAudioPlayer.mock.calls.length;
 
-    playSfx('sheetClose');
+    playSfx('lessonComplete');
     await settle();
-    playSfx('sheetClose');
+    playSfx('lessonComplete');
     await settle();
 
     expect(createAudioPlayer.mock.calls.length - before).toBe(1);
@@ -45,16 +46,30 @@ describe('sfx', () => {
     expect(player.play).toHaveBeenCalledTimes(2);
   });
 
+  it('plays the one page-turn file for opening and closing a sheet, through one player', async () => {
+    const player = fakePlayer();
+    createAudioPlayer.mockReturnValueOnce(player);
+    const before = createAudioPlayer.mock.calls.length;
+
+    playSfx('sheetOpen');
+    await settle();
+    playSfx('sheetClose');
+    await settle();
+
+    expect(createAudioPlayer.mock.calls.length - before).toBe(1);
+    expect(player.play).toHaveBeenCalledTimes(2);
+  });
+
   it('plays nothing while the setting is off, and plays again once it is on', async () => {
     const player = fakePlayer();
     createAudioPlayer.mockReturnValueOnce(player);
     setSfxEnabled(false);
-    playSfx('sheetOpen');
+    playSfx('tap');
     await settle();
     expect(player.play).not.toHaveBeenCalled();
 
     setSfxEnabled(true);
-    playSfx('sheetOpen');
+    playSfx('tap');
     await settle();
     expect(player.play).toHaveBeenCalledTimes(1);
   });

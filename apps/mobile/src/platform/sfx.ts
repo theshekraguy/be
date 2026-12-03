@@ -3,8 +3,8 @@
  * `audio.ts`, which plays one lesson clip at a time: a tap sound must never stop
  * the word the learner is listening to.
  *
- * One player per sound, made on first use and kept, so a repeat restarts the same
- * short file instead of decoding it again. A sound is never load-bearing: when the
+ * One player per file, made on first use and kept, so a repeat restarts the same
+ * short file instead of decoding it again (opening and closing a sheet share one). A sound is never load-bearing: when the
  * setting is off, or a player fails, nothing happens and nothing is reported.
  *
  * Only the sounds a v0.1 moment plays are imported, so only those are bundled.
@@ -19,8 +19,7 @@ import lessonComplete from '@boro/assets/sfx/lesson-complete.m4a';
 import treeStageUp from '@boro/assets/sfx/tree-stage-up.m4a';
 import tap from '@boro/assets/sfx/tap.m4a';
 import achievement from '@boro/assets/sfx/achievement.m4a';
-import sheetOpen from '@boro/assets/sfx/sheet-open.m4a';
-import sheetClose from '@boro/assets/sfx/sheet-close.m4a';
+import sheet from '@boro/assets/sfx/sheet.m4a';
 import { playHaptic } from './haptics';
 
 const FILES = {
@@ -30,8 +29,10 @@ const FILES = {
   treeStageUp,
   tap,
   achievement,
-  sheetOpen,
-  sheetClose,
+  // One short page turn for both, at the founder's ear (2026-12-03, `24 §5` P93): the
+  // opening flip was too long.
+  sheetOpen: sheet,
+  sheetClose: sheet,
 } as const;
 
 export type SfxName = keyof typeof FILES;
@@ -51,7 +52,7 @@ export const SFX_FOR_HAPTIC: Readonly<Partial<Record<HapticToken, SfxName>>> = {
 
 /** On until the settings read says otherwise (`03 §14`: default on). */
 let enabled = true;
-const players = new Map<SfxName, AudioPlayer>();
+const players = new Map<(typeof FILES)[SfxName], AudioPlayer>();
 
 /** Follows the learner's "Sound effects" setting. Turning it off stops nothing mid-sound: they are under 2 s. */
 export function setSfxEnabled(on: boolean): void {
@@ -59,10 +60,11 @@ export function setSfxEnabled(on: boolean): void {
 }
 
 function playerFor(name: SfxName): AudioPlayer {
-  const existing = players.get(name);
+  const file = FILES[name];
+  const existing = players.get(file);
   if (existing !== undefined) return existing;
-  const made = createAudioPlayer(FILES[name]);
-  players.set(name, made);
+  const made = createAudioPlayer(file);
+  players.set(file, made);
   return made;
 }
 
