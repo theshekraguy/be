@@ -89,7 +89,7 @@ tools/content/
 
 > **As built (T-011, 2026-11-17):** raw downloads live in `tools/content/.cache/raw/` and stage output in
 > `tools/content/out/stage/`, both already gitignored — `data/raw` and `data/stage` above mean those. Where
-> the committed `data/final/` lives is settled when `T-016` first writes to it. **Settled (T-016, P104):**
+> the committed `data/final/` lives is settled when `T-016` first writes to it. **Settled (T-016, P106):**
 > `tools/content/data/final/`, beside the gitignored `data/draft/`; it stays ignored (by `*.jsonl`) while every record
 > is unreviewed, and is un-ignored by the PR whose output first passes `08-validate`. Run the stages with
 > `pnpm --filter @boro/content-pipeline run fetch-sources | normalise | join` (`fetch` alone is pnpm's own
