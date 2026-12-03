@@ -11,7 +11,15 @@ import {
   SyncBatchResponse,
   type OutboxEntry,
 } from '@boro/schemas';
-import { SEED_IDS, createDb, learnerRewardTotals, seedMvp, type Database } from '@boro/db';
+import {
+  SEED_IDS,
+  createDb,
+  learnerRewardTotals,
+  loadUnitPack,
+  publishLessonVersion,
+  seedMvp,
+  type Database,
+} from '@boro/db';
 import { randomUUID } from 'node:crypto';
 import { ProblemFilter } from '../common/filters/problem.filter.js';
 import { IdempotencyInterceptor } from '../common/interceptors/idempotency.interceptor.js';
@@ -298,9 +306,7 @@ describeDb('T-032a · POST /v1/sync/batch', () => {
 
   it('rejects, with a code, what it cannot replay — and carries on with the rest', async () => {
     const [complete, answer] = await offlineLesson();
-    const unsupported = entry('session.create', ago(90_000), {
-      lessonId: SEED_IDS.completableLesson,
-    });
+    const unsupported = entry('word.capture', ago(90_000), { lemma: 'bazaar' });
     const malformed = entry('review.grade', ago(80_000), { cardId: 'not-a-uuid', body: {} });
     const unknown = entry('session.complete', ago(70_000), {
       sessionId: randomUUID(),
@@ -315,6 +321,109 @@ describeDb('T-032a · POST /v1/sync/batch', () => {
       expect.objectContaining({ key: answer!.key, status: 'applied' }),
       expect.objectContaining({ key: complete!.key, status: 'applied' }),
     ]);
+  });
+
+  /** Publishes the lesson and reads back the version a pack would carry. */
+  async function publishedVersion(): Promise<{
+    lessonVersionId: string;
+    version: number;
+    itemIds: string[];
+  }> {
+    await db.transaction((tx) =>
+      publishLessonVersion(tx, { lessonId: SEED_IDS.completableLesson, actorId: LEARNER }),
+    );
+    const rows = await loadUnitPack(db, SEED_IDS.unit);
+    const lesson = rows?.lessons.find((l) => l.lessonId === SEED_IDS.completableLesson);
+    if (lesson === undefined) throw new Error('lesson not in the unit pack');
+    const exercises = (lesson.payload as { exercises: { id: string }[] }).exercises;
+    return {
+      lessonVersionId: lesson.lessonVersionId,
+      version: lesson.version,
+      itemIds: exercises.map((e) => e.id),
+    };
+  }
+
+  /** T-032c: a whole lesson played from a pack with the radio off, queued in order. */
+  function offlineFromPack(
+    v: { lessonVersionId: string; itemIds: string[] },
+    sessionId: string = randomUUID(),
+  ): OutboxEntry[] {
+    return [
+      entry('session.create', ago(90_000), {
+        sessionId,
+        body: {
+          lessonId: SEED_IDS.completableLesson,
+          lessonVersionId: v.lessonVersionId,
+          itemIds: v.itemIds,
+          clientStartedAt: ago(90_000),
+          tzOffsetMinutes: TZ,
+        },
+      }),
+      entry('session.answer', ago(60_000), { sessionId, body: answerBody(ago(60_000)) }),
+      entry('session.complete', ago(30_000), { sessionId, body: completeBody(ago(30_000)) }),
+    ];
+  }
+
+  it('replays a lesson started offline from a pack: create, answer, complete', async () => {
+    const v = await publishedVersion();
+    const [create, answer, complete] = offlineFromPack(v);
+    const res = await sync([complete!, answer!, create!]);
+    expect(res.results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
+    expect(res.results[0]).toMatchObject({
+      key: create!.key,
+      result: { lessonVersion: v.version, itemCount: v.itemIds.length },
+    });
+    expect(await xp()).toBeGreaterThan(0);
+
+    const again = await sync([create!, answer!, complete!]);
+    expect(again.results.map((r) => r.status)).toEqual(['replayed', 'replayed', 'replayed']);
+  });
+
+  it('accepts the version the device played after the lesson was republished (05 §8.3)', async () => {
+    const played = await publishedVersion();
+    const newer = await publishedVersion();
+    expect(newer.version).toBeGreaterThan(played.version);
+    const res = await sync(offlineFromPack(played));
+    expect(res.results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
+    expect(res.results[0]).toMatchObject({ result: { lessonVersion: played.version } });
+  });
+
+  it('refuses foreign items, an unknown version, and a session id another learner holds', async () => {
+    const v = await publishedVersion();
+    const [wrongItems] = offlineFromPack({ ...v, itemIds: ['not-an-item'] });
+    const [unknown] = offlineFromPack({ ...v, lessonVersionId: randomUUID() });
+    const res = await sync([wrongItems!, unknown!]);
+    // Same instant: the order between them is the keys', which are random.
+    expect(res.results).toHaveLength(2);
+    expect(res.results).toEqual(
+      expect.arrayContaining([
+        { key: wrongItems!.key, status: 'rejected', code: 'VALIDATION_FAILED' },
+        { key: unknown!.key, status: 'rejected', code: 'LESSON_NOT_FOUND' },
+      ]),
+    );
+
+    // A session id this learner made, sent by somebody else.
+    const sessionId = randomUUID();
+    const [mine] = offlineFromPack(v, sessionId);
+    expect((await sync([mine!])).results[0]?.status).toBe('applied');
+    const auth = AuthResponse.parse(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/auth/guest',
+          remoteAddress: freshIp(),
+          headers: { 'content-type': 'application/json' },
+          payload: { deviceInstallId: randomUUID() },
+        })
+      ).json(),
+    );
+    TOKEN = auth.tokens.accessToken;
+    const [theirs] = offlineFromPack(v, sessionId);
+    expect((await sync([theirs!])).results[0]).toEqual({
+      key: theirs!.key,
+      status: 'rejected',
+      code: 'VALIDATION_FAILED',
+    });
   });
 
   /**

@@ -51,6 +51,30 @@ export const SyncSessionCompletePayload = z.object({
 export const SyncReviewGradePayload = z.object({ cardId: Uuid, body: GradeCardRequest });
 export const SyncQuestClaimPayload = z.object({ body: ClaimChestRequest });
 
+/**
+ * A lesson session the device started offline from a downloaded pack (T-032c, AQ31
+ * (8)). The device names the session, so its answers and completion — queued after
+ * it — can refer to it before the server has seen it. `itemIds` are the pack's items
+ * for that lesson version, in order; the server checks them against the snapshot.
+ */
+export const OfflineSessionCreate = z.object({
+  lessonId: Uuid,
+  /** `05 §8.3`: the version the device played, accepted even if content moved on. */
+  lessonVersionId: Uuid,
+  itemIds: z.array(z.string().min(1)).min(1).max(64),
+  clientStartedAt: IsoDateTime,
+  tzOffsetMinutes: TzOffsetMinutes,
+});
+export type OfflineSessionCreate = z.infer<typeof OfflineSessionCreate>;
+export const SyncSessionCreatePayload = z.object({ sessionId: Uuid, body: OfflineSessionCreate });
+
+export const OfflineSessionCreated = z.object({
+  sessionId: Uuid,
+  lessonVersion: z.number().int().min(1),
+  itemCount: z.number().int().min(1),
+});
+export type OfflineSessionCreated = z.infer<typeof OfflineSessionCreated>;
+
 export const SyncBatchRequest = z.object({
   /** Bounded so a month offline cannot produce one unprocessable request. */
   entries: z.array(OutboxEntry).min(1).max(200),
