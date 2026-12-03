@@ -187,7 +187,7 @@ describe('row size', () => {
       space[5] * 2 +
       space[4] * 2;
     expect(UNIT_HEADER_ESTIMATE).toBe(header);
-    expect(LESSON_NODE_ESTIMATE).toBe(space[12] + space[3]);
+    expect(LESSON_NODE_ESTIMATE).toBe(space[12] + space[8]);
     expect(PATH_ROW_ESTIMATE).toBe(Math.max(LESSON_NODE_ESTIMATE, UNIT_HEADER_ESTIMATE));
     expect(PATH_ROW_ESTIMATE).toBeGreaterThanOrEqual(UNIT_HEADER_ESTIMATE);
 

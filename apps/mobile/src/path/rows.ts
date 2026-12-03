@@ -8,6 +8,7 @@
 import type { PathNodeStatus } from '@boro/schemas';
 import type { Translator } from '@boro/i18n';
 import { space, typography } from '@boro/tokens';
+import type { Link } from './trail';
 import { learnerCopy } from '../copy';
 
 export interface PathLessonSource {
@@ -50,6 +51,17 @@ export interface LessonNodeRow {
    * Continues across units: the path is one snake, not one per unit.
    */
   readonly lessonIndex: number;
+  /**
+   * The dotted link from the lesson above and to the lesson below (P87), or null
+   * at a unit's edge: a unit banner breaks the trail. `done` when both ends are
+   * complete, so the walked part of the river reads as walked.
+   */
+  readonly incoming: TrailLink | null;
+  readonly outgoing: TrailLink | null;
+}
+
+export interface TrailLink extends Link {
+  readonly done: boolean;
 }
 
 export type PathRow = UnitHeaderRow | LessonNodeRow;
@@ -75,10 +87,29 @@ export const UNIT_HEADER_ESTIMATE =
   space[4] * 2;
 
 /**
- * The current node is the tallest circle (`space[12]`). `space[3]` is the
- * vertical padding (`space[2]` on each side).
+ * A lesson row's fixed height: the tallest circle (`space[12]`, the current
+ * node) plus room for the trail between nodes (P87). Fixed, not a minimum, so
+ * the trail's geometry holds.
  */
-export const LESSON_NODE_ESTIMATE = space[12] + space[3];
+export const LESSON_NODE_ESTIMATE = space[12] + space[8];
+
+/** Node radius by status, matching `PathNode`'s two disc sizes. */
+export function nodeRadius(status: PathNodeStatus): number {
+  return (status === 'current' ? space[12] : space[11]) / 2;
+}
+
+function link(
+  upper: { readonly status: PathNodeStatus; readonly lessonIndex: number },
+  lower: { readonly status: PathNodeStatus; readonly lessonIndex: number },
+): TrailLink {
+  return {
+    fromX: zigZagOffset(upper.lessonIndex),
+    toX: zigZagOffset(lower.lessonIndex),
+    fromRadius: nodeRadius(upper.status),
+    toRadius: nodeRadius(lower.status),
+    done: upper.status === 'complete' && lower.status === 'complete',
+  };
+}
 
 /**
  * FlashList 2 (the Expo 58 pin) dropped `estimatedItemSize`. This is the
@@ -149,14 +180,26 @@ export function pathRows(units: readonly PathUnitSource[], copy: Translator): Pa
       done: counts.done,
       total: counts.total,
     });
-    for (const lesson of unit.lessons) {
+    const first = lessonIndex;
+    for (const [i, lesson] of unit.lessons.entries()) {
+      const here = { status: lesson.status, lessonIndex: first + i };
+      const above = unit.lessons[i - 1];
+      const below = unit.lessons[i + 1];
       rows.push({
         kind: 'lesson-node',
         key: `lesson:${lesson.id}`,
         lessonId: lesson.id,
         status: lesson.status,
         title: lessonTitle(lesson.title, copy),
-        lessonIndex,
+        lessonIndex: here.lessonIndex,
+        incoming:
+          above === undefined
+            ? null
+            : link({ status: above.status, lessonIndex: here.lessonIndex - 1 }, here),
+        outgoing:
+          below === undefined
+            ? null
+            : link(here, { status: below.status, lessonIndex: here.lessonIndex + 1 }),
       });
       lessonIndex += 1;
     }

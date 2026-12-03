@@ -39,6 +39,7 @@ import {
   type UnitHeaderRow,
 } from '../../src/path/rows';
 import { reviewErrorKey } from '../../src/review/session';
+import { TRAIL_DOT, rowTrail } from '../../src/path/trail';
 
 /** The faint fish in the corner of a unit banner. */
 const BANNER_FISH = spaceAt(12) + spaceAt(8);
@@ -309,26 +310,51 @@ function UnitHeader({ row }: { readonly row: UnitHeaderRow }): React.ReactElemen
 
 function LessonRow({ row }: { readonly row: LessonNodeRow }): React.ReactElement {
   const router = useRouter();
+  const theme = useTheme();
   const open = useCallback(() => {
     router.push(`/lesson/${row.lessonId}` as Href);
   }, [router, row.lessonId]);
+  const height = pathRowSize(row);
+  const dots = useMemo(
+    () => [
+      ...rowTrail(row.incoming, null, height).map((p) => ({ ...p, done: row.incoming?.done })),
+      ...rowTrail(null, row.outgoing, height).map((p) => ({ ...p, done: row.outgoing?.done })),
+    ],
+    [row.incoming, row.outgoing, height],
+  );
   return (
-    <View
-      style={{
-        minHeight: pathRowSize(row),
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingVertical: spaceAt(2),
-        paddingHorizontal: spaceAt(5),
-        transform: [{ translateX: zigZagOffset(row.lessonIndex) }],
-      }}
-    >
-      <PathNode
-        status={row.status}
-        {...(row.title !== null ? { title: row.title } : {})}
-        {...(row.status === 'locked' ? {} : { onPress: open })}
-        testID={row.key}
-      />
+    <View style={{ height, justifyContent: 'center', alignItems: 'center' }}>
+      {/* The trail sits behind the node, drawn from the row's centre line. */}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ position: 'absolute', top: 0, left: '50%', width: 0, height }}
+      >
+        {dots.map((dot, i) => (
+          <View
+            key={i}
+            style={{
+              position: 'absolute',
+              left: dot.x - TRAIL_DOT / 2,
+              top: dot.y - TRAIL_DOT / 2,
+              width: TRAIL_DOT,
+              height: TRAIL_DOT,
+              borderRadius: TRAIL_DOT / 2,
+              backgroundColor:
+                dot.done === true ? theme.colors['success/fill'] : theme.colors['border/strong'],
+            }}
+          />
+        ))}
+      </View>
+      <View style={{ transform: [{ translateX: zigZagOffset(row.lessonIndex) }] }}>
+        <PathNode
+          status={row.status}
+          {...(row.title !== null ? { title: row.title } : {})}
+          {...(row.status === 'locked' ? {} : { onPress: open })}
+          testID={row.key}
+        />
+      </View>
     </View>
   );
 }
