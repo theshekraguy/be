@@ -62,6 +62,27 @@ export const FOREST_SCENE = {
   /** Seed sprite size and its scale in the empty forest. */
   seedSize: 36,
   seedScale: 2,
+  /**
+   * Swimming (founder, 2026-12-03, P94): the whole-forest view is zoom 1, and a pinch
+   * goes in to this. Never below 1 — the whole forest already fits.
+   */
+  zoomMax: 3,
+  /**
+   * How far each riverbed layer moves for a pixel of swimming: the far silt least, the
+   * near plants with the trees. That difference is the depth (`03 §7.7`).
+   */
+  parallax: { far: 0.35, mid: 0.65, near: 1 },
+  /**
+   * Copies of each riverbed layer side by side, so the bed never ends as you swim
+   * sideways. One left of the screen (the far dunes spill over a tile's edge), and
+   * enough to the right to cover the screen at zoom 1.
+   */
+  layerTiles: 4,
+  /**
+   * A finger lifted over a tree this soon after swimming or pinching ended a swim,
+   * not a tap: the tree's sheet does not open.
+   */
+  tapAfterSwimMs: 250,
 } as const;
 
 export type ForestSceneToken = typeof FOREST_SCENE;
