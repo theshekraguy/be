@@ -46,3 +46,4 @@ export * from './admin/audit.js';
 export * from './admin/content.js';
 export * from './admin/learners.js';
 export * from './admin/quality.js';
+export * from './admin/words.js';

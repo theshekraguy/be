@@ -204,6 +204,27 @@ export type {
   SetStatusOutcome,
 } from './queries/admin.js';
 export {
+  UNRANKED_WORD,
+  countWordsByStatus,
+  listWordQueue,
+  loadAdminWord,
+  reviewWord,
+  updateAdminWord,
+} from './queries/adminWords.js';
+export type {
+  AdminWordReviewRow,
+  AdminWordRow,
+  FieldProblem,
+  WordActor,
+  WordChangeOutcome,
+  WordEdit,
+  WordQueueCursor,
+  WordQueueRow,
+  WordReviewOutcome,
+} from './queries/adminWords.js';
+export { inspectReviewWord, seedReviewWord } from './seed/reviewWord.js';
+export type { ReviewWordState, SeededReviewWord } from './seed/reviewWord.js';
+export {
   createPlacementAttempt,
   expirePlacement,
   findActivePlacement,

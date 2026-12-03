@@ -37,3 +37,24 @@ export function canTransition(
   if (roles.includes('owner') || roles.some((r) => allowed.includes(r))) return { ok: true };
   return { ok: false, reason: 'role_not_allowed' };
 }
+
+/**
+ * Who may change the TEXT of content in each status (T-071, `09 §2.3`, `24 §5` P101).
+ * Draft and in-review work is the editors' and reviewers'. A live item reaches learners
+ * the moment it changes (`09 §8`: words are mutable with audit), so an edit to it is a
+ * publish — only those who may make content live (I6) may make it. Archived content is
+ * the admin's, as its moves are. `owner` passes every check.
+ */
+export const CONTENT_EDITORS: Readonly<Record<ContentStatus, readonly AdminRole[]>> = {
+  draft: ['content_editor', 'content_reviewer', 'admin'],
+  in_review: ['content_editor', 'content_reviewer', 'admin'],
+  live: ['content_reviewer', 'admin'],
+  archived: ['admin'],
+};
+
+/** Whether an admin holding `roles` may edit content that is currently `status`. */
+export function canEditContent(roles: readonly AdminRole[], status: ContentStatus): boolean {
+  if (roles.includes('owner')) return true;
+  const allowed = CONTENT_EDITORS[status];
+  return roles.some((r) => allowed.includes(r));
+}

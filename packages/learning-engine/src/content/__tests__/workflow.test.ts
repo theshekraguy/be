@@ -1,7 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  CONTENT_EDITORS,
   CONTENT_TRANSITIONS,
+  canEditContent,
   canTransition,
   type AdminRole,
   type ContentStatus,
@@ -68,6 +70,46 @@ describe('canTransition — AQ22, I6', () => {
           if (d.ok) expect(listed).toBe(true);
         },
       ),
+    );
+  });
+});
+
+describe('canEditContent — T-071, P101, I6', () => {
+  it('lets editors change draft and in-review work, but not live content', () => {
+    expect(canEditContent(['content_editor'], 'draft')).toBe(true);
+    expect(canEditContent(['content_editor'], 'in_review')).toBe(true);
+    // Editing a live word reaches learners at once: it is a publish.
+    expect(canEditContent(['content_editor'], 'live')).toBe(false);
+    expect(canEditContent(['content_reviewer'], 'live')).toBe(true);
+    expect(canEditContent(['admin'], 'live')).toBe(true);
+  });
+
+  it('leaves archived content to admins and the owner', () => {
+    expect(canEditContent(['content_reviewer'], 'archived')).toBe(false);
+    expect(canEditContent(['admin'], 'archived')).toBe(true);
+    expect(canEditContent(['owner'], 'archived')).toBe(true);
+  });
+
+  it('gives support, analyst and readonly no edits at all', () => {
+    for (const role of ['support', 'analyst', 'readonly'] as const) {
+      for (const status of STATUSES) expect(canEditContent([role], status)).toBe(false);
+    }
+  });
+
+  it('whoever may edit live content may also make content live (I6)', () => {
+    fc.assert(
+      fc.property(fc.subarray(ROLES), (roles) => {
+        if (canEditContent(roles, 'live')) {
+          expect(canTransition(roles, 'in_review', 'live').ok).toBe(true);
+        }
+        if (roles.includes('owner')) {
+          for (const status of STATUSES) expect(canEditContent(roles, status)).toBe(true);
+        }
+        for (const status of STATUSES) {
+          const listed = roles.some((r) => CONTENT_EDITORS[status].includes(r));
+          expect(canEditContent(roles, status)).toBe(listed || roles.includes('owner'));
+        }
+      }),
     );
   });
 });

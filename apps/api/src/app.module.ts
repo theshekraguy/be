@@ -50,6 +50,7 @@ import { AdminAuthController } from './modules/admin/admin-auth.controller.js';
 import { AdminContentController } from './modules/admin/admin-content.controller.js';
 import { AdminLearnersController } from './modules/admin/admin-learners.controller.js';
 import { AdminQualityController } from './modules/admin/admin-quality.controller.js';
+import { AdminWordsController } from './modules/admin/admin-words.controller.js';
 import cron from 'node-cron';
 import { JobsService } from './modules/jobs/jobs.service.js';
 import { AdminGuard } from './modules/admin/admin.guard.js';
@@ -98,6 +99,7 @@ export class AppModule {
         AdminContentController,
         AdminLearnersController,
         AdminQualityController,
+        AdminWordsController,
         PlacementController,
       ],
       providers: [
