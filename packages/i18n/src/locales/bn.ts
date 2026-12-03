@@ -353,6 +353,9 @@ export const bn = {
   'offline.sizeMb': '{{n}} এমবি',
   'offline.failed': 'নামানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করো।',
   'offline.unavailable': 'এই ইউনিট এখনো নামানো যায় না।',
+  // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
+  'lesson.offlineDoneTitle': 'পাঠ শেষ — ফোনে রাখা হলো',
+  'lesson.offlineDoneBody': 'ইন্টারনেট ফিরলে তোমার XP আর অগ্রগতি যোগ হবে।',
 
   // ── ranks (`04 §1.2.2`) ─────────────────────────────────────────────────────
   'rank.jatka': 'জাটকা',
@@ -409,6 +412,10 @@ export const bn = {
   'error.sessionIncomplete': 'পাঠের সব প্রশ্ন এখনো শেষ হয়নি। বাকিগুলো করে নাও',
   'error.outOfHearts': 'হার্ট শেষ। অপেক্ষা করো, বা রিভিউ করে ফিরিয়ে নাও',
   'error.mistakeNotFound': 'এই ভুলটা খাতায় খোলা নেই। অন্য একটা বেছে নাও',
+  /** TODO(copy): the shop (T-037) — founder to review. Nothing was charged. */
+  'error.insufficientPearls': 'এটা কিনতে আরও মুক্তা লাগবে। পাঠ শেষ করে মুক্তা জমাও',
+  /** TODO(copy) */
+  'error.cosmeticAlreadyOwned': 'এটা তো তোমার কাছে আগেই আছে। কোনো মুক্তা কাটা হয়নি',
   'error.credentialsInvalid': 'ইমেইল বা পাসওয়ার্ড মিলছে না',
   'error.emailAlreadyRegistered': 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগইন করো',
   /** Speech/writing scoring failed. `20 §4`: never costs a heart, never blocks. */

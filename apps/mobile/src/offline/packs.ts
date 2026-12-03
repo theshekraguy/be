@@ -62,3 +62,16 @@ export function listStoredPacks(): Promise<StoredPackMeta[]> {
 export function setPackPinned(unitId: string, pinned: boolean): Promise<void> {
   return deps().store.setPinned(unitId, pinned);
 }
+
+/**
+ * The downloaded pack that holds this lesson, or null (I2). Opening a pack counts as
+ * using it, so a unit being played offline is not pruned as idle (P97).
+ */
+export async function findPackForLesson(lessonId: string): Promise<LessonPackContent | null> {
+  const d = deps();
+  for (const meta of await d.store.list()) {
+    const pack = await openUnitPack(meta.unitId, d);
+    if (pack?.lessons.some((l) => l.lessonId === lessonId) === true) return pack;
+  }
+  return null;
+}

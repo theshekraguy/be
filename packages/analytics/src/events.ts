@@ -186,6 +186,11 @@ export const EVENTS = {
   }),
   'gamify.quest_claimed': z.object({ questId: Uuid, rewardPearls: z.number().int().min(0) }),
   'gamify.achievement_unlocked': z.object({ achievementKey: z.string().min(1) }),
+  /** T-037: a pearl-shop purchase the server accepted (`03 MN-7`). Never money in v0.1. */
+  'gamify.cosmetic_purchased': z.object({
+    itemKey: z.string().min(1),
+    pricePearls: z.number().int().positive(),
+  }),
   'gamify.rank_changed': z.object({
     rank: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
     pips: z.number().int().min(1).max(5),

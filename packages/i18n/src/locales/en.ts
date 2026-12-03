@@ -290,6 +290,9 @@ export const en: Record<BnKey, string> = {
   'offline.sizeMb': '{{n}} MB',
   'offline.failed': "Couldn't download. Check your connection and try again.",
   'offline.unavailable': "This unit can't be downloaded yet.",
+  // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
+  'lesson.offlineDoneTitle': 'Lesson done — saved on this phone',
+  'lesson.offlineDoneBody': "Your XP and progress will be added when you're back online.",
 
   // ── ranks ───────────────────────────────────────────────────────────────────
   'rank.jatka': 'Jatka',
@@ -344,6 +347,8 @@ export const en: Record<BnKey, string> = {
   'error.sessionIncomplete': 'Some questions in this lesson are still left. Finish them first',
   'error.outOfHearts': 'Out of hearts. Wait, or do some reviews to get one back',
   'error.mistakeNotFound': 'That mistake is not open in your ledger. Choose another',
+  'error.insufficientPearls': 'You need more pearls for this. Finish a lesson to earn some',
+  'error.cosmeticAlreadyOwned': 'You already have this. No pearls were taken',
   'error.credentialsInvalid': 'That email and password do not match',
   'error.emailAlreadyRegistered': 'There is already an account with this email. Sign in',
   'error.unscored': 'We could not score that right now — we will check it later. No heart was lost',
