@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { generateExercises, type AudioLookup, type GeneratedExercise } from '../generate.js';
 import { serialiseJsonl } from '../io.js';
+import { validateContent } from '../validate.js';
 import type { ErrorPattern } from '../patterns.js';
 import { allGlosses, bandOf, glossKey, wordRecordSchema, type WordRecord } from '../word.js';
 
@@ -258,6 +259,27 @@ describe('generateExercises — properties', () => {
           }
         }),
         { numRuns: 100 },
+      );
+    },
+    PROPERTY_TIMEOUT_MS,
+  );
+
+  it(
+    '08-validate finds nothing wrong with any key or distractor the generator writes',
+    () => {
+      fc.assert(
+        fc.property(wordsArb, patternsArb, (words, patterns) => {
+          const { items } = generateExercises(words, {
+            errorPatterns: patterns,
+            audioFor: someAudio,
+          });
+          const { findings } = validateContent({ words, exercises: items });
+          const exerciseRules = findings.filter(
+            (f) => f.rule === 'answer-key-sane' || f.rule === 'distractors-not-valid',
+          );
+          expect(exerciseRules).toEqual([]);
+        }),
+        { numRuns: 60 },
       );
     },
     PROPERTY_TIMEOUT_MS,
