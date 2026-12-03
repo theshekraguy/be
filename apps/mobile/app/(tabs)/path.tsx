@@ -3,12 +3,12 @@ import { View } from 'react-native';
 import { useFocusEffect, useRouter, useScrollToTop, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { typography } from '@boro/tokens';
+import { opacity, radius, typography } from '@boro/tokens';
 import {
   Box,
   Button,
   Card,
-  HStack,
+  HilsaMark,
   PATH_NODE_SIZE,
   PathNode,
   Skeleton,
@@ -39,6 +39,9 @@ import {
   type UnitHeaderRow,
 } from '../../src/path/rows';
 import { reviewErrorKey } from '../../src/review/session';
+
+/** The faint fish in the corner of a unit banner. */
+const BANNER_FISH = spaceAt(12) + spaceAt(8);
 
 const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
 const BODY_LINE = typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight;
@@ -243,29 +246,64 @@ function renderRow({ item }: { readonly item: PathRow }): React.ReactElement {
   return <LessonRow row={item} />;
 }
 
+/**
+ * The unit as a banner (P86): the level, the unit's name, how far along it is,
+ * on the brand tint with the faint brand fish — a chapter opening, not a label.
+ */
 function UnitHeader({ row }: { readonly row: UnitHeaderRow }): React.ReactElement {
+  const fraction = row.total > 0 ? row.done / row.total : 0;
   return (
-    <Stack
-      gap={1}
+    <View
       style={{
         minHeight: pathRowSize(row),
         justifyContent: 'center',
-        paddingVertical: spaceAt(2),
+        paddingVertical: spaceAt(4),
         paddingHorizontal: spaceAt(5),
       }}
     >
-      <Text token="title-s" accessibilityRole="header">
-        {row.heading}
-      </Text>
-      <HStack gap={3} align="center">
-        <Text token="body-s" color="text/secondary">
-          {row.cefr}
-        </Text>
-        <Text token="body-s" color="text/secondary">
-          {row.doneLabel}
-        </Text>
-      </HStack>
-    </Stack>
+      <Box background="brand/tint" borderRadius="lg" padding={5} style={{ overflow: 'hidden' }}>
+        <HilsaMark
+          width={BANNER_FISH}
+          opacity={opacity.decorativeMark}
+          style={{ position: 'absolute', right: -spaceAt(4), bottom: -spaceAt(2) }}
+        />
+        <Stack gap={2}>
+          <Text token="label-m" color="brand/text">
+            {row.cefr}
+          </Text>
+          <Text token="title-m" accessibilityRole="header">
+            {row.heading}
+          </Text>
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{
+              height: spaceAt(3),
+              width: '70%',
+              borderRadius: radius.pill,
+              overflow: 'hidden',
+            }}
+          >
+            <Box background="bg/surface" style={{ height: '100%', width: '100%' }}>
+              {fraction > 0 ? (
+                <Box
+                  background="brand/fill"
+                  style={{
+                    height: '100%',
+                    width: '100%',
+                    transform: [{ scaleX: fraction }],
+                    transformOrigin: 'left center',
+                  }}
+                />
+              ) : null}
+            </Box>
+          </View>
+          <Text token="body-s" color="text/secondary">
+            {row.doneLabel}
+          </Text>
+        </Stack>
+      </Box>
+    </View>
   );
 }
 

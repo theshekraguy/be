@@ -31,6 +31,9 @@ export interface UnitHeaderRow {
   readonly cefr: string;
   readonly heading: string;
   readonly doneLabel: string;
+  /** The same counts as numbers, for the banner's progress bar. */
+  readonly done: number;
+  readonly total: number;
   // TODO(spec): PathUnit.icon and colorToken are not on this row. PA-1 names the
   // title, the CEFR level and the done count, and nothing else.
 }
@@ -58,12 +61,18 @@ export type PathRow = UnitHeaderRow | LessonNodeRow;
  */
 export const ZIGZAG_STEP = space[8];
 
-/** Title line, the gap under it, the CEFR line, and the row's vertical padding. */
+/**
+ * The unit banner (P86): the level line, the title, the progress bar and the done
+ * line, their gaps, the card's padding, and the row's vertical padding.
+ */
 export const UNIT_HEADER_ESTIMATE =
-  (typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight) +
-  space[1] +
+  (typography['label-m'].lineHeightBn ?? typography['label-m'].lineHeight) +
+  (typography['title-m'].lineHeightBn ?? typography['title-m'].lineHeight) +
   (typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight) +
-  space[3];
+  space[3] +
+  space[2] * 3 +
+  space[5] * 2 +
+  space[4] * 2;
 
 /**
  * The current node is the tallest circle (`space[12]`). `space[3]` is the
@@ -73,10 +82,10 @@ export const LESSON_NODE_ESTIMATE = space[12] + space[3];
 
 /**
  * FlashList 2 (the Expo 58 pin) dropped `estimatedItemSize`. This is the
- * first-frame stand-in: lesson rows are the taller of the two kinds, and
- * `getItemType` keeps their measured average separate from headers.
+ * first-frame stand-in: the taller of the two kinds (since P86 the unit
+ * banner), and `getItemType` keeps their measured averages apart.
  */
-export const PATH_ROW_ESTIMATE = LESSON_NODE_ESTIMATE;
+export const PATH_ROW_ESTIMATE = Math.max(LESSON_NODE_ESTIMATE, UNIT_HEADER_ESTIMATE);
 
 export function zigZagOffset(index: number): number {
   if (!Number.isInteger(index) || index < 0) return 0;
@@ -137,6 +146,8 @@ export function pathRows(units: readonly PathUnitSource[], copy: Translator): Pa
       cefr: unit.cefr,
       heading: unitHeading(unit.title, unit.ordinal, index, copy),
       doneLabel: learnerCopy(copy, 'path.done', counts),
+      done: counts.done,
+      total: counts.total,
     });
     for (const lesson of unit.lessons) {
       rows.push({

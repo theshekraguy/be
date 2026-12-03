@@ -19,6 +19,8 @@ export type BadgeSize = keyof typeof BADGE_SIZES;
 
 /** Thick enough to read at `sm` on the floor device. Same stroke as `GoalRing`. */
 const STROKE = space[3];
+/** The beads of the inner border: their size, and the gap that follows from it. */
+const BEAD = space[1] * 1.5;
 
 /**
  * The six categories on `Achievement.category`. This package does not import
@@ -132,8 +134,27 @@ export function AchievementBadge({
           fill={theme.colors[fill]}
           testID="badge-ring"
         />
+        {locked ? null : (
+          // A beaded inner border in the tier colour — a nod to rickshaw-art frames
+          // (`04 §1.3`) until the commissioned badges arrive. Earned badges only.
+          <Circle
+            cx={center}
+            cy={center}
+            r={radius - STROKE}
+            stroke={theme.colors[TIER_RING[tier]]}
+            strokeWidth={BEAD}
+            strokeDasharray={`0 ${BEAD * 2.5}`}
+            strokeLinecap="round"
+            fill="none"
+            testID="badge-beads"
+          />
+        )}
       </Svg>
-      <Icon name={CATEGORY_ICON[category]} size={ICON_FOR_SIZE[size]} color={iconColor} />
+      {/* Its own layer above the absolutely placed ring: on web an absolute sibling
+          paints over an unpositioned one, and the icon vanished (2026-11-26 pass). */}
+      <View style={{ zIndex: 1 }}>
+        <Icon name={CATEGORY_ICON[category]} size={ICON_FOR_SIZE[size]} color={iconColor} />
+      </View>
     </View>
   );
 }

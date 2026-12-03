@@ -96,6 +96,30 @@ describe('AchievementBadge', () => {
     }
   });
 
+  it('beads an earned badge in its tier colour and leaves a locked one plain', () => {
+    const earned = renderWithTheme(
+      <AchievementBadge
+        tier="gold"
+        category="forest"
+        locked={false}
+        size="md"
+        accessibilityLabel={label}
+      />,
+    );
+    const beads = earned.container.querySelector('[data-testid="badge-beads"]');
+    expect(beads?.getAttribute('stroke')).toBe(semantic.light['badge/gold']);
+    const locked = renderWithTheme(
+      <AchievementBadge
+        tier="gold"
+        category="forest"
+        locked
+        size="md"
+        accessibilityLabel={label}
+      />,
+    );
+    expect(locked.container.querySelector('[data-testid="badge-beads"]')).toBeNull();
+  });
+
   it('picks the category icon and takes its diameter from the space scale', () => {
     for (const category of BADGE_CATEGORIES) {
       const { container } = renderWithTheme(
