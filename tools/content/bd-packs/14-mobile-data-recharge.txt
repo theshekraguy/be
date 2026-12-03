@@ -1,0 +1,37 @@
+# 14 Mobile data & recharge — মোবাইল ডেটা (13 §3, 35 words). DRAFT (I6).
+# Generic terms only — no operator brand names. Acronyms (SIM, SMS) reach 03-select lowercased.
+recharge
+top-up
+balance
+check balance
+emergency balance
+mobile data
+data pack
+bundle
+offer
+validity
+expire
+auto-renew
+unlimited
+megabyte
+gigabyte
+talk time
+SMS
+SIM
+operator
+network
+coverage
+signal
+roaming
+hotspot
+Wi-Fi
+speed
+download
+upload
+subscribe
+unsubscribe
+activate
+deactivate
+deduct
+dial
+customer care

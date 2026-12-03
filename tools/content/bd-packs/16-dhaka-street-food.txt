@@ -1,0 +1,37 @@
+# 16 Dhaka street food — রাস্তার খাবার (13 §3, 35 words). DRAFT (I6).
+# "batter" here is the cooking sense; the same lemma is in 11-cricket (the player). 03-select keeps one entry.
+street food
+stall
+tea stall
+vendor
+cart
+snack
+fried
+deep-fried
+grilled
+steamed
+boiled
+roasted
+stuffed
+spicy
+savoury
+tangy
+sour
+salty
+crispy
+flavour
+batter
+skewer
+kebab
+chutney
+tamarind
+chickpea
+puffed rice
+pickle
+sauce
+oil
+plate
+portion
+takeaway
+hygiene
+hygienic
