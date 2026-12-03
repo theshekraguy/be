@@ -13,7 +13,7 @@ export const FOREST_SCENE = {
   /** A full-grown tree in the front row stands this fraction of the scene height. */
   frontTreeHeight: 0.5,
   /** Centre-to-centre gap in a row, as a fraction of a full-grown tree's width. */
-  treeSpacing: 0.65,
+  treeSpacing: 0.55,
   /** Each row further back is this much smaller … */
   rowDepthScale: 0.78,
   /** … and its riverbed sits this fraction of the scene height higher. */
