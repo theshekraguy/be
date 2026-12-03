@@ -73,6 +73,10 @@ export const ProblemCode = z.enum([
   'QUEST_NOT_COMPLETE',
   'ACHIEVEMENT_ALREADY_UNLOCKED',
   'INSUFFICIENT_PEARLS',
+  /** `POST /v1/shop/purchases` — the key names nothing the shop sells (T-037). */
+  'COSMETIC_NOT_FOUND',
+  /** The learner already owns it; nothing was charged (T-037). */
+  'COSMETIC_ALREADY_OWNED',
   'STREAK_REPAIR_WINDOW_CLOSED',
   'STREAK_REPAIR_NOT_AVAILABLE',
 
@@ -178,6 +182,8 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
   QUEST_NOT_COMPLETE: 422,
   ACHIEVEMENT_ALREADY_UNLOCKED: 409,
   INSUFFICIENT_PEARLS: 403,
+  COSMETIC_NOT_FOUND: 404,
+  COSMETIC_ALREADY_OWNED: 409,
   STREAK_REPAIR_WINDOW_CLOSED: 409,
   STREAK_REPAIR_NOT_AVAILABLE: 403,
 

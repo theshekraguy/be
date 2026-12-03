@@ -34,6 +34,10 @@ const LEARNER_FACING: Partial<Record<ProblemCode, BnKey>> = {
   OUT_OF_HEARTS: 'error.outOfHearts',
   MISTAKE_NOT_FOUND: 'error.mistakeNotFound',
 
+  // the pearl shop (T-037). `COSMETIC_NOT_FOUND` is a client bug: generic.
+  INSUFFICIENT_PEARLS: 'error.insufficientPearls',
+  COSMETIC_ALREADY_OWNED: 'error.cosmeticAlreadyOwned',
+
   // `20 §4`: a failed speech or writing score never costs a heart and never blocks.
   AD_REWARD_UNVERIFIED: 'error.generic',
 

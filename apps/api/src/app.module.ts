@@ -35,6 +35,9 @@ import { AchievementsService } from './modules/achievements/achievements.service
 import { ACHIEVEMENTS_SERVICE } from './modules/achievements/achievements.tokens.js';
 import { QuestsService } from './modules/quests/quests.service.js';
 import { QUESTS_SERVICE } from './modules/quests/quests.tokens.js';
+import { ShopController } from './modules/shop/shop.controller.js';
+import { ShopService } from './modules/shop/shop.service.js';
+import { SHOP_SERVICE } from './modules/shop/shop.tokens.js';
 import { SyncController } from './modules/sync/sync.controller.js';
 import { SyncService } from './modules/sync/sync.service.js';
 import { SYNC_SERVICE } from './modules/sync/sync.tokens.js';
@@ -87,6 +90,7 @@ export class AppModule {
         ReviewController,
         MistakesController,
         QuestsController,
+        ShopController,
         SyncController,
         AchievementsController,
         BillingController,
@@ -210,6 +214,11 @@ export class AppModule {
               achievements,
             ),
           inject: [DATABASE, ACHIEVEMENTS_SERVICE],
+        },
+        {
+          provide: SHOP_SERVICE,
+          useFactory: (db: Database): ShopService => new ShopService(db),
+          inject: [DATABASE],
         },
         {
           provide: GRADE_SERVICE,
