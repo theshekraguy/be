@@ -1,0 +1,53 @@
+# 09 Hospital & pharmacy — হাসপাতাল ও ফার্মেসি (13 §3, 50 words). DRAFT (I6).
+# "serial" and "chamber" are in their Bangladeshi senses (a queue number; a doctor's private practice).
+# Acronym OPD reaches 03-select lowercased.
+hospital
+clinic
+doctor
+nurse
+patient
+specialist
+pharmacy
+pharmacist
+prescription
+dosage
+dose
+tablet
+capsule
+syrup
+injection
+saline
+expiry date
+appointment
+serial
+chamber
+OPD
+emergency
+ambulance
+ward
+cabin
+admit
+discharge
+referral
+check-up
+test report
+blood test
+X-ray
+symptom
+fever
+cough
+headache
+pain
+diarrhoea
+vomit
+blood pressure
+diabetes
+allergy
+side effect
+fasting
+before meals
+after meals
+twice a day
+bandage
+recover
+medical certificate
