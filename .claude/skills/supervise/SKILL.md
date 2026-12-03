@@ -1,14 +1,30 @@
 ---
 name: supervise
-description: Run the Boro Eilish multi-agent loop — pick a task from the board, brief a Cursor Agent (Grok) worker, verify its work independently, then commit, open the PR and move the card. Use when the user says "delegate", "supervise", "next ticket", "hand this to Grok/Cursor", or names a T-xxx task to farm out.
+description: Run the Boro Eilish multi-agent loop with an EXTERNAL coding agent as the worker (cursor, gemini, opencode, …) — pick a task, brief the worker, verify its work independently, then commit, open the PR and move the card. Only when the user types `/supervise <agent>`. Never start it on your own; without `/supervise`, Claude implements tasks itself.
 ---
 
-# Supervising Cursor workers
+# Supervising an external worker
 
-You are the **supervisor**. Cursor Agent workers (Grok by default) write code in isolated
+You are the **supervisor**. The worker the user named (Cursor Agent, Grok by default, for `cursor`) writes code in isolated
 worktrees. You own everything else: choosing the task, the brief, the review, the verification,
 git, the PR and the board. **A worker's report is a claim, not evidence** (CLAUDE.md R6) — you
 re-run every check yourself before anything is committed.
+
+## Opt-in only (founder, 2026-12-04)
+
+By default Claude implements tasks itself and does **not** hand work to Cursor or any other
+external agent. This loop runs only when the user types `/supervise <agent>`, and only with the
+agent they name. It stays on for the rest of the session until the user says otherwise.
+
+| `/supervise …`                                                              | Worker                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cursor` (optionally a model, e.g. `cursor grok-4.7-high` or `cursor auto`) | Cursor Agent CLI via `tools/agents/delegate.ps1` (`-Model`; default `grok-4.7-high`)                                                                                                                                                        |
+| `claude`                                                                    | Claude subagents (the Agent tool), each in its own `D:/boro-wt/<TASK>` worktree, held to this same review                                                                                                                                   |
+| `gemini`, `opencode`, or any other agent                                    | `delegate.ps1` drives only `cursor-agent` today. Say so and offer to add that agent: its CLI must be installed and signed in, with a headless mode and a way to deny `git commit/push`. **Do not fall back to Cursor or to another worker** |
+| nothing named                                                               | Ask which agent. Do not assume Cursor                                                                                                                                                                                                       |
+
+Everything below applies whichever worker runs: a worker's report is a claim, and you re-verify.
+The Cursor-specific steps (`delegate.ps1`, `.cursor/` guard rails) apply only to `cursor`.
 
 ## 0 · Before the first task of a session
 
