@@ -330,14 +330,12 @@ export interface DayArgs {
 }
 
 /**
- * Takes the learner lock (their `streaks` row, `FOR UPDATE`) and reads the day. Every
- * reward path calls this first in its transaction, so two rewards for one learner
- * serialise and the daily cap holds.
+ * The learner lock: their `streaks` row, `FOR UPDATE`. Every path that writes the
+ * wallet, the tree or the day takes it first, so those writes serialise per learner —
+ * a reward and a purchase computing a balance at once would otherwise each write their
+ * own, and one would be lost. The row may not exist yet for a first reward.
  */
-export async function loadDay(tx: Tx, args: DayArgs): Promise<DayState> {
-  const { userId, localDate } = args;
-
-  // The learner lock. The row may not exist yet for a first reward.
+export async function lockLearner(tx: Tx, userId: string): Promise<typeof streaks.$inferSelect> {
   await tx.insert(streaks).values({ userId }).onConflictDoNothing();
   const streakRows = await tx
     .select()
@@ -346,6 +344,17 @@ export async function loadDay(tx: Tx, args: DayArgs): Promise<DayState> {
     .for('update');
   const s = streakRows[0];
   if (s === undefined) throw new Error('streaks row missing after upsert');
+  return s;
+}
+
+/**
+ * Takes the learner lock (`lockLearner`) and reads the day. Every
+ * reward path calls this first in its transaction, so two rewards for one learner
+ * serialise and the daily cap holds.
+ */
+export async function loadDay(tx: Tx, args: DayArgs): Promise<DayState> {
+  const { userId, localDate } = args;
+  const s = await lockLearner(tx, userId);
 
   const [daily] = await tx
     .select()

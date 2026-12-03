@@ -34,6 +34,7 @@ export {
   setExerciseTelemetry,
 } from './seed/session.js';
 export { seedCheckpointUnit } from './seed/checkpoint.js';
+export { seedPearls } from './seed/wallet.js';
 export { seedSkillExplanation } from './seed/explanations.js';
 export { seedVocabCard, seedVocabPack } from './seed/vocab.js';
 export type { SeededVocabPack } from './seed/vocab.js';
@@ -115,6 +116,7 @@ export {
   gradeReviewCard,
   learnerGpBySource,
   learnerRewardTotals,
+  lockLearner,
 } from './queries/completion.js';
 export type {
   CompleteLessonArgs,
@@ -293,4 +295,12 @@ export type {
   UserStatus,
 } from './queries/auth.js';
 export { getSettings, updateSettings } from './queries/settings.js';
+export { purchaseCosmetic, shopWallet } from './queries/shop.js';
+export type {
+  CosmeticDebit,
+  PurchaseArgs,
+  PurchaseDecided,
+  PurchaseOutcome,
+  ShopWallet,
+} from './queries/shop.js';
 export type { SettingsColumns, SettingsPatch, SettingsRow } from './queries/settings.js';

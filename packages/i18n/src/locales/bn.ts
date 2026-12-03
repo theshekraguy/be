@@ -409,6 +409,10 @@ export const bn = {
   'error.sessionIncomplete': 'পাঠের সব প্রশ্ন এখনো শেষ হয়নি। বাকিগুলো করে নাও',
   'error.outOfHearts': 'হার্ট শেষ। অপেক্ষা করো, বা রিভিউ করে ফিরিয়ে নাও',
   'error.mistakeNotFound': 'এই ভুলটা খাতায় খোলা নেই। অন্য একটা বেছে নাও',
+  /** TODO(copy): the shop (T-037) — founder to review. Nothing was charged. */
+  'error.insufficientPearls': 'এটা কিনতে আরও মুক্তা লাগবে। পাঠ শেষ করে মুক্তা জমাও',
+  /** TODO(copy) */
+  'error.cosmeticAlreadyOwned': 'এটা তো তোমার কাছে আগেই আছে। কোনো মুক্তা কাটা হয়নি',
   'error.credentialsInvalid': 'ইমেইল বা পাসওয়ার্ড মিলছে না',
   'error.emailAlreadyRegistered': 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে। লগইন করো',
   /** Speech/writing scoring failed. `20 §4`: never costs a heart, never blocks. */

@@ -19,6 +19,7 @@ export {
   C,
   CHECKPOINT,
   CONTENT_QUALITY,
+  COSMETIC_KINDS,
   FOREST_SCORE,
   GP_WEIGHTS,
   MISTAKE_LEDGER,
@@ -30,9 +31,10 @@ export {
   REVIEW_TYPES_LEARNING,
   REVIEW_TYPES_MATURE,
   REVIEW_TYPES_YOUNG_EXTRA,
+  SHOP_CATALOGUE,
   SPECIES_ORDER,
 } from './constants.js';
-export type { QuestMetric, ReportSkillKey, Species } from './constants.js';
+export type { CosmeticKind, QuestMetric, ReportSkillKey, Species } from './constants.js';
 
 export { fixedClock, systemClock } from './clock.js';
 export type { Clock } from './clock.js';
@@ -214,6 +216,23 @@ export type {
   Span,
 } from './scoring/grade.js';
 export { chestReward } from './gamify/chest.js';
+export {
+  canPurchase,
+  cosmeticKeyFromLedger,
+  cosmeticLedgerKey,
+  findShopItem,
+  purchase,
+  shopListing,
+} from './gamify/shop.js';
+export type {
+  PurchaseDecision,
+  PurchaseRefusal,
+  ShopItem,
+  ShopItemKey,
+  ShopListing,
+  ShopState,
+  WalletDebit,
+} from './gamify/shop.js';
 export { ACHIEVEMENT_METRICS, isAchievementMetric, newlyUnlocked } from './gamify/achievements.js';
 export type {
   AchievementDef,

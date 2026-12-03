@@ -231,6 +231,46 @@ export const PEARL_COSTS = {
   wagerStake: 50,
 } as const;
 
+/**
+ * What the pearl shop sells (`20 MN-7`, `03 §7.8`). Coral, profile frames and the
+ * water tint (`03 MN-7`, `06 §8.2`) are not on sale in v0.1: `07 §9.2` prices only
+ * these four kinds.
+ */
+export const COSMETIC_KINDS = ['fish_skin', 'pot', 'lantern', 'colourway'] as const;
+export type CosmeticKind = (typeof COSMETIC_KINDS)[number];
+
+/**
+ * The pearl shop's catalogue — `20 MN-7`: "pearls → 8 cosmetic items".
+ *
+ * TODO(spec): the docs fix the count (8), the kinds and the price bands (`07 §9.2`:
+ * fish skin / pot / lantern 120–600, seasonal tree colourway 800). They do not name
+ * the eight items or price each one. This list is the recommended default recorded
+ * as `07 §15` GQ27 and `24 §5` P104 — the founder may rename or reprice; the prices
+ * are the economy's one lever (`07 §9.2`).
+ *
+ * `key` is permanent once a learner owns the item: ownership is the wallet-ledger
+ * row keyed `cosmetic:<key>` (P104), and the client localises `shop.item.<key>` (I1).
+ * Retire an item by removing it from sale, never by renaming its key.
+ */
+export const SHOP_CATALOGUE = [
+  { key: 'pot_terracotta', kind: 'pot', pricePearls: PEARL_COSTS.cosmeticMin },
+  { key: 'lantern_paper', kind: 'lantern', pricePearls: 150 },
+  { key: 'fish_skin_moonlight', kind: 'fish_skin', pricePearls: 250 },
+  { key: 'pot_nakshi', kind: 'pot', pricePearls: 300 },
+  { key: 'lantern_hurricane', kind: 'lantern', pricePearls: 400 },
+  { key: 'fish_skin_golden', kind: 'fish_skin', pricePearls: PEARL_COSTS.cosmeticMax },
+  { key: 'colourway_monsoon', kind: 'colourway', pricePearls: PEARL_COSTS.seasonalColourway },
+  {
+    key: 'colourway_boishakh_bloom',
+    kind: 'colourway',
+    pricePearls: PEARL_COSTS.seasonalColourway,
+  },
+] as const satisfies readonly {
+  readonly key: string;
+  readonly kind: CosmeticKind;
+  readonly pricePearls: number;
+}[];
+
 /** `07 §13.4`. Species weights are what make a late tree worth more than an early one. */
 export const FOREST_SCORE = {
   stageWeight: [0, 1, 3, 8, 18, 30],
