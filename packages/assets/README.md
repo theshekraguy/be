@@ -10,7 +10,7 @@ as an asset (`svg` and `m4a` are in Metro's default `assetExts`). SVGs are drawn
 | `mascots/` | `ilu/<expression>.svg` (neutral, happy, surprised, worried, proud, thinking: `04 §1.3`), `boro-bhai.svg`, `chingri.svg`, `kakra.svg`, `shapla.svg` | **Wired** via `apps/mobile/src/mascots/art.ts` (`24 §5` P90) |
 | `badges/frames/` | `bronze.svg`, `silver.svg`, `gold.svg`, the rickshaw-art frames for tiers 1, 2 and 3 | **Wired**: `AchievementBadge` via `apps/mobile/src/achievements/art.ts` (`24 §5` P89) |
 | `badges/emblems/` | one emblem per achievement, named by its slug (`03 GM-10`, migration `0010`) | **Wired**, with the frames. The emblem sits in the frame's cream centre at half the badge's diameter |
-| `sfx/` | 13 SFX, 48 kHz mono AAC, under 14 KB each; `_source/` holds the WAVs; `SOURCES.md` lists provenance | Not wired: there is no SFX player yet |
+| `sfx/` | 13 SFX, 48 kHz mono AAC, under 14 KB each; `_source/` holds the WAVs; `SOURCES.md` lists provenance | **8 wired** by `apps/mobile/src/platform/sfx.ts` (`24 §5` P91). Not bundled: `xp-tick`, `pearl` and `streak-tick` (their beats fall inside the lesson-complete chime), `chest-open` (no chests in v0.1), `bubble` (forest ships silent, `04 §11` DQ4) |
 
 ## What was changed from the files as delivered
 

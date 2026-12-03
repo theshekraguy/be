@@ -15,6 +15,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   HapticsProvider,
+  SoundProvider,
   LocaleProvider,
   ThemeProvider,
   AudioProvider,
@@ -28,9 +29,15 @@ import { FONT_ASSETS } from '../src/fonts/fonts';
 import { apiConfig } from '../src/api/config';
 import { getSettings } from '../src/api/client';
 import { playClip, stopClip } from '../src/platform/audio';
-import { playHaptic } from '../src/platform/haptics';
+import { playFeedback, playSfx, setSfxEnabled } from '../src/platform/sfx';
 import { analytics, setAnalyticsContext, startAnalyticsSession } from '../src/analytics/analytics';
-import { androidApiLevel, deviceInfo, liteChoice, themeChoice } from '../src/settings/device';
+import {
+  androidApiLevel,
+  deviceInfo,
+  liteChoice,
+  soundEffectsChoice,
+  themeChoice,
+} from '../src/settings/device';
 import { SETTINGS_QUERY_KEY } from '../src/settings/state';
 import { connectivity, outcomeOf } from '../src/net/connectivity';
 
@@ -102,10 +109,10 @@ function OfflineBanner(): React.ReactElement | null {
 }
 
 /**
- * Theme, lite mode, language and numerals come from `GET /v1/me/settings`, the
+ * Theme, lite mode, language, numerals and sound effects come from `GET /v1/me/settings`, the
  * same cache the settings screen writes, so a save changes the running app.
  * Until that read resolves, theme and lite stay `system` and `auto`, the
- * language is Bangla and numerals are Latin (`03 §14`). Reduce motion is the
+ * language is Bangla, numerals are Latin and sound effects are on (`03 §14`). Reduce motion is the
  * OS flag (AQ26): it is not one of the synced rows.
  *
  * `auto` uses the Android API level and OS reduce-motion. Memory, the low-RAM
@@ -125,18 +132,25 @@ function ThemedApp(): React.ReactElement {
     setAnalyticsContext({ locale });
   }, [locale]);
 
+  const soundEffects = soundEffectsChoice(settings.data);
+  useEffect(() => {
+    setSfxEnabled(soundEffects);
+  }, [soundEffects]);
+
   return (
     <ThemeProvider
       appearance={themeChoice(settings.data)}
       lite={detectLiteMode(deviceInfo(liteChoice(settings.data), device))}
       reduceMotion={device.reduceMotion === true}
     >
-      <HapticsProvider play={playHaptic}>
-        <AudioProvider play={playClip} stop={stopClip}>
-          <LocaleProvider locale={locale} banglaNumerals={banglaNumerals}>
-            <Screens />
-          </LocaleProvider>
-        </AudioProvider>
+      <HapticsProvider play={playFeedback}>
+        <SoundProvider play={playSfx}>
+          <AudioProvider play={playClip} stop={stopClip}>
+            <LocaleProvider locale={locale} banglaNumerals={banglaNumerals}>
+              <Screens />
+            </LocaleProvider>
+          </AudioProvider>
+        </SoundProvider>
       </HapticsProvider>
     </ThemeProvider>
   );

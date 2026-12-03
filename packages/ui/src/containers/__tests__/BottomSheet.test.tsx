@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { ThemeProvider } from '../../theme/ThemeProvider.js';
+import { SoundProvider } from '../../platform/SoundProvider.js';
 import { Text } from '../../primitives/Text.js';
 import { renderWithTheme } from '../../__tests__/helpers.js';
 import { BottomSheet } from '../BottomSheet.js';
@@ -71,5 +73,41 @@ describe('BottomSheet', () => {
       { reduceMotion: true },
     );
     expect(screen.getByText('ফেইড')).toBeTruthy();
+  });
+
+  it('swishes when it opens and when it closes, and is silent on mount', () => {
+    const play = vi.fn();
+    const sheet = (visible: boolean) => (
+      <ThemeProvider>
+        <SoundProvider play={play}>
+          <BottomSheet visible={visible} onClose={() => undefined} accessibilityLabel={label}>
+            <Text token="body-m">শীটের ভিতর</Text>
+          </BottomSheet>
+        </SoundProvider>
+      </ThemeProvider>
+    );
+    const { rerender } = render(sheet(false));
+    expect(play).not.toHaveBeenCalled();
+    rerender(sheet(true));
+    expect(play).toHaveBeenLastCalledWith('sheetOpen');
+    rerender(sheet(true));
+    expect(play).toHaveBeenCalledTimes(1);
+    rerender(sheet(false));
+    expect(play).toHaveBeenLastCalledWith('sheetClose');
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('is silent when it mounts already open', () => {
+    const play = vi.fn();
+    render(
+      <ThemeProvider>
+        <SoundProvider play={play}>
+          <BottomSheet visible onClose={() => undefined} accessibilityLabel={label}>
+            <Text token="body-m">শীটের ভিতর</Text>
+          </BottomSheet>
+        </SoundProvider>
+      </ThemeProvider>,
+    );
+    expect(play).not.toHaveBeenCalled();
   });
 });

@@ -48,6 +48,7 @@ import {
 } from '../../src/achievements/unlocks';
 import { badgeArt } from '../../src/achievements/art';
 import { MASCOTS } from '../../src/mascots/art';
+import { playSfx } from '../../src/platform/sfx';
 import { apiConfig } from '../../src/api/config';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
 import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
@@ -643,6 +644,11 @@ function UnlockToasts({ ids }: { readonly ids: readonly string[] }): React.React
 
   const { t } = useLocale();
   const current = queue.current;
+  const currentId = current?.id ?? null;
+  // `25 §5` #9: each unlock toast arrives with the achievement flourish.
+  useEffect(() => {
+    if (currentId !== null) playSfx('achievement');
+  }, [currentId]);
   if (current === null) return null;
   const title = t(current.titleKey);
   return (

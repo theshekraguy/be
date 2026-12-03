@@ -62,6 +62,7 @@ export default defineConfig({
         'src/report/view.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/copy.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/platform/audio.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/platform/sfx.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
       },
       exclude: [
         'src/**/__tests__/**',

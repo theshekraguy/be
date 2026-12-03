@@ -11,6 +11,8 @@ export type { Appearance, Theme } from './theme/types.js';
 
 export { HapticsProvider, HapticsContext, useHaptics } from './platform/HapticsProvider.js';
 export type { PlayHaptic } from './platform/HapticsProvider.js';
+export { SoundProvider, SoundContext, useSound } from './platform/SoundProvider.js';
+export type { PlaySound, UiSound } from './platform/SoundProvider.js';
 export { AudioProvider, AudioContext, useAudio } from './platform/AudioProvider.js';
 export type { AudioPlayback } from './platform/AudioProvider.js';
 

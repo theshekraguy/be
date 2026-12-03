@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { LITE_MODE } from '@boro/tokens';
 import type { UserSettings } from '@boro/schemas';
-import { androidApiLevel, deviceInfo, liteChoice, themeChoice } from '../device';
+import {
+  androidApiLevel,
+  deviceInfo,
+  liteChoice,
+  soundEffectsChoice,
+  themeChoice,
+} from '../device';
 
 const stored = {
   locale: 'bn',
@@ -22,6 +28,14 @@ describe('theme and lite defaults', () => {
     expect(liteChoice(undefined)).toBe('auto');
     expect(themeChoice(stored)).toBe('dark');
     expect(liteChoice(stored)).toBe('on');
+  });
+});
+
+describe('sound effects default', () => {
+  it('is on until a settings object exists, then follows it', () => {
+    expect(soundEffectsChoice(undefined)).toBe(true);
+    expect(soundEffectsChoice(stored)).toBe(true);
+    expect(soundEffectsChoice({ ...stored, soundEffects: false })).toBe(false);
   });
 });
 
