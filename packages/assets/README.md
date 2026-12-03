@@ -1,0 +1,44 @@
+# packages/assets
+
+Art and sound that code cannot draw (`04 §10`). Not a workspace package yet: nothing imports from
+here, so there is no `package.json`. The task that first renders one of these adds it.
+
+| Folder | What | Status |
+|---|---|---|
+| `brand/` | `app-icon.svg` (`04 §1.1` short mark) and `app-icon-foreground.svg` (adaptive-icon layer) | **Wired**: `apps/mobile/assets/icon.png` and `adaptive-icon.png`, set in `app.config.ts` |
+| `mascots/` | `ilu-expressions.svg` (6 expressions on one sheet), `boro-bhai.svg`, `chingri.svg`, `kakra.svg`, `shapla.svg` | Not wired |
+| `badges/frames/` | `bronze.svg`, `silver.svg`, `gold.svg`, the rickshaw-art frames for tiers 1, 2 and 3 | Not wired. v0.1 uses generic tier rings (`20 GM-10`); shipping these is `04 §11` DQ7 (PR #199) |
+| `badges/emblems/` | one emblem per achievement, named by its slug (`03 GM-10`, migration `0010`) | Not wired, same as the frames. The emblem sits in the frame's cream centre |
+| `sfx/` | 13 SFX, 48 kHz mono AAC, under 14 KB each; `_source/` holds the WAVs; `SOURCES.md` lists provenance | Not wired: there is no SFX player yet |
+
+## What was changed from the files as delivered
+
+The art arrived as SVGs from the founder (2026-12-03). These edits make the files work in the app.
+Nothing was redrawn.
+
+- **Backgrounds removed.** Every mascot, frame and emblem had a full-canvas white or near-white
+  rectangle, which shows as a white box on the dark theme. Only shapes that covered over 90% of the
+  canvas and were white were removed. Renders on `meghna.700` were checked by eye, before and after.
+- **Scripts baked out of `bronze.svg` and `silver.svg`.** Their dotted outer ring was drawn by an inline
+  `<script>`, which `react-native-svg` never runs. The ring is now static markup, captured from Chrome
+  after the script ran.
+- **`chingri.svg`** is the founder's vector redraw (`chingri_mascot_vector.svg`, 2026-12-03): paths and
+  gradients only, no embedded image or script. It replaced the first delivery, which only wrapped a
+  1.6 MB base64 PNG.
+- **The adaptive-icon foreground** is `app-icon.svg` without its navy rectangle, scaled 0.72 about the
+  centre so the tail tip stays inside the 66% safe zone.
+
+## Rendering the icon PNGs
+
+Both PNGs are 1024 × 1024. They were rendered with headless Chrome: `icon.png` from `app-icon.svg`,
+and `adaptive-icon.png` from `app-icon-foreground.svg` with a transparent background. Any SVG
+renderer gives the same result. Re-render both when the SVGs change.
+
+## Known art issues
+
+- Kakra's outline (`#02223a`) and Chingri's (`#051e35`) are near-black navy, so they almost disappear on
+  the dark theme; Chingri's worry marks vanish entirely. Both need an outline or halo variant for dark
+  surfaces.
+- The Ilu sheet has six expressions in one file. Split it into one file per expression
+  (`04 §1.3`: neutral, happy, surprised, worried, proud, thinking) when the first one is rendered.
+- Licensing and ownership of AI-assisted art: `04 §11` DQ7 and `25 §6` (both arrive with PR #199).

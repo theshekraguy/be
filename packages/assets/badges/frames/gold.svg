@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Gold-tier circular Bangladeshi rickshaw-painting folk-art badge frame with empty cream centre">
+  <defs>
+    <g id="outer-petal" stroke="#0B2E44" stroke-width="7" stroke-linejoin="round">
+      <path d="M400 30 C370 62 366 105 400 142 C434 105 430 62 400 30Z" fill="#D92735"/>
+      <path d="M400 45 C389 73 390 97 400 112 C410 97 411 73 400 45Z" fill="#FFB300" stroke="none"/>
+      <path d="M400 115 Q400 128 400 139" fill="none" stroke="#0B2E44" stroke-width="5"/>
+    </g>
+    <g id="leaf-pair" stroke="#0B2E44" stroke-width="6" stroke-linejoin="round">
+      <path d="M400 110 C365 75 328 83 316 118 C350 139 379 132 400 110Z" fill="#138A43"/>
+      <path d="M400 110 C435 75 472 83 484 118 C450 139 421 132 400 110Z" fill="#138A43"/>
+      <path d="M324 117 Q360 110 395 111 M476 117 Q440 110 405 111" fill="none" stroke="#FFB300" stroke-width="4"/>
+    </g>
+    <g id="bird" stroke="#0B2E44" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0 0 C-24 -25 -51 -23 -61 -5 C-43 -10 -29 0 -22 17 C-13 8 -6 4 0 0Z" fill="#138A43"/>
+      <path d="M0 0 C22 -25 49 -23 59 -5 C41 -10 27 0 20 17 C11 8 5 4 0 0Z" fill="#D92735"/>
+      <path d="M-5 2 Q0 20 5 2" fill="none"/>
+      <circle cx="-24" cy="-5" r="3.5" fill="#FFB300" stroke="none"/>
+      <circle cx="24" cy="-5" r="3.5" fill="#FFB300" stroke="none"/>
+      <path d="M0 18 l-8 12 8 -4 8 4Z" fill="#FFB300"/>
+    </g>
+    <g id="sparkle" fill="#EDF2F4" stroke="#0B2E44" stroke-width="3" stroke-linejoin="round">
+      <path d="M0 -13 Q3 -3 13 0 Q3 3 0 13 Q-3 3 -13 0 Q-3 -3 0 -13Z"/>
+    </g>
+    <g id="tiny-flower" stroke="#0B2E44" stroke-width="4">
+      <circle cx="0" cy="-10" r="8" fill="#FFB300"/>
+      <circle cx="10" cy="0" r="8" fill="#D92735"/>
+      <circle cx="0" cy="10" r="8" fill="#FFB300"/>
+      <circle cx="-10" cy="0" r="8" fill="#138A43"/>
+      <circle r="5" fill="#FFF0C2"/>
+    </g>
+  </defs>
+
+  
+  <!-- outer painted tin silhouette -->
+  <circle cx="400" cy="400" r="369" fill="#D92735" stroke="#0B2E44" stroke-width="12"/>
+  <circle cx="400" cy="400" r="350" fill="#FFB300" stroke="#0B2E44" stroke-width="7"/>
+  <!-- scalloped outer edging -->
+  <circle cx="400" cy="400" r="361" fill="none" stroke="#FFF0C2" stroke-width="8" stroke-dasharray="3 18" stroke-linecap="round"/>
+  <circle cx="400" cy="400" r="337" fill="none" stroke="#0B2E44" stroke-width="5" stroke-dasharray="2 15" stroke-linecap="round"/>
+
+  <!-- repeating ornamental leaves around the ring -->
+  <g opacity="1">
+    <use href="#outer-petal"/><use href="#outer-petal" transform="rotate(30 400 400)"/>
+    <use href="#outer-petal" transform="rotate(60 400 400)"/><use href="#outer-petal" transform="rotate(90 400 400)"/>
+    <use href="#outer-petal" transform="rotate(120 400 400)"/><use href="#outer-petal" transform="rotate(150 400 400)"/>
+    <use href="#outer-petal" transform="rotate(180 400 400)"/><use href="#outer-petal" transform="rotate(210 400 400)"/>
+    <use href="#outer-petal" transform="rotate(240 400 400)"/><use href="#outer-petal" transform="rotate(270 400 400)"/>
+    <use href="#outer-petal" transform="rotate(300 400 400)"/><use href="#outer-petal" transform="rotate(330 400 400)"/>
+  </g>
+
+  <!-- green leaf garland on the inner edge -->
+  <g>
+    <use href="#leaf-pair" transform="translate(0 0)"/>
+    <use href="#leaf-pair" transform="rotate(45 400 400)"/>
+    <use href="#leaf-pair" transform="rotate(90 400 400)"/>
+    <use href="#leaf-pair" transform="rotate(135 400 400)"/>
+    <use href="#leaf-pair" transform="rotate(180 400 400)"/>
+    <use href="#leaf-pair" transform="rotate(225 400 400)"/>
+    <use href="#leaf-pair" transform="rotate(270 400 400)"/>
+    <use href="#leaf-pair" transform="rotate(315 400 400)"/>
+  </g>
+
+  <!-- bird motifs at diagonal positions -->
+  <use href="#bird" transform="translate(580 220) rotate(45) scale(.72)"/>
+  <use href="#bird" transform="translate(580 580) rotate(135) scale(.72)"/>
+  <use href="#bird" transform="translate(220 580) rotate(225) scale(.72)"/>
+  <use href="#bird" transform="translate(220 220) rotate(315) scale(.72)"/>
+
+  <!-- ornamental inner ring; the central medallion remains completely empty -->
+  <circle cx="400" cy="400" r="246" fill="none" stroke="#0B2E44" stroke-width="10"/>
+  <circle cx="400" cy="400" r="234" fill="none" stroke="#D92735" stroke-width="8" stroke-dasharray="7 12" stroke-linecap="round"/>
+  <circle cx="400" cy="400" r="222" fill="#FFF3D8" stroke="#0B2E44" stroke-width="8"/>
+
+  <!-- small floral rosettes and foil-like glints, kept outside the blank centre -->
+  <use href="#tiny-flower" transform="translate(400 150) scale(.82)"/>
+  <use href="#tiny-flower" transform="translate(650 400) scale(.82)"/>
+  <use href="#tiny-flower" transform="translate(400 650) scale(.82)"/>
+  <use href="#tiny-flower" transform="translate(150 400) scale(.82)"/>
+  <use href="#sparkle" transform="translate(225 225) scale(.55)"/>
+  <use href="#sparkle" transform="translate(575 225) scale(.55)"/>
+  <use href="#sparkle" transform="translate(225 575) scale(.55)"/>
+  <use href="#sparkle" transform="translate(575 575) scale(.55)"/>
+  <g fill="#FFF0C2" stroke="#0B2E44" stroke-width="3">
+    <circle cx="400" cy="68" r="5"/><circle cx="732" cy="400" r="5"/>
+    <circle cx="400" cy="732" r="5"/><circle cx="68" cy="400" r="5"/>
+    <circle cx="165" cy="165" r="6"/><circle cx="635" cy="165" r="6"/>
+    <circle cx="635" cy="635" r="6"/><circle cx="165" cy="635" r="6"/>
+  </g>
+</svg>

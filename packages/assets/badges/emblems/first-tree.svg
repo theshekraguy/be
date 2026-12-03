@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="প্রথম গাছ — first tree">
+<title>প্রথম গাছ — first tree</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M235 405Q260 325 249 250H283Q275 340 302 405Z" fill="#80502f"/><path d="M256 310L180 230M267 295L345 215" fill="none" stroke="#80502f" stroke-width="19"/>
+<path d="M256 68C190 54 140 100 150 155C85 160 75 225 118 260C90 315 145 355 190 338C220 385 287 378 312 340C368 360 420 312 390 265C442 220 407 162 359 158C368 100 310 60 256 68Z" fill="#32865a"/>
+<path d="M256 105Q200 130 185 175M256 105Q315 126 342 175M145 240Q195 215 225 245M368 240Q320 214 287 245" fill="none" stroke="#78b65c" stroke-width="9"/>
+<path d="M174 193Q194 172 214 193Q234 172 254 193M282 151Q302 130 322 151Q342 130 362 151M270 280Q290 260 310 280Q330 260 350 280" fill="none" stroke="#f2bd3f" stroke-width="9"/>
+<circle cx="194" cy="192" r="4" fill="#171313" stroke="none"/><circle cx="302" cy="150" r="4" fill="#171313" stroke="none"/>
+<path d="M80 414Q256 386 432 414" fill="none" stroke="#087f91" stroke-width="12"/>
+<path d="M256 130l7-12 7 12-7 12Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

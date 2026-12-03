@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="তীক্ষ্ণ চোখ — sharp eye">
+<title>তীক্ষ্ণ চোখ — sharp eye</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M45 256Q150 118 256 118Q362 118 467 256Q362 394 256 394Q150 394 45 256Z" fill="#f8e7b5"/>
+<path d="M78 256Q165 155 256 155Q347 155 434 256Q347 357 256 357Q165 357 78 256Z" fill="#087f91"/>
+<circle cx="256" cy="256" r="84" fill="#f2bd3f"/>
+<path d="M190 256Q235 204 306 240L350 215L338 256L352 298L306 273Q235 308 190 256Z" fill="#171313" stroke="none"/>
+<circle cx="234" cy="247" r="8" fill="#fff" stroke="none"/>
+<path d="M85 256Q170 175 256 175Q342 175 427 256" fill="none" stroke="#e84b35" stroke-width="8"/>
+<path d="M145 140L125 110M185 124L174 90M327 124L338 90M367 140L387 110" fill="none" stroke="#e84b35" stroke-width="8"/>
+<path d="M256 185l7-12 7 12-7 12Z" fill="#d9e5e8" stroke-width="3"/></g></svg>
