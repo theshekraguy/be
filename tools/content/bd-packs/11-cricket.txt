@@ -1,0 +1,41 @@
+# 11 Cricket — ক্রিকেট (13 §3, 40 words). DRAFT (I6).
+cricket
+match
+Test match
+series
+tournament
+captain
+umpire
+toss
+pitch
+innings
+over
+maiden over
+powerplay
+wicket
+bowler
+batter
+fielder
+wicketkeeper
+all-rounder
+opener
+bat
+spin
+pace
+boundary
+run
+run-out
+not out
+no-ball
+wide
+stumps
+catch
+partnership
+score
+scoreboard
+century
+half-century
+target
+chase
+declare
+follow-on

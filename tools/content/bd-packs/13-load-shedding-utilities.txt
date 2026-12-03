@@ -1,0 +1,37 @@
+# 13 Load-shedding & utilities — লোডশেডিং ও সেবা (13 §3, 35 words). DRAFT (I6).
+# 13 §3's "pressure (water)" is listed as water pressure.
+load-shedding
+power cut
+outage
+electricity
+generator
+backup
+voltage
+fuse
+switch
+socket
+wire
+short circuit
+fan
+candle
+rechargeable
+meter
+prepaid meter
+meter reading
+bill
+due date
+overdue
+late fee
+connection
+disconnect
+reconnect
+supply
+water supply
+water pressure
+gas
+gas cylinder
+stove
+complaint
+hotline
+technician
+repair

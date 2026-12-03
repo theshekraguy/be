@@ -1,0 +1,52 @@
+# 15 Freelancing & remittance — ফ্রিল্যান্সিং (13 §3, 50 words). DRAFT (I6).
+# Generic terms only — no marketplace or payment brand names. Tax vocabulary left out (legal; CLAUDE.md §12 escalates).
+freelancer
+freelancing
+client
+profile
+portfolio
+work sample
+gig
+proposal
+bid
+quote
+estimate
+budget
+hourly rate
+fixed price
+contract
+negotiate
+brief
+requirement
+scope
+milestone
+deliverable
+draft
+revision
+final version
+deliver
+delivery
+deadline extension
+urgent
+availability
+time zone
+communication
+follow up
+approve
+feedback
+rating
+review
+testimonial
+repeat client
+long-term
+dispute
+refund
+invoice
+payment
+payout
+service fee
+payment gateway
+withdrawal
+transfer
+exchange rate
+remittance

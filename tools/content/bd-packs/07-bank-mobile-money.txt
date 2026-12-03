@@ -1,0 +1,53 @@
+# 07 Bank & mobile money — ব্যাংক ও মোবাইল ব্যাংকিং (13 §3, 50 words). DRAFT (I6).
+# Scope: generic terms only — no provider brand names. 13 §3's "instalment (EMI)" is listed as instalment;
+# EMI is the gloss, not a separate lemma. Acronyms (PIN, OTP, ATM) reach 03-select lowercased.
+bank
+branch
+account
+account number
+account holder
+savings account
+current account
+fixed deposit
+deposit
+withdraw
+withdrawal
+balance
+minimum balance
+transfer
+transaction
+transaction ID
+statement
+interest
+interest rate
+loan
+instalment
+cheque
+signature
+nominee
+cash
+cash in
+cash out
+send money
+mobile banking
+mobile wallet
+agent
+agent point
+PIN
+OTP
+password
+verify
+confirm
+receipt
+remittance
+exchange rate
+fee
+charge
+limit
+ATM
+debit card
+credit card
+bill payment
+queue
+fraud
+scam

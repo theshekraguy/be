@@ -1,0 +1,53 @@
+# 17 Exam & admission — পরীক্ষা ও ভর্তি (13 §3, 50 words). DRAFT (I6).
+# Exam names (SSC, HSC) are proper nouns, left out. Acronyms (GPA, MCQ) reach 03-select lowercased.
+# "model test" is Bangladeshi usage for a practice exam; kept next to the international "mock test".
+exam
+written exam
+practical exam
+syllabus
+curriculum
+subject
+course
+semester
+credit
+timetable
+preparation
+revise
+revision
+mock test
+model test
+coaching centre
+tuition
+tutor
+registration
+application fee
+eligibility
+admit card
+seat plan
+invigilator
+question paper
+answer script
+multiple choice
+MCQ
+marks
+pass mark
+fail
+grade
+GPA
+result
+re-evaluation
+retake
+transcript
+board
+admission
+admission test
+viva
+merit list
+waiting list
+seat
+scholarship
+attendance
+enrol
+university
+college
+faculty

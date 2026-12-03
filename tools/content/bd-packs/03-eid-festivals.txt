@@ -1,0 +1,43 @@
+# 03 Eid & festivals — ঈদ ও উৎসব (13 §3, 40 words). DRAFT (I6).
+# Scope: festival vocabulary shared across Eid, Pohela Boishakh, Puja and other celebrations.
+# Festival names themselves (Eid, Pohela Boishakh, Durga Puja) are proper nouns, not lemmas — left out.
+festival
+celebration
+celebrate
+occasion
+holiday
+feast
+sacrifice
+cattle market
+charity
+donation
+greeting
+greet
+wish
+visit relatives
+relative
+guest
+host
+invite
+gift
+festival bonus
+new clothes
+shopping
+decorate
+decoration
+firework
+procession
+fair
+crowd
+prayer
+moon
+crescent
+lunar calendar
+new year
+sweets
+gathering
+hometown
+journey home
+tradition
+traditional
+family reunion
