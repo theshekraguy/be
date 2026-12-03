@@ -36,3 +36,12 @@ export function buildLearnerRequest(call: LearnerRequest): BuiltRequest {
     ...(payload !== undefined ? { body: payload } : {}),
   };
 }
+
+/**
+ * `https://host:3000/v1/x?y` → `/v1/x?y`. A string strip rather than `new URL`, whose
+ * getters React Native has not always implemented.
+ */
+export function pathOf(url: string): string {
+  const path = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '');
+  return path.startsWith('/') ? path : `/${path}`;
+}

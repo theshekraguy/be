@@ -163,6 +163,14 @@ export const C = {
      */
     errorSpanMinOverlap: 0.6,
   },
+  offline: {
+    /**
+     * `03 PA-6`: a downloaded unit pack not opened for this many days is pruned
+     * from the device unless pinned. Counted from the last time it was opened,
+     * falling back to its download (`24 §5` P97), so a unit still in use stays.
+     */
+    packPruneAfterDays: 30,
+  },
 } as const;
 
 /** GP weights — `07 §13.1`. `word_matured` is the heaviest term on purpose. */

@@ -25,6 +25,7 @@ import {
   ForestResponse,
   GradeCardResponse,
   JournalResponse,
+  LessonPackManifest,
   MistakeAnswerResponse,
   MistakeListResponse,
   MistakeRetryResponse,
@@ -56,7 +57,7 @@ import {
 } from '@boro/schemas';
 import { deleteAlreadyGone } from '../account/state';
 import { ApiError, isAuthRejection } from './errors';
-import { buildLearnerRequest } from './request';
+import { buildLearnerRequest, pathOf } from './request';
 import type { AuthTransport } from '../auth/session';
 
 export { ApiError };
@@ -81,6 +82,11 @@ interface Call<T> {
   readonly parse: (value: unknown) => T;
   readonly idempotencyKey?: string;
   readonly accessToken?: string;
+  /**
+   * Hand `parse` the body as text instead of parsed JSON — for a lesson pack, whose
+   * exact bytes are what its SHA-256 covers (P96).
+   */
+  readonly asText?: boolean;
 }
 
 async function send<T>(baseUrl: string, timeoutMs: number, call: Call<T>): Promise<T> {
@@ -105,16 +111,15 @@ async function send<T>(baseUrl: string, timeoutMs: number, call: Call<T>): Promi
     clearTimeout(timer);
   }
 
-  const json: unknown = await res.json().catch(() => null);
-
   if (!res.ok) {
-    const problem = Problem.safeParse(json);
+    const problem = Problem.safeParse(await res.json().catch(() => null));
     // The code is the contract; the client localises it (I1). Any prose in the body
     // is developer-facing and must never be shown.
     throw new ApiError(problem.success ? problem.data.code : 'INTERNAL', res.status);
   }
 
-  return call.parse(json);
+  if (call.asText === true) return call.parse(await res.text());
+  return call.parse(await res.json().catch(() => null));
 }
 
 /**
@@ -178,6 +183,32 @@ export function getPath(cfg: ApiConfig): Promise<PathResponse> {
     method: 'GET',
     path: '/v1/learn/path',
     parse: (value) => PathResponse.parse(value),
+  });
+}
+
+/** `GET /v1/learn/units/{unitId}/pack` — the unit's offline pack manifest (P96). */
+export function getUnitPackManifest(cfg: ApiConfig, unitId: string): Promise<LessonPackManifest> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: `/v1/learn/units/${encodeURIComponent(unitId)}/pack`,
+    parse: (value) => LessonPackManifest.parse(value),
+  });
+}
+
+/**
+ * The pack body a manifest points at, as text: its SHA-256 is checked over exactly
+ * these bytes (`offline/packSync.ts`). Only the URL's path is used, against this
+ * app's own API base, so a host the API saw behind a proxy cannot redirect it.
+ */
+export function getPackBody(cfg: ApiConfig, url: string): Promise<string> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: pathOf(url),
+    asText: true,
+    parse: (value) => {
+      if (typeof value !== 'string') throw new ApiError('INTERNAL', 0);
+      return value;
+    },
   });
 }
 
