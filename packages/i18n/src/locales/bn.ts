@@ -339,6 +339,21 @@ export const bn = {
   // TODO(spec): PA-1 does not say what an empty path shows.
   'path.empty': 'এখনো কোনো পাঠ নেই',
 
+  // ── offline packs (`03 PA-6`, T-031c) ──────────────────────────────────────
+  // TODO(spec): PA-6 names the size-before-download step, not its words (P102).
+  'offline.download': 'অফলাইনের জন্য নামাও',
+  'offline.available': 'অফলাইনে আছে',
+  'offline.keep': 'ফোনে রেখে দাও',
+  'offline.kept': 'ফোনে রাখা আছে',
+  'offline.sheetTitle': '{{unit}} নামাবে?',
+  'offline.sheetBody': '{{size}}। এই ইউনিটের পাঠগুলো ইন্টারনেট ছাড়াই চলবে।',
+  'offline.confirm': 'নামাও',
+  'offline.cancel': 'এখন না',
+  'offline.sizeKb': '{{n}} কেবি',
+  'offline.sizeMb': '{{n}} এমবি',
+  'offline.failed': 'নামানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করো।',
+  'offline.unavailable': 'এই ইউনিট এখনো নামানো যায় না।',
+
   // ── ranks (`04 §1.2.2`) ─────────────────────────────────────────────────────
   'rank.jatka': 'জাটকা',
   'rank.kishor': 'কিশোর ইলিশ',

@@ -276,6 +276,21 @@ export const en: Record<BnKey, string> = {
   'path.lessonLocked': 'Lesson locked',
   'path.empty': 'There are no lessons yet',
 
+  // ── offline packs (`03 PA-6`, T-031c) ──────────────────────────────────────
+  // TODO(spec): PA-6 names the size-before-download step, not its words (P102).
+  'offline.download': 'Download for offline',
+  'offline.available': 'Available offline',
+  'offline.keep': 'Keep on this phone',
+  'offline.kept': 'Kept on this phone',
+  'offline.sheetTitle': 'Download {{unit}}?',
+  'offline.sheetBody': '{{size}}. The lessons in this unit will work without internet.',
+  'offline.confirm': 'Download',
+  'offline.cancel': 'Not now',
+  'offline.sizeKb': '{{n}} KB',
+  'offline.sizeMb': '{{n}} MB',
+  'offline.failed': "Couldn't download. Check your connection and try again.",
+  'offline.unavailable': "This unit can't be downloaded yet.",
+
   // ── ranks ───────────────────────────────────────────────────────────────────
   'rank.jatka': 'Jatka',
   'rank.kishor': 'Young Hilsha',
