@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { IdempotencyKey, IsoDateTime, TzOffsetMinutes, Uuid } from '../common/primitives.js';
+import { ClaimChestRequest } from '../gamify/progress.js';
+import { GradeCardRequest } from './review.js';
+import { CompleteSessionRequest, SubmitAnswerRequest } from './session.js';
 
 /**
  * The offline outbox — `05 §8.2`–`§8.3`, and I2.
@@ -33,6 +36,20 @@ export const OutboxEntry = z.object({
   payload: z.unknown(),
 });
 export type OutboxEntry = z.infer<typeof OutboxEntry>;
+
+/**
+ * What `payload` holds for each operation the server replays (`05 §16` AQ31): the
+ * online endpoint's path parameter, and its request `body` exactly as it would have
+ * been sent. The body is fingerprinted like the online request, so one that already
+ * landed online is replayed, not applied twice.
+ */
+export const SyncSessionAnswerPayload = z.object({ sessionId: Uuid, body: SubmitAnswerRequest });
+export const SyncSessionCompletePayload = z.object({
+  sessionId: Uuid,
+  body: CompleteSessionRequest,
+});
+export const SyncReviewGradePayload = z.object({ cardId: Uuid, body: GradeCardRequest });
+export const SyncQuestClaimPayload = z.object({ body: ClaimChestRequest });
 
 export const SyncBatchRequest = z.object({
   /** Bounded so a month offline cannot produce one unprocessable request. */
