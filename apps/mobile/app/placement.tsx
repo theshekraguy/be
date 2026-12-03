@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { bn, en } from '@boro/i18n';
 import { typography } from '@boro/tokens';
 import {
   Box,
@@ -35,7 +36,6 @@ import {
 } from '../src/placement/state';
 import { reviewErrorKey } from '../src/review/session';
 
-const TITLE_LINE = typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight;
 const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].lineHeight;
 
 /**
@@ -226,19 +226,29 @@ export default function PlacementScreen(): React.ReactElement {
   if (data === undefined) {
     // A network failure keeps the Start button: the banner says why (`04 §6.11`), and
     // a mutation does not retry on reconnect, so a skeleton here would never resolve.
+    // Intro is Flow (`04 §6.7`): centred copy, শুরু করি in the dock, skip secondary.
     const showStartRetry = startFailed && !isNetworkFailure(startError);
     return (
-      <Frame>
-        <IntroCopy />
+      <ExerciseShell
+        prompt={{ bn: bn['placement.title'], en: en['placement.title'] }}
+        progress={0}
+        hearts={null}
+        ctaLabel={t('placement.start')}
+        ctaDisabled={startPending}
+        onCheck={onStart}
+        dockNote={
+          <Stack gap={3}>
+            {showStartRetry ? <AnswerProblem error={startError} onRetry={onRetryStart} /> : null}
+            <Button variant="plain" label={t('placement.skip')} onPress={onLeave} />
+          </Stack>
+        }
+      >
         {startPending ? (
-          <LoadingCard />
-        ) : showStartRetry ? (
-          <ProblemCard error={startError} onRetry={onRetryStart} />
+          <TextSkeleton lineHeight={BODY_LINE} lines={4} gap={3} />
         ) : (
-          <Button size="lg" label={t('placement.start')} onPress={onStart} />
+          <Text token="body-m">{t('placement.intro')}</Text>
         )}
-        <Button variant="plain" label={t('placement.skip')} onPress={onLeave} />
-      </Frame>
+      </ExerciseShell>
     );
   }
 
@@ -287,18 +297,6 @@ export default function PlacementScreen(): React.ReactElement {
   );
 }
 
-function IntroCopy(): React.ReactElement {
-  const { t } = useLocale();
-  return (
-    <Stack gap={3}>
-      <Text token="title-m" accessibilityRole="header">
-        {t('placement.title')}
-      </Text>
-      <Text token="body-m">{t('placement.intro')}</Text>
-    </Stack>
-  );
-}
-
 function ResultCard({
   result,
   onHome,
@@ -337,17 +335,6 @@ function Frame({ children }: { readonly children: React.ReactNode }): React.Reac
         <Stack gap={7}>{children}</Stack>
       </Box>
     </ScrollView>
-  );
-}
-
-function LoadingCard(): React.ReactElement {
-  return (
-    <Card>
-      <Stack gap={4}>
-        <TextSkeleton lineHeight={TITLE_LINE} lines={1} />
-        <TextSkeleton lineHeight={BODY_LINE} lines={4} gap={3} />
-      </Stack>
-    </Card>
   );
 }
 

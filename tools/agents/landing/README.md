@@ -41,3 +41,7 @@ and `land.sh` lints exactly that.
   conflicts are the base's own changes (identical content), the branch's side is correct —
   check that `git diff origin/main --stat` is only the PR's own files.
 - Delete a remote branch only after `gh pr view N --json state` says `MERGED`.
+- GitHub can lag a few seconds behind a push. `mirror-ci.sh` reads the PR's head from
+  GitHub, so right after `catchup.sh` pushed it once tested the old head, and `land.sh`
+  then refused the new one (#190, 2026-12-03). `drive.sh` now waits until GitHub reports
+  the worktree's HEAD before starting CI.
