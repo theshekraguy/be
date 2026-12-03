@@ -54,6 +54,15 @@ export const moment = {
   streakGlowInMs: 240,
   streakGlowOutMs: 600,
   checkIconDrawMs: 160,
+  /**
+   * Answer correct: a small gold burst off the chip (`04 §5.3`) — this many
+   * particles, travelling this far (px) over this long, each this size.
+   * Skipped in lite and reduced motion.
+   */
+  burstParticles: 3,
+  burstDistancePx: 18,
+  burstMs: 420,
+  burstDotPx: 6,
   /** Wrong answer: a single horizontal settle, NOT a shake. A shake reads as scolding. */
   wrongSettlePx: 6,
   rankTransformMs: 700,

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import { bn } from '@boro/i18n';
+import { moment, semantic } from '@boro/tokens';
 import { ICONS } from '../../primitives/Icon.js';
 import { renderWithTheme } from '../../__tests__/helpers.js';
 import { OptionChip, type OptionChipState } from '../OptionChip.js';
@@ -90,6 +91,19 @@ describe('OptionChip', () => {
     expect(play).not.toHaveBeenCalledWith('wrong');
   });
 
+  it('bursts gold off a correct answer only, from behind the check (04 §5.3)', () => {
+    const correct = renderWithTheme(<OptionChip id="a" label="Hilsa" state="correct" testID="c" />);
+    const burst = correct.getByTestId('c-burst');
+    expect(burst.children).toHaveLength(moment.burstParticles);
+    for (const dot of Array.from(burst.children)) {
+      expect((dot as HTMLElement).style.backgroundColor).toBe(rgb(semantic.light['reward/fill']));
+    }
+    const wrong = renderWithTheme(<OptionChip id="b" label="Prawn" state="wrong" testID="w" />);
+    expect(wrong.queryByTestId('w-burst')).toBeNull();
+    const chosen = renderWithTheme(<OptionChip id="d" label="Carp" state="selected" testID="s" />);
+    expect(chosen.queryByTestId('s-burst')).toBeNull();
+  });
+
   it('stays silent when a wrong pick reveals the right option (default → correct)', () => {
     const play = vi.fn();
     /** Another option, not the pick: the check marks it `correct` to show the answer. */
@@ -110,3 +124,8 @@ describe('OptionChip', () => {
     expect(play).not.toHaveBeenCalled();
   });
 });
+
+function rgb(hex: string): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
