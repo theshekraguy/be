@@ -86,6 +86,14 @@ import { AnswerProblem } from '../../src/flow/AnswerProblem';
 import { Celebration } from '../../src/lesson/Celebration';
 import { QuitSheet, useQuitConfirmation } from '../../src/flow/quit';
 import { reviewErrorKey } from '../../src/review/session';
+import {
+  answerOffline,
+  completeOffline,
+  startLesson,
+  type Started,
+} from '../../src/lesson/offlinePlay';
+import { findPackForLesson } from '../../src/offline/packs';
+import { queueOffline } from '../../src/offline/outboxSync';
 
 /**
  * A whole lesson: every queued item, in the ten graded types, then
@@ -109,11 +117,27 @@ export default function LessonScreen(): React.ReactElement {
     tzOffsetMinutes: -new Date().getTimezoneOffset(),
   });
 
-  const session = useQuery({
+  // One start per screen visit: a refetch (focus, retry) must neither open a second
+  // offline session nor queue a second `session.create` (P105).
+  const startedRef = useRef<Promise<Started> | null>(null);
+  const started = useQuery({
     queryKey: ['lesson-session', id, startKeyRef.current],
-    queryFn: () => createSession(apiConfig(), startBodyRef.current, startKeyRef.current),
+    queryFn: () => {
+      startedRef.current ??= startLesson(startBodyRef.current, {
+        createOnline: () => createSession(apiConfig(), startBodyRef.current, startKeyRef.current),
+        findPack: findPackForLesson,
+        queue: queueOffline,
+        newSessionId: newIdempotencyKey,
+      }).catch((err: unknown) => {
+        startedRef.current = null;
+        throw err;
+      });
+      return startedRef.current;
+    },
     retry: 1,
   });
+  const session = { ...started, data: started.data?.session };
+  const offline = started.data?.mode === 'offline' ? started.data.lesson : null;
 
   const sessionId = session.data?.sessionId ?? null;
   const [queue, setQueue] = useState<LessonQueue<QueueItem> | null>(null);
@@ -162,6 +186,7 @@ export default function LessonScreen(): React.ReactElement {
     mutationFn: (body) => {
       const key = keyRef.current;
       if (key === null || session.data === undefined) throw new Error('no attempt');
+      if (offline !== null) return answerOffline(offline, body, { queue: queueOffline });
       return submitAnswer(apiConfig(), session.data.sessionId, body, key);
     },
     onSuccess: (res) => setHearts(res.hearts),
@@ -175,12 +200,17 @@ export default function LessonScreen(): React.ReactElement {
     error: answerErr,
   } = answer;
 
-  const complete = useMutation<CompleteSessionResponse, ApiError, void>({
-    mutationFn: () => {
+  // `null` is an offline completion: queued, and rewarded when it syncs (P105).
+  const complete = useMutation<CompleteSessionResponse | null, ApiError, void>({
+    mutationFn: async () => {
       const key = completeKeyRef.current;
       const body = completeBodyRef.current;
       if (key === null || body === null || session.data === undefined) {
         throw new Error('no completion');
+      }
+      if (offline !== null) {
+        await completeOffline(offline, body, { queue: queueOffline });
+        return null;
       }
       return completeSession(apiConfig(), session.data.sessionId, body, key);
     },
@@ -289,7 +319,15 @@ export default function LessonScreen(): React.ReactElement {
   if (session.isError || session.data === undefined || queue === null) {
     return (
       <LessonFrame>
-        <ProblemCard error={session.error} onRetry={() => void session.refetch()} />
+        <ProblemCard error={started.error} onRetry={() => void started.refetch()} />
+      </LessonFrame>
+    );
+  }
+
+  if (results === null) {
+    return (
+      <LessonFrame>
+        <OfflineDone />
       </LessonFrame>
     );
   }
@@ -329,7 +367,7 @@ export default function LessonScreen(): React.ReactElement {
   if (entry === undefined) {
     return (
       <LessonFrame>
-        <ProblemCard error={null} onRetry={() => void session.refetch()} />
+        <ProblemCard error={null} onRetry={() => void started.refetch()} />
       </LessonFrame>
     );
   }
@@ -573,6 +611,26 @@ function OutOfHearts(): React.ReactElement {
     <Card>
       <Stack gap={3}>
         <Text token="body-m">{t(problemCodeKey('OUT_OF_HEARTS'))}</Text>
+        <HomeButton />
+      </Stack>
+    </Card>
+  );
+}
+
+/**
+ * The end of a lesson played offline (P105). Nothing earned is shown: the server
+ * computes it when the lesson syncs, and a number shown now could go down later,
+ * which `05 §8.3` forbids without the sync indicator.
+ */
+function OfflineDone(): React.ReactElement {
+  const { t } = useLocale();
+  return (
+    <Card>
+      <Stack gap={4}>
+        <Text token="title-m" accessibilityRole="header">
+          {t('lesson.offlineDoneTitle')}
+        </Text>
+        <Text token="body-m">{t('lesson.offlineDoneBody')}</Text>
         <HomeButton />
       </Stack>
     </Card>
