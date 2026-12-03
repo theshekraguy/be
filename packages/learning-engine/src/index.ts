@@ -56,6 +56,7 @@ export type { LocalDate, OffsetJump } from './timing/localDay.js';
 
 // srs
 export { DEFAULT_SRS, newCard, replayReviews, scheduleCard } from './srs/fsrs.js';
+export { slotLateReview, type LateReview, type LoggedReview } from './srs/late.js';
 export { RATINGS } from './srs/types.js';
 export type {
   Card,

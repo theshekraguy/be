@@ -127,7 +127,7 @@ export type {
   RewardTotals,
   StreakRow,
 } from './queries/completion.js';
-export { findLearnerCard, findLiveExercise } from './queries/grade.js';
+export { findLearnerCard, findLiveExercise, loadCardReviewLog } from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
 export {
@@ -256,7 +256,7 @@ export type {
   QuestDayRow,
   QuestPoolRow,
 } from './queries/quests.js';
-export type { GradableCard, GradableExercise } from './queries/grade.js';
+export type { CardReviewLog, GradableCard, GradableExercise } from './queries/grade.js';
 export type {
   AuthUserRow,
   CreateAccountResult,
