@@ -1,5 +1,6 @@
 import {
   CONTENT_QUALITY,
+  canEditContent,
   canTransition,
   cardTargetOf,
   qualityFlags,
@@ -7,6 +8,7 @@ import {
 } from '@boro/learning-engine';
 import {
   bumpTokenVersion,
+  countWordsByStatus,
   findAdminByEmail,
   findAdminById,
   insertAudit,
@@ -17,13 +19,27 @@ import {
   listContent as listContentRows,
   listLessonExerciseTargets,
   listQualityItems,
+  listWordQueue,
+  loadAdminWord,
+  reviewWord as reviewWordRow,
   setContentStatus as setContentStatusRow,
+  updateAdminWord,
+  type AdminWordRow,
+  type WordChangeOutcome,
+  UNRANKED_WORD,
   type AdminRole,
   type Database,
 } from '@boro/db';
 
 import {
   AdminContentListResponse,
+  AdminWordDetail,
+  AdminWordQueueResponse,
+  AdminWordReviewResponse,
+  type AdminWordQueueQuery,
+  type ApproveAdminWordRequest,
+  type RejectAdminWordRequest,
+  type UpdateAdminWordRequest,
   AuditListResponse,
   ContentQualityListResponse,
   SetContentStatusResponse,
@@ -303,6 +319,103 @@ export class AdminService {
     });
   }
 
+  /**
+   * The word editor's queue (T-071, AQ33): one status, most frequent first, keyset.
+   * Reading is not audited — it changes nothing. `total` feeds the progress counter.
+   */
+  async wordQueue(q: AdminWordQueueQuery): Promise<AdminWordQueueResponse> {
+    this.secret();
+    const after = q.cursor === undefined ? null : decodeWordCursor(q.cursor);
+    const [rows, total] = await Promise.all([
+      listWordQueue(this.db, { status: q.status, limit: q.limit + 1, after }),
+      countWordsByStatus(this.db, q.status),
+    ]);
+    const page = rows.slice(0, q.limit);
+    const last = page[page.length - 1];
+    return AdminWordQueueResponse.parse({
+      data: page,
+      nextCursor:
+        rows.length > q.limit && last !== undefined
+          ? encodeWordCursor({ rank: last.frequencyRank ?? UNRANKED_WORD, id: last.id })
+          : null,
+      total,
+    });
+  }
+
+  /** One word, whole (T-071, AQ33). 404 when there is none. */
+  async word(id: string): Promise<AdminWordDetail> {
+    this.secret();
+    const row = await loadAdminWord(this.db, id);
+    if (row === null) throw new NotFoundError('NOT_FOUND', { meta: { wordId: id } });
+    return toWordDetail(row);
+  }
+
+  /**
+   * Edits a word's fields (T-071, AQ33). Whether this admin may edit a word in its
+   * CURRENT status is the engine's `canEditContent` (P101: editing live content is a
+   * publish, so reviewers and admins only); the database checks the version and writes
+   * the change and its audit row in one transaction. Returns the word as it now is.
+   */
+  async updateWord(
+    admin: AuthenticatedAdmin,
+    id: string,
+    req: UpdateAdminWordRequest,
+    meta: RequestMeta,
+  ): Promise<AdminWordDetail> {
+    this.secret();
+    const out = await updateAdminWord(this.db, {
+      wordId: id,
+      expectedUpdatedAt: req.expectedUpdatedAt,
+      mayEdit: (status) => canEditContent(admin.roles, status),
+      edit: {
+        cefr: req.cefr,
+        band: req.band,
+        ipaGb: req.ipaGb,
+        ipaUs: req.ipaUs,
+        senses: req.senses ?? [],
+        examples: req.examples ?? [],
+      },
+      actor: { actorId: admin.userId, ip: meta.ip, userAgent: meta.userAgent },
+    });
+    throwOnWordOutcome(out, id);
+    return this.word(id);
+  }
+
+  /**
+   * Approves (in_review → live) or rejects (in_review → draft) a word (T-071, AQ33).
+   * The move is `canTransition`'s, so only a reviewer, an admin or the owner approves
+   * (I6). The audit row is the review record: who, when, the note (P101).
+   */
+  async reviewWord(
+    admin: AuthenticatedAdmin,
+    id: string,
+    decision: 'approve' | 'reject',
+    req: ApproveAdminWordRequest | RejectAdminWordRequest,
+    meta: RequestMeta,
+  ): Promise<AdminWordReviewResponse> {
+    this.secret();
+    const move = canTransition(admin.roles, 'in_review', decision === 'approve' ? 'live' : 'draft');
+    if (!move.ok) throw new ForbiddenError('FORBIDDEN');
+    const out = await reviewWordRow(this.db, {
+      wordId: id,
+      decision,
+      expectedUpdatedAt: req.expectedUpdatedAt,
+      mnemonicIds: 'mnemonicIds' in req ? req.mnemonicIds : [],
+      note: req.note ?? null,
+      actor: { actorId: admin.userId, ip: meta.ip, userAgent: meta.userAgent },
+    });
+    if (out.kind !== 'reviewed') {
+      throwOnWordOutcome(out, id);
+      throw new Error('unreachable: a word review outcome was not handled');
+    }
+    return AdminWordReviewResponse.parse({
+      id,
+      status: out.status,
+      updatedAt: iso(out.updatedAt),
+      review: { ...out.review, at: iso(out.review.at) },
+    });
+  }
+
   async audit(q: AuditQuery): Promise<AuditListResponse> {
     this.secret();
     const after = q.cursor === undefined ? null : decodeKeysetCursor(q.cursor);
@@ -408,6 +521,72 @@ export class AdminService {
 
 function encodeKeysetCursor(c: { at: string; id: string }): string {
   return Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+}
+
+/** Postgres `timestamptz` text → ISO 8601 UTC with milliseconds, as the contract says. */
+function iso(at: string): string {
+  return new Date(at).toISOString();
+}
+
+function toWordDetail(w: AdminWordRow): AdminWordDetail {
+  return AdminWordDetail.parse({
+    ...w,
+    updatedAt: iso(w.updatedAt),
+    senses: w.senses.map((s) => ({
+      ...s,
+      mnemonics: s.mnemonics.map((m) => ({
+        ...m,
+        reviewedAt: m.reviewedAt === null ? null : iso(m.reviewedAt),
+      })),
+    })),
+    lastReview: w.lastReview === null ? null : { ...w.lastReview, at: iso(w.lastReview.at) },
+  });
+}
+
+/** Maps a refused word change to its typed error; `changed` / `unchanged` pass. */
+function throwOnWordOutcome(
+  out: WordChangeOutcome | { readonly kind: 'reviewed' },
+  wordId: string,
+): void {
+  switch (out.kind) {
+    case 'not_found':
+      throw new NotFoundError('NOT_FOUND', { meta: { wordId } });
+    case 'forbidden':
+      throw new ForbiddenError('FORBIDDEN', { meta: { wordId, status: out.status } });
+    case 'stale':
+      throw new ConflictError('CONFLICT', {
+        meta: { wordId, status: out.status, updatedAt: out.updatedAt },
+      });
+    case 'invalid':
+      throw new ValidationError(out.fields);
+    default:
+      return;
+  }
+}
+
+function encodeWordCursor(c: { rank: number; id: string }): string {
+  return Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+}
+
+/** An unreadable cursor is the caller's mistake: 422, never a 500. */
+function decodeWordCursor(raw: string): { rank: number; id: string } {
+  try {
+    const c = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
+      rank?: unknown;
+      id?: unknown;
+    };
+    if (
+      typeof c.rank === 'number' &&
+      Number.isInteger(c.rank) &&
+      typeof c.id === 'string' &&
+      Uuid.safeParse(c.id).success
+    ) {
+      return { rank: c.rank, id: c.id };
+    }
+  } catch {
+    // fall through
+  }
+  throw new AppError('VALIDATION_FAILED', { detail: 'cursor is not a keyset cursor' });
 }
 
 function encodeQualityCursor(c: { attempts: number; id: string }): string {

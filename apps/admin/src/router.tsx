@@ -10,6 +10,7 @@ import { AuditPage } from './AuditPage';
 import { ContentPage } from './ContentPage';
 import { LearnerDetailPage, LearnersPage } from './LearnersPage';
 import { QualityPage } from './QualityPage';
+import { WordsPage } from './WordsPage';
 import {
   DashboardPage,
   LoginPage,
@@ -58,7 +59,8 @@ const learnerDetailRoute = createRoute({
 });
 
 const screenRoutes = SCREENS.filter((screen) => screen.to !== '/learners').map((screen) => {
-  // `/quality`, `/audit` and `/content` are built; `/learners` has its own routes above.
+  // Every screen is built; `/learners` has its own routes above. The placeholder stays
+  // for a screen added to `SCREENS` before its page exists.
   const Placeholder = function ScreenPlaceholder() {
     return <PlaceholderPage title={screen.title} task={screen.task} />;
   };
@@ -69,7 +71,9 @@ const screenRoutes = SCREENS.filter((screen) => screen.to !== '/learners').map((
         ? AuditPage
         : screen.to === '/content'
           ? ContentPage
-          : Placeholder;
+          : screen.to === '/words'
+            ? WordsPage
+            : Placeholder;
   return createRoute({
     getParentRoute: () => signedInRoute,
     path: screen.to,
