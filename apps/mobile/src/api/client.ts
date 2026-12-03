@@ -38,6 +38,7 @@ import {
   ReviewQueueResponse,
   SessionUser,
   SubmitAnswerResponse,
+  SyncBatchResponse,
   TokenPair,
   UserSettings,
   VocabPacksResponse,
@@ -54,6 +55,7 @@ import {
   type RefreshRequest,
   type ReportPeriod,
   type SubmitAnswerRequest,
+  type SyncBatchRequest,
 } from '@boro/schemas';
 import { deleteAlreadyGone } from '../account/state';
 import { ApiError, isAuthRejection } from './errors';
@@ -452,6 +454,18 @@ export function completeSession(
     body,
     parse: (v) => CompleteSessionResponse.parse(v),
     idempotencyKey,
+  });
+}
+
+/**
+ * `POST /v1/sync/batch` (`05 §8.2`): the outbox's queued mutations. No key of its
+ * own — every entry carries one, and the server replays each under it (AQ31).
+ */
+export function postSyncBatch(cfg: ApiConfig, body: SyncBatchRequest): Promise<SyncBatchResponse> {
+  return asLearner(cfg, {
+    path: '/v1/sync/batch',
+    body,
+    parse: (v) => SyncBatchResponse.parse(v),
   });
 }
 
