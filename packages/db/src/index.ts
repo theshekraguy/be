@@ -147,6 +147,8 @@ export { loadProgress } from './queries/progress.js';
 export { loadReport } from './queries/report.js';
 export type { ReportRows } from './queries/report.js';
 export { loadPath } from './queries/path.js';
+export { loadUnitPack } from './queries/lessonPack.js';
+export type { PackLessonRow, UnitPackRows } from './queries/lessonPack.js';
 export {
   countSessionWrongs,
   listServableSkillExplanations,

@@ -200,6 +200,8 @@ POST /v1/learn/lesson-sessions/{id}/complete     [Idempotency-Key required]
        questProgress[], achievementsUnlocked[], nextSuggestion }
 
 GET  /v1/learn/path                              # AQ15: the unit map — units, lessons, complete/current/locked
+GET  /v1/learn/units/{unitId}/pack               # 24 §5 P96: offline lesson pack manifest (no-store)
+GET  /v1/learn/units/{unitId}/packs/{packId}     # P96: the pack body, canonical JSON, ETag = sha256, immutable
 GET  /v1/learn/explanations/{id}                 # AQ28: "বুঝিয়ে দাও" — live, both rule locales, or 404
 POST /v1/admin/learners/search · GET /learners/{id} # AQ25: support reads (support/admin), audited
 GET  /v1/admin/content?kind=&status=&q=        # AQ23: units/lessons/words by status, newest change first
@@ -387,6 +389,10 @@ pack_{lessonOrUnitId}_v{n}.zip
 ```
 Signed URL from R2, SHA-256 verified on the device, unpacked into SQLite + the app's audio cache.
 Packs are immutable; a content update publishes `v(n+1)` and the client fetches a delta manifest.
+
+**MVP (`24 §5` P96):** an API-served JSON pack per unit, no R2 and no audio yet. The manifest
+(`GET /v1/learn/units/{unitId}/pack`) points at the API's own `/packs/{packId}`; the body is canonical JSON
+whose SHA-256 is the manifest's `sha256`, and `packId` is derived from the content, so no table is kept.
 
 ---
 
