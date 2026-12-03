@@ -6,6 +6,7 @@ import { layout } from '@boro/tokens';
 import {
   Button,
   Card,
+  HilsaMark,
   ListRow,
   Stack,
   Text,
@@ -54,9 +55,14 @@ export default function ReviewHub(): React.ReactElement {
           {due === null ? (
             <TextSkeleton lineHeight={layout.minTouchTarget} lines={2} gap={3} />
           ) : due.kind === 'clear' ? (
-            <Text token="body-l" color="text/secondary">
-              {t('home.nothingDue')}
-            </Text>
+            // `04 §6.12`: an empty state is an illustration and one line. The way
+            // forward (the ledger, word packs) is the group right below.
+            <Stack gap={3} align="center" style={{ paddingVertical: layout.itemGap }}>
+              <HilsaMark width={layout.minTouchTarget * 2} bubbles color="text/tertiary" />
+              <Text token="body-l" color="text/secondary" align="center">
+                {t('home.nothingDue')}
+              </Text>
+            </Stack>
           ) : (
             <Stack gap={4}>
               <Text token="title-m">{t('home.dueCount', { count: due.count })}</Text>

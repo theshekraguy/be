@@ -13,6 +13,7 @@ import { useLocale } from '../i18n/LocaleProvider.js';
 import { spaceAt } from '../primitives/Box.js';
 import { Text } from '../primitives/Text.js';
 import { useTheme } from '../theme/useTheme.js';
+import { HILSA_EYE, HILSA_PATH, HILSA_VIEWBOX } from '../illustration/HilsaMark.js';
 
 /**
  * Consecutive first-try correct answers that turn the current mustard (`04 §6.9`).
@@ -31,13 +32,13 @@ const FISH_SIZE = spaceAt(8);
  */
 const LABEL_RISE = spaceAt(3);
 /**
- * A full-bodied hilsa facing forward (right), drawn on a 40 × 24 grid. Its own
- * shape rather than the slender rank silhouette, which is a 4 px sliver at this
- * size. White with a dark outline so it reads on the empty track and on the fill.
+ * A full-bodied hilsa facing forward (right): the brand's one fish
+ * (`illustration/HilsaMark`), not the slender rank silhouette, which is a 4 px
+ * sliver at this size. Filled with an outline so it reads on track and fill.
  */
-const FISH_VIEWBOX = '0 0 40 24';
-const FISH_PATH = 'M37 12C31 4.5 20 3.5 12 7.5L4 2.5l2.5 9.5L4 21.5l8-5c8 4 19 3 25-4.5z';
-const FISH_EYE = 'M30.5 10.2a1.3 1.3 0 102.6 0 1.3 1.3 0 10-2.6 0z';
+const FISH_VIEWBOX = HILSA_VIEWBOX;
+const FISH_PATH = HILSA_PATH;
+const FISH_EYE = HILSA_EYE;
 /** The share of the fish that sits behind the fill's leading edge. */
 const FISH_LEAD = 0.75;
 /** Tail flick on each advance, in degrees. */
