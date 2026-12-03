@@ -88,6 +88,8 @@ export const ProblemCode = z.enum([
   // offline sync
   'OUTBOX_BATCH_TOO_LARGE',
   'CLIENT_CLOCK_IMPLAUSIBLE',
+  /** An outbox operation this server cannot replay yet (`05 §16` AQ31). Kept, not dropped. */
+  'SYNC_OPERATION_UNSUPPORTED',
 
   // content
   'CONTENT_PACK_NOT_FOUND',
@@ -188,6 +190,7 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
 
   OUTBOX_BATCH_TOO_LARGE: 413,
   CLIENT_CLOCK_IMPLAUSIBLE: 422,
+  SYNC_OPERATION_UNSUPPORTED: 422,
 
   CONTENT_PACK_NOT_FOUND: 404,
   CONTENT_PACK_CHECKSUM_MISMATCH: 422,
