@@ -28,6 +28,48 @@ export const copy = {
   notFound: 'This page does not exist.',
   dashboardTitle: 'Admin',
   wordsTitle: 'Word editor',
+  /** TODO(spec): `21 §7` shows the screen's fields and keys, not its labels or messages. */
+  wordsQueue: 'Queue',
+  wordsEmpty: 'Nothing left in this queue.',
+  wordsApproved: 'approved',
+  wordsRejected: 'rejected',
+  wordsSkipped: 'skipped',
+  wordsFrequency: 'freq',
+  wordsIpaGb: 'IPA (GB)',
+  wordsIpaUs: 'IPA (US)',
+  wordsCefr: 'CEFR',
+  wordsBand: 'Band',
+  /** A select's "no value" option, and an absent value in read-only text. */
+  wordsNone: '—',
+  wordsDefinition: 'Simple English definition',
+  wordsGloss: 'Bangla gloss',
+  wordsCollocations: 'Collocations (one per line)',
+  wordsSynonyms: 'Synonyms',
+  wordsAntonyms: 'Antonyms',
+  wordsExampleEn: 'Example',
+  wordsExampleBn: 'Bangla translation',
+  wordsMnemonics: 'Mnemonic candidates',
+  wordsNoMnemonics: 'No mnemonic candidates.',
+  wordsPacks: 'Packs',
+  wordsNoPacks: 'In no pack.',
+  wordsNote: 'Reviewer note',
+  wordsApprove: 'Approve and next',
+  wordsReject: 'Reject',
+  wordsSkip: 'Skip',
+  wordsNext: 'Next',
+  wordsSave: 'Save',
+  wordsKeys:
+    'Ctrl+Enter approve and next · 1/2/3 pick a mnemonic · s skip · x reject · Esc leaves a field',
+  wordsPlay: 'Play',
+  /** AQ33: `media_assets` ids have no playable URL in v0.1, so playback is off. */
+  wordsAudioUnavailable: 'Audio playback is not available yet: no audio file has a URL.',
+  wordsForbidden: "Your role can't make this change",
+  wordsConflict: 'Someone changed this word — reloaded',
+  wordsInvalid: 'The server refused this change.',
+  wordsBlankField: "A definition, an English example or an existing Bangla text can't be empty.",
+  wordsRejectNeedsNote: 'Write the reason in the reviewer note to reject.',
+  wordsLive: 'live',
+  wordsPicked: 'picked',
   qualityTitle: 'Content quality',
   learnersTitle: 'Learner support',
   learnersSearch: 'Search',
@@ -210,4 +252,26 @@ export function qualityTooHardRule(percent: number, minAttempts: number): string
  */
 export function qualityNonDiscriminatingRule(discrimination: string, minAttempts: number): string {
   return `Non-discriminating: discrimination under ${discrimination}, at least ${minAttempts} attempts`;
+}
+
+/** `Sense 1 (adj)`. */
+export function wordsSense(ordinal: number, pos: string): string {
+  return `Sense ${ordinal} (${pos})`;
+}
+
+/** The newest approve or reject, as the word's audit row records it (P101). */
+export function wordsLastReview(
+  decision: 'approve' | 'reject',
+  by: string | null,
+  at: string,
+  note: string | null,
+): string {
+  const verb = decision === 'approve' ? 'Approved' : 'Rejected';
+  const who = by ?? 'system';
+  return note === null ? `${verb} by ${who} at ${at}` : `${verb} by ${who} at ${at}: ${note}`;
+}
+
+/** A candidate's button label: its key, when it has one, then its technique. */
+export function wordsCandidate(index: number, technique: string, keyed: boolean): string {
+  return keyed ? `${index + 1} · ${technique}` : technique;
 }

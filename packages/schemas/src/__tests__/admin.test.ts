@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ADMIN_WORDS_MAX_LIMIT,
   AdminContentKind,
+  AdminWordDetail,
+  AdminWordQueueQuery,
+  AdminWordReviewResponse,
+  ApproveAdminWordRequest,
+  RejectAdminWordRequest,
+  UpdateAdminWordRequest,
   AuditListResponse,
   AuditQuery,
   ContentQualityListResponse,
@@ -136,5 +143,113 @@ describe('admin content quality contract (T-072a)', () => {
         nextCursor: null,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('admin word editor contract (T-071, AQ33)', () => {
+  const AT = '2026-12-04T06:00:00.000Z';
+
+  it('queues in_review by default and caps the page', () => {
+    expect(AdminWordQueueQuery.parse({})).toMatchObject({ status: 'in_review', limit: 20 });
+    expect(AdminWordQueueQuery.parse({ status: 'draft', limit: '5' }).limit).toBe(5);
+    expect(AdminWordQueueQuery.safeParse({ limit: ADMIN_WORDS_MAX_LIMIT + 1 }).success).toBe(false);
+    expect(AdminWordQueueQuery.safeParse({ status: 'retired' }).success).toBe(false);
+  });
+
+  it('reads a word with its senses, Bangla texts, candidates and last review', () => {
+    const word = AdminWordDetail.parse({
+      id: ID,
+      lemma: 'reluctant',
+      pos: ['adj'],
+      cefr: 'B2',
+      band: 'medium',
+      frequencyRank: 4211,
+      ipaGb: '/rɪˈlʌktənt/',
+      ipaUs: null,
+      syllabification: 're·luc·tant',
+      audioGbId: null,
+      audioUsId: null,
+      status: 'in_review',
+      updatedAt: AT,
+      senses: [
+        {
+          id: ID,
+          ordinal: 1,
+          pos: 'adj',
+          defSimpleEn: 'not wanting to do something',
+          glossBn: 'অনিচ্ছুক',
+          register: 'neutral',
+          collocations: ['reluctant to admit'],
+          synonyms: [],
+          antonyms: [],
+          status: 'draft',
+          examples: [
+            {
+              id: ID,
+              ordinal: 1,
+              textEn: 'She was reluctant to speak.',
+              textBn: null,
+              audioId: null,
+              status: 'draft',
+            },
+          ],
+          mnemonics: [
+            {
+              id: ID,
+              technique: 'sound_alike',
+              body: 'রিল্যাক্স করতে চায়',
+              bridge: null,
+              status: 'draft',
+              reviewedBy: null,
+              reviewedAt: null,
+            },
+          ],
+        },
+      ],
+      packs: [{ id: ID, slug: 'medium-core', packType: 'frequency', status: 'live' }],
+      lastReview: { decision: 'reject', at: AT, by: ID, note: 'gloss is literary' },
+    });
+    expect(word.senses[0]?.mnemonics[0]?.technique).toBe('sound_alike');
+    expect(AdminWordDetail.safeParse({ ...word, status: 'retired' }).success).toBe(false);
+  });
+
+  it('accepts a partial edit and refuses an empty one or a blank Bangla text', () => {
+    expect(
+      UpdateAdminWordRequest.parse({
+        expectedUpdatedAt: AT,
+        senses: [{ id: ID, glossBn: ' অনিচ্ছুক ' }],
+      }).senses?.[0]?.glossBn,
+    ).toBe('অনিচ্ছুক');
+    expect(UpdateAdminWordRequest.parse({ expectedUpdatedAt: AT, cefr: null }).cefr).toBeNull();
+    expect(UpdateAdminWordRequest.safeParse({ expectedUpdatedAt: AT }).success).toBe(false);
+    expect(UpdateAdminWordRequest.safeParse({ expectedUpdatedAt: AT, senses: [] }).success).toBe(
+      false,
+    );
+    expect(
+      UpdateAdminWordRequest.safeParse({
+        expectedUpdatedAt: AT,
+        examples: [{ id: ID, textBn: ' ' }],
+      }).success,
+    ).toBe(false);
+    expect(UpdateAdminWordRequest.safeParse({ cefr: 'B1' }).success).toBe(false);
+  });
+
+  it('approves with optional picks and note; a rejection needs a reason', () => {
+    expect(ApproveAdminWordRequest.parse({ expectedUpdatedAt: AT })).toEqual({
+      expectedUpdatedAt: AT,
+      mnemonicIds: [],
+    });
+    expect(RejectAdminWordRequest.safeParse({ expectedUpdatedAt: AT }).success).toBe(false);
+    expect(RejectAdminWordRequest.safeParse({ expectedUpdatedAt: AT, note: '  ' }).success).toBe(
+      false,
+    );
+    expect(
+      AdminWordReviewResponse.parse({
+        id: ID,
+        status: 'draft',
+        updatedAt: AT,
+        review: { decision: 'reject', at: AT, by: ID, note: 'no' },
+      }).status,
+    ).toBe('draft');
   });
 });
