@@ -62,6 +62,21 @@ export const moment = {
   maxCelebrationMs: 1200,
 } as const;
 
+/**
+ * Entrances — how a card, tile or number arrives (`04 §2` zones: gentle on the
+ * Dashboard, a deliberate pop in a celebration). Off with reduced motion and lite.
+ */
+export const entrance = {
+  /** A celebration element pops from this scale to 1 with `spring.pop`. */
+  popFromScale: 0.6,
+  /** A dashboard card rises this far (px) as it fades in. */
+  riseDistance: 12,
+  /** Gap between siblings in a staggered entrance. */
+  staggerMs: 80,
+  /** A celebration's beats: title, then the XP count, then the tiles, then the tree. */
+  celebrationBeatMs: 140,
+} as const;
+
 export const haptics = {
   correct: { ios: 'impactLight', android: 'EFFECT_TICK' },
   wrong: { ios: 'notificationWarning', android: 'EFFECT_DOUBLE_CLICK' },

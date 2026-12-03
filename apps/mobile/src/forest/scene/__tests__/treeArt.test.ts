@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeSpecies } from '@boro/schemas';
 import { FOREST_SCENE, palette } from '@boro/tokens';
-import { TREE_GROUND, TREE_MARGIN, shapeBounds, treeShapes } from '../treeArt';
+import { TREE_GROUND, TREE_MARGIN, shapeBounds, treeHeight, treeShapes } from '../treeArt';
 
 const SPECIES: readonly TreeSpecies[] = ['hijol', 'koroch', 'sundari', 'bot'];
 const STAGES = [0, 1, 2, 3, 4, 5] as const;
@@ -67,5 +67,17 @@ describe('treeShapes', () => {
     expect(treeShapes('hijol', -3)).toEqual(treeShapes('hijol', 0));
     expect(treeShapes('hijol', 9)).toEqual(treeShapes('hijol', 5));
     expect(treeShapes('hijol', Number.NaN)).toEqual(treeShapes('hijol', 0));
+  });
+});
+
+describe('treeHeight', () => {
+  it('is the bed-to-top height, positive, and grows with the stage', () => {
+    for (const species of SPECIES) {
+      expect(treeHeight(species, 0)).toBeGreaterThan(0);
+      expect(treeHeight(species, 0)).toBeCloseTo(TREE_GROUND - top(species, 0), 9);
+      for (const stage of STAGES.slice(1)) {
+        expect(treeHeight(species, stage)).toBeGreaterThanOrEqual(treeHeight(species, stage - 1));
+      }
+    }
   });
 });

@@ -3,6 +3,7 @@
  * Pure: the screen renders the strings and the routes.
  */
 import type { BnKey, InterpolationValues, Translator } from '@boro/i18n';
+import { treeVisual } from '@boro/learning-engine';
 import type { CheckpointResult, HeartsState } from '@boro/schemas';
 
 export interface Suggestion {
@@ -35,6 +36,82 @@ export function stageChanged(
   tree: { readonly stageBefore: number; readonly stageAfter: number } | null,
 ): boolean {
   return tree !== null && tree.stageBefore !== tree.stageAfter;
+}
+
+/** The growth the celebration shows: the sprite scale before and after this lesson's GP. */
+export interface TreeGrowth {
+  readonly fromScale: number;
+  readonly toScale: number;
+  readonly stageUp: boolean;
+}
+
+/**
+ * From the ledger figures, through the engine's one growth curve, so the
+ * celebration can never disagree with the forest (I4: it only ever grows).
+ */
+export function treeGrowth(tree: {
+  readonly gpBefore: number;
+  readonly gpAfter: number;
+  readonly stageBefore: number;
+  readonly stageAfter: number;
+}): TreeGrowth {
+  const before = treeVisual(tree.gpBefore).scale;
+  const after = treeVisual(Math.max(tree.gpBefore, tree.gpAfter)).scale;
+  return { fromScale: before, toScale: after, stageUp: stageChanged(tree) };
+}
+
+export type RewardTileKind = 'pearls' | 'streak' | 'gp';
+
+/** One reward tile under the XP: what it shows and what it says aloud. */
+export interface RewardTile {
+  readonly kind: RewardTileKind;
+  readonly icon: 'pearl' | 'flame' | 'tree';
+  readonly value: number;
+  readonly labelKey: BnKey;
+  /** The whole sentence, for the screen reader. */
+  readonly spokenKey: BnKey;
+  readonly spokenValues: InterpolationValues;
+}
+
+/**
+ * The tiles, in a fixed order. GP only when the lesson grew a tree. A zero is
+ * shown, not hidden: "0 pearls" is information, and a tile that comes and goes
+ * moves the others around.
+ */
+export function rewardTiles(data: {
+  readonly pearls: number;
+  readonly streak: { readonly currentLength: number };
+  readonly tree: { readonly gpAwarded: number } | null;
+}): RewardTile[] {
+  const tiles: RewardTile[] = [
+    {
+      kind: 'pearls',
+      icon: 'pearl',
+      value: data.pearls,
+      labelKey: 'lesson.stat.pearls',
+      spokenKey: 'lesson.pearlsEarned',
+      spokenValues: { count: data.pearls },
+    },
+    {
+      kind: 'streak',
+      icon: 'flame',
+      value: data.streak.currentLength,
+      labelKey: 'lesson.stat.streak',
+      spokenKey: 'streak.days',
+      spokenValues: { count: data.streak.currentLength },
+    },
+  ];
+  if (data.tree !== null) {
+    tiles.push({
+      kind: 'gp',
+      icon: 'tree',
+      value: data.tree.gpAwarded,
+      labelKey: 'lesson.stat.gp',
+      spokenKey: 'lesson.gpEarned',
+      spokenValues: { gp: data.tree.gpAwarded },
+    });
+  }
+  return tiles;
 }
 
 /**

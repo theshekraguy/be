@@ -136,6 +136,13 @@ export const bn = {
   'lesson.paired': 'জোড়া লেগেছে',
   /** Results after `complete`. Numbers are the server's, never a client guess. */
   'lesson.pearlsEarned': '{{count}} মুক্তা পেলে',
+  /** Results celebration (P84): the counted XP, and the reward tiles' labels under their numbers. */
+  'lesson.stat.xpValue': '+{{xp}} XP',
+  'lesson.stat.pearls': 'মুক্তা',
+  'lesson.stat.streak': 'দিনের স্ট্রিক',
+  'lesson.stat.gp': 'GP',
+  /** The tree grew this lesson but did not reach a new stage. TODO(copy). */
+  'lesson.treeGrewLittle': 'তোমার গাছ আরেকটু বাড়ল',
   'lesson.gpEarned': '{{gp}} GP পেলে',
   'lesson.dailyGoal': 'আজকের লক্ষ্য: {{earned}} / {{target}} XP',
   'lesson.goHome': 'বাড়িতে ফেরো',

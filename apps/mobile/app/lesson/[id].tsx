@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -73,11 +73,11 @@ import {
   feedbackKey,
   heartRowCount,
   nextStep,
-  stageChanged,
   type CheckpointView,
 } from '../../src/lesson/results';
 import { nextRun, shownRun } from '../../src/lesson/run';
 import { AnswerProblem } from '../../src/flow/AnswerProblem';
+import { Celebration } from '../../src/lesson/Celebration';
 import { QuitSheet, useQuitConfirmation } from '../../src/flow/quit';
 import { reviewErrorKey } from '../../src/review/session';
 
@@ -289,17 +289,7 @@ export default function LessonScreen(): React.ReactElement {
   }
 
   if (results !== undefined) {
-    return (
-      <ResultsFrame
-        overlay={
-          results.achievementsUnlocked.length > 0 ? (
-            <UnlockToasts ids={results.achievementsUnlocked} />
-          ) : null
-        }
-      >
-        <Results data={results} />
-      </ResultsFrame>
-    );
+    return <Results data={results} />;
   }
 
   if (stuck) {
@@ -494,37 +484,21 @@ function Results({ data }: { readonly data: CompleteSessionResponse }): React.Re
   });
   const step = nextStep(data.nextSuggestion);
   const view = checkpointView(checkpoint, path.data ?? null, copy);
-  const tree = data.tree;
   return (
-    <Card>
-      <Stack gap={3}>
-        <Text token="title-m">{t('lesson.complete')}</Text>
-        {view !== null ? <CheckpointBlock view={view} /> : null}
-        <Text token="body-l">{t('lesson.xpEarned', { xp: data.xp.total })}</Text>
-        <Text token="body-l">{t('lesson.pearlsEarned', { count: data.pearls })}</Text>
-        <Text token="body-l">{t('streak.days', { count: data.streak.currentLength })}</Text>
-        {tree !== null ? (
-          <Text token="body-l">{t('lesson.gpEarned', { gp: tree.gpAwarded })}</Text>
-        ) : null}
-        {tree !== null && stageChanged(tree) ? (
-          <Stack gap={2}>
-            <Text token="body-l">{t('forest.stageUp')}</Text>
-            <Text token="body-m" color="text/secondary">
-              {t('a11y.treeStage', { stage: tree.stageAfter })}
-            </Text>
-          </Stack>
-        ) : null}
-        <Text token="body-m" color="text/secondary">
-          {t('lesson.dailyGoal', {
-            earned: data.dailyGoal.earnedXp,
-            target: data.dailyGoal.targetXp,
-          })}
-        </Text>
+    <Celebration
+      data={data}
+      overlay={
+        data.achievementsUnlocked.length > 0 ? (
+          <UnlockToasts ids={data.achievementsUnlocked} />
+        ) : null
+      }
+      extra={view !== null ? <CheckpointBlock view={view} /> : null}
+      action={
         <Link href={step.href as Href} asChild>
-          <Button variant="slab" size="lg" label={t(step.labelKey)} />
+          <Button variant="slab" size="lg" label={t(step.labelKey)} testID="results-next" />
         </Link>
-      </Stack>
-    </Card>
+      }
+    />
   );
 }
 
@@ -588,31 +562,6 @@ function ProblemCard({
         {home ? <HomeButton /> : <Button label={t('error.retry')} onPress={onRetry} />}
       </Stack>
     </Card>
-  );
-}
-
-/**
- * The results scroll, with the unlock toast above it in document flow so it
- * stays at the top of the safe area (`04 §6` / Toast) without covering the
- * results card. `layout="flow"` collapses the strip when the queue is empty.
- */
-function ResultsFrame({
-  children,
-  overlay,
-}: {
-  readonly children: React.ReactNode;
-  readonly overlay: React.ReactNode;
-}): React.ReactElement {
-  const theme = useTheme();
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-      {overlay}
-      <ScrollView style={{ flex: 1, backgroundColor: theme.colors['bg/page'] }}>
-        <Box padding={5}>
-          <Stack gap={7}>{children}</Stack>
-        </Box>
-      </ScrollView>
-    </View>
   );
 }
 

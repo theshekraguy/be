@@ -70,6 +70,27 @@ describe('Button', () => {
     );
   });
 
+  it('turns a disabled slab grey, lip and all, instead of fading the teal', () => {
+    const { container } = renderWithTheme(<Button label="মিলিয়ে দেখো" variant="slab" disabled />);
+    const lip = [...container.querySelectorAll('*')].find(
+      (el) => (el as HTMLElement).style.paddingBottom === '4px',
+    ) as HTMLElement;
+    expect(lip.style.backgroundColor).toBe(rgb(semantic.light['border/strong']));
+    const face = lip.firstElementChild as HTMLElement;
+    expect(face.style.backgroundColor).toBe(rgb(semantic.light['bg/surface-sunken']));
+    expect(face.style.opacity).not.toBe('0.5');
+    const text = container.querySelector('[dir]') as HTMLElement;
+    expect(text.style.color).toBe(rgb(semantic.light['text/tertiary']));
+  });
+
+  it('keeps a loading slab in brand colour: it is working, not unavailable', () => {
+    const { container } = renderWithTheme(<Button label="x" variant="slab" loading />);
+    const lip = [...container.querySelectorAll('*')].find(
+      (el) => (el as HTMLElement).style.paddingBottom === '4px',
+    ) as HTMLElement;
+    expect(lip.style.backgroundColor).toBe(rgb(semantic.light['brand/fill-hover']));
+  });
+
   it('gives every variant a fill or a border, so none is invisible', () => {
     for (const variant of ['primary', 'secondary', 'tinted', 'plain', 'danger', 'slab'] as const) {
       const { container } = renderWithTheme(<Button label="x" variant={variant} />);

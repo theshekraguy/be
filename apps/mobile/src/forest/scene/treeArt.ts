@@ -384,3 +384,13 @@ export function shapeBounds(shape: Shape): {
     maxY: Math.max(...ys) + pad,
   };
 }
+
+/**
+ * How tall the drawn tree is, from the riverbed to its highest shape, in sprite
+ * units. A young tree uses little of its sprite box; a view that shows one tree
+ * large (the lesson celebration) fits by this, not by the box.
+ */
+export function treeHeight(species: TreeSpecies, stage: number): number {
+  const top = Math.min(...treeShapes(species, stage).map((shape) => shapeBounds(shape).minY));
+  return Math.max(1, TREE_GROUND - top);
+}

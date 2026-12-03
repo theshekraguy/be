@@ -29,6 +29,11 @@ export type { SkeletonProps, TextSkeletonProps } from './primitives/Skeleton.js'
 export { Icon, ICONS, ICON_SIZES } from './primitives/Icon.js';
 export type { IconProps, IconName, IconSize } from './primitives/Icon.js';
 
+export { PopIn } from './motion/PopIn.js';
+export type { PopInProps, PopInKind } from './motion/PopIn.js';
+export { CountUp, useCountUp, countAt, decelerate } from './motion/CountUp.js';
+export type { CountUpProps, CountUpTiming } from './motion/CountUp.js';
+
 export { Button } from './controls/Button.js';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './controls/Button.js';
 

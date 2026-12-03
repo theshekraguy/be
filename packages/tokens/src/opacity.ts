@@ -12,4 +12,8 @@ export const opacity = {
    */
   sheenLight: 0.35,
   sheenDark: 0.18,
+  /** The gold glow behind a celebration's number (`04 §5.3`): warmth, not a spotlight. */
+  celebrationGlow: 0.22,
+  /** The light falling on the tree in a celebration. */
+  celebrationShaft: 0.3,
 } as const;

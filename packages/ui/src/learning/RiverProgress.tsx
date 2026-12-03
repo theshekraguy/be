@@ -20,8 +20,8 @@ import { useTheme } from '../theme/useTheme.js';
  */
 export const RIVER_RUN_THRESHOLD = 3;
 
-/** Track height: thick enough to read as a river, not a hairline. */
-const TRACK_HEIGHT = spaceAt(4) - spaceAt(1);
+/** Track height: `04 §6.9`'s 14 dp pill — a river, not a hairline. */
+const TRACK_HEIGHT = spaceAt(4) + spaceAt(1);
 /** The fish rides on the water: wider than the track is tall, and clearly visible. */
 const FISH_SIZE = spaceAt(8);
 /**
@@ -185,15 +185,12 @@ export function RiverProgress({ progress, run = 0, testID }: RiverProgressProps)
         <Svg width={FISH_SIZE} height={FISH_SIZE} viewBox={FISH_VIEWBOX}>
           <Path
             d={FISH_PATH}
-            fill={theme.colors['bg/surface']}
+            fill={running ? theme.colors['reward/fill'] : theme.colors['brand/fill']}
             stroke={running ? theme.colors['reward/text'] : theme.colors['brand/text']}
             strokeWidth={2}
             strokeLinejoin="round"
           />
-          <Path
-            d={FISH_EYE}
-            fill={running ? theme.colors['reward/text'] : theme.colors['brand/text']}
-          />
+          <Path d={FISH_EYE} fill={theme.colors['bg/surface']} />
         </Svg>
       </Animated.View>
       {shownRun !== null ? (
