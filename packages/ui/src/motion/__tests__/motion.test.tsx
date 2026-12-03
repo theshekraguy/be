@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moment } from '@boro/tokens';
 import { renderWithTheme } from '../../__tests__/helpers.js';
 import { Text } from '../../primitives/Text.js';
@@ -90,6 +90,30 @@ describe('CountUp', () => {
       />,
     );
     expect(getByTestId('c').textContent).toBe('3 XP');
+  });
+});
+
+describe('CountUp after unmount', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('does nothing with a frame that still fires after it unmounted', () => {
+    // A cancel that does not take: the queued frame fires anyway, as CI once saw.
+    const queued: FrameRequestCallback[] = [];
+    const raf = vi.fn((cb: FrameRequestCallback) => queued.push(cb));
+    vi.stubGlobal('requestAnimationFrame', raf);
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+
+    const view = renderWithTheme(
+      <CountUp value={40} format={format} token="num-stat" accessibilityLabel="40" />,
+    );
+    expect(queued).toHaveLength(1);
+    view.unmount();
+    const calls = raf.mock.calls.length;
+    queued[0]?.(16);
+    // An unguarded tick would set state and queue the next frame.
+    expect(raf.mock.calls.length).toBe(calls);
   });
 });
 
