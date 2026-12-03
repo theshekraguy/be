@@ -12,6 +12,14 @@ for spec in "$@"; do
   n=${spec%%:*}; rest=${spec#*:}; wt=${rest%%:*}; br=${rest#*:}
   echo "=== #$n ($br)"
   bash "$SP/catchup.sh" "$wt" "$br" || { echo "#$n catch-up FAILED"; exit 1; }
+  # GitHub can lag behind the catch-up push; mirror-ci.sh reads the PR's head from GitHub,
+  # so without this wait it can test (and mark green) the head from before the push.
+  want=$(git -C "$wt" rev-parse HEAD)
+  for i in $(seq 1 40); do
+    [ "$(gh pr view "$n" --json headRefOid -q .headRefOid)" = "$want" ] && break
+    [ "$i" = 40 ] && { echo "#$n: GitHub never showed head $want"; exit 1; }
+    sleep 3
+  done
   if [ "${BORO_CI:-local}" = mirror ]; then
     bash "$ROOT/tools/ci/mirror-ci.sh" "$n" || { echo "#$n mirror-ci FAILED"; exit 1; }
   else
