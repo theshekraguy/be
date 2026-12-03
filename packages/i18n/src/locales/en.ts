@@ -290,6 +290,9 @@ export const en: Record<BnKey, string> = {
   'offline.sizeMb': '{{n}} MB',
   'offline.failed': "Couldn't download. Check your connection and try again.",
   'offline.unavailable': "This unit can't be downloaded yet.",
+  // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
+  'lesson.offlineDoneTitle': 'Lesson done — saved on this phone',
+  'lesson.offlineDoneBody': "Your XP and progress will be added when you're back online.",
 
   // ── ranks ───────────────────────────────────────────────────────────────────
   'rank.jatka': 'Jatka',
