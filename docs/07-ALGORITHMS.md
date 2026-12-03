@@ -1555,6 +1555,7 @@ export const C = {
             freezeEarnEveryDays: 10, freezeMaxHeld: 2 },            // GM-3, GQ26
   gp: { dailyCap: 110, subCaps: { review: 30, speaking: 5, writing: 2 } },
   checkpoint: { passRatio: 0.7, repairLessons: 3 },  // GQ25 — CHECKPOINT in code
+  offline: { packPruneAfterDays: 30 },               // 03 PA-6, 24 §5 P97 — idle days
   forest: { stageThresholds: [0, 60, 200, 600, 1400, 2600], vigourFloor: 40, recoverPerDay: 10,
             vigourThrivingAt: 80,    // display word only: thriving / resting (I4)
             wiltLookbackDays: 60 },  // days the wilt job replays (§13.3)
