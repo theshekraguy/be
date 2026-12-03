@@ -18,7 +18,9 @@ import { BillingController } from './modules/billing/billing.controller.js';
 import { ForestController } from './modules/forest/forest.controller.js';
 import { PathController } from './modules/path/path.controller.js';
 import { PathService } from './modules/path/path.service.js';
-import { PATH_SERVICE } from './modules/path/path.tokens.js';
+import { PACK_SERVICE, PATH_SERVICE } from './modules/path/path.tokens.js';
+import { PackController } from './modules/path/pack.controller.js';
+import { PackService } from './modules/path/pack.service.js';
 import { VocabController } from './modules/vocab/vocab.controller.js';
 import { VocabService } from './modules/vocab/vocab.service.js';
 import { VOCAB_SERVICE } from './modules/vocab/vocab.tokens.js';
@@ -85,6 +87,7 @@ export class AppModule {
         BillingController,
         ForestController,
         PathController,
+        PackController,
         VocabController,
         AdminAuthController,
         AdminAuditController,
@@ -149,6 +152,15 @@ export class AppModule {
         {
           provide: PATH_SERVICE,
           useFactory: (db: Database): PathService => new PathService(db),
+          inject: [DATABASE],
+        },
+        {
+          provide: PACK_SERVICE,
+          useFactory: (db: Database): PackService =>
+            new PackService(
+              db,
+              systemClock(() => Date.now()),
+            ),
           inject: [DATABASE],
         },
         {

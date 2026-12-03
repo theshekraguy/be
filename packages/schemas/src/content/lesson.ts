@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Band, Cefr, IsoDateTime, LocalisedText, SkillKey, Uuid } from '../common/primitives.js';
-import { Exercise } from './exercise.js';
+import { Exercise, ExerciseAnswerKey } from './exercise.js';
 
 /** The lesson payload — `02 §5.1`, the canonical structure. Do not vary it. */
 
@@ -99,3 +99,51 @@ export const LessonPackManifest = z.object({
   expiresAt: IsoDateTime,
 });
 export type LessonPackManifest = z.infer<typeof LessonPackManifest>;
+
+/**
+ * One item of a downloaded pack: what the lesson screen needs to DRAW and GRADE the
+ * exercise with the radio off (I2, `05 §8.4`).
+ *
+ * Unlike a session's queue item, this carries the answer key. That is the trade-off
+ * offline play asks for, and it is safe because the device's grade is only ever
+ * provisional: every answer is re-graded by the server on sync (I8, `05 §16` AQ13).
+ * A learner who reads the key gains nothing they could not get by answering.
+ */
+export const LessonPackItem = z.object({
+  itemId: Uuid,
+  /** Authoring order inside the lesson. */
+  ordinal: z.number().int(),
+  exercise: Exercise,
+  answerKey: ExerciseAnswerKey,
+  wordId: Uuid.nullable(),
+  senseId: Uuid.nullable(),
+  skillId: Uuid.nullable(),
+});
+export type LessonPackItem = z.infer<typeof LessonPackItem>;
+
+export const LessonPackLesson = z.object({
+  lessonId: Uuid,
+  /** The `lesson_versions` row this lesson was frozen from (AQ24). */
+  lessonVersionId: Uuid,
+  version: z.number().int().min(1),
+  ordinal: z.number().int().min(1),
+  kind: z.string().min(1),
+  /** Null unless both languages exist (I1: never one language alone). */
+  title: LocalisedText.nullable(),
+  items: z.array(LessonPackItem),
+});
+export type LessonPackLesson = z.infer<typeof LessonPackLesson>;
+
+/**
+ * The body of a lesson pack — `GET /v1/learn/units/{unitId}/packs/{packId}` (`24 §5`
+ * P96). Served as canonical JSON (keys sorted, no whitespace), so its SHA-256 is the
+ * manifest's `sha256` byte for byte. `sha256` is the pack's real identity; `version` is
+ * for humans and logs.
+ */
+export const LessonPackContent = z.object({
+  packId: Uuid,
+  unitId: Uuid,
+  version: z.number().int().min(1),
+  lessons: z.array(LessonPackLesson).min(1),
+});
+export type LessonPackContent = z.infer<typeof LessonPackContent>;
