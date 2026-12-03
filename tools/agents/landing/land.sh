@@ -63,14 +63,14 @@ land_main() {
   state=$(gh pr view "$n" --json state -q .state)
   if [ "$state" = "MERGED" ]; then echo "#$n already merged"; exit 0; fi
 
-  # The gate is `tools/ci/local-ci.sh` (GitHub Actions is off — `24 §5` P63): the PR's
-  # CURRENT head commit must carry `local-ci: success`. A push after the run moves the
-  # head, so a stale pass never counts.
+  # The gate (`24 §5` P63, P95): the PR's CURRENT head commit must carry
+  # `local-ci: success` (tools/ci/local-ci.sh) or `mirror-ci: success`
+  # (tools/ci/mirror-ci.sh). A push after the run moves the head, so a stale pass never counts.
   local sha ci
   sha=$(gh pr view "$n" --json headRefOid -q .headRefOid)
-  ci=$(gh api "repos/{owner}/{repo}/commits/$sha/status"     -q '[.statuses[] | select(.context == "local-ci")][0].state // "missing"')
+  ci=$(gh api "repos/{owner}/{repo}/commits/$sha/status"     -q '[.statuses[] | select(.context == "local-ci" or .context == "mirror-ci") | .state] | if index("success") then "success" elif length == 0 then "missing" else join(",") end')
   if [ "$ci" != "success" ]; then
-    echo "#$n not green: local-ci is '$ci' on ${sha:0:7} — run tools/ci/local-ci.sh <worktree> $n"
+    echo "#$n not green: local-ci/mirror-ci is '$ci' on ${sha:0:7} — run tools/ci/mirror-ci.sh $n or tools/ci/local-ci.sh <worktree> $n"
     exit 2
   fi
 
