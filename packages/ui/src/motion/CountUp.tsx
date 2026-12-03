@@ -54,14 +54,21 @@ export function useCountUp({
     }
     let frame = 0;
     let start: number | null = null;
+    // A frame already queued when the effect is cleaned up can still fire (CI has
+    // seen one land after jsdom's teardown). It must not touch state after unmount.
+    let cancelled = false;
     const tick = (now: number): void => {
+      if (cancelled) return;
       if (start === null) start = now;
       const elapsed = now - start - delayMs;
       setShown(elapsed <= 0 ? from : countAt(from, value, elapsed, durationMs));
       if (elapsed < durationMs) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
   }, [still, value, from, durationMs, delayMs]);
 
   return shown;
