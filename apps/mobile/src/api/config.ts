@@ -31,6 +31,11 @@ export function apiConfig(): ApiConfig {
   return { baseUrl: baseUrl(), auth: session };
 }
 
+/** This install's stable id — the `deviceInstallId` on every outbox entry (`05 §8.2`). */
+export function installId(): Promise<string> {
+  return session.installId();
+}
+
 /**
  * After `POST /v1/me/delete`. Drops the stored session and the signed-out flag
  * so the next call starts a fresh guest on this install.

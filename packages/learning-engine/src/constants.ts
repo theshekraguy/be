@@ -177,6 +177,14 @@ export const C = {
      */
     packPruneAfterDays: 30,
   },
+  sync: {
+    /** `05 §8.2`: the device sends at most this many outbox entries per batch. */
+    batchSize: 50,
+    /** `05 §8.2`: backoff after a failed send — 1 s, 2 s, 4 s … */
+    backoffBaseMs: 1_000,
+    /** … capped at 5 minutes, with jitter. */
+    backoffMaxMs: 300_000,
+  },
 } as const;
 
 /** GP weights — `07 §13.1`. `word_matured` is the heaviest term on purpose. */

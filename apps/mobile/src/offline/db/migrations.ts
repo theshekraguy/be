@@ -9,7 +9,10 @@
  */
 export const migrations = {
   journal: {
-    entries: [{ idx: 0, when: 1764770400000, tag: '0000_offline_packs', breakpoints: true }],
+    entries: [
+      { idx: 0, when: 1764770400000, tag: '0000_offline_packs', breakpoints: true },
+      { idx: 1, when: 1764856800000, tag: '0001_outbox', breakpoints: true },
+    ],
   },
   migrations: {
     m0000: `CREATE TABLE \`offline_packs\` (
@@ -23,5 +26,20 @@ export const migrations = {
   \`last_opened_at\` integer,
   \`pinned\` integer DEFAULT false NOT NULL
 );`,
+    m0001: `CREATE TABLE \`outbox\` (
+  \`key\` text PRIMARY KEY NOT NULL,
+  \`operation\` text NOT NULL,
+  \`client_ts\` text NOT NULL,
+  \`client_ts_ms\` integer NOT NULL,
+  \`tz_offset_minutes\` integer NOT NULL,
+  \`device_install_id\` text NOT NULL,
+  \`payload\` text NOT NULL,
+  \`attempts\` integer DEFAULT 0 NOT NULL,
+  \`next_attempt_at\` integer DEFAULT 0 NOT NULL,
+  \`quarantined_code\` text,
+  \`created_at\` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX \`outbox_pending_idx\` ON \`outbox\` (\`quarantined_code\`,\`client_ts_ms\`,\`key\`);`,
   },
 };
