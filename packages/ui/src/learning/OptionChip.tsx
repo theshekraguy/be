@@ -9,12 +9,16 @@ import {
   type SemanticToken,
 } from '@boro/tokens';
 import type { BnKey } from '@boro/i18n';
+import { View } from 'react-native';
 import Animated, {
+  Easing,
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { spaceAt } from '../primitives/Box.js';
@@ -68,6 +72,59 @@ const SKINS: Record<OptionChipState, Skin> = {
 /** `04 §5.3`: the chip scales 1.0 → 1.04 → 1.0. A scale, not a layout size. */
 const CORRECT_PEAK_SCALE = 1.04;
 
+/**
+ * Directions of the gold burst, in degrees from "straight up", fanned so the
+ * particles leave up and outward from the check mark, never down into the next chip.
+ */
+const BURST_ANGLES = [-55, 0, 55] as const;
+
+/** Unit vectors for each angle, precomputed so the worklet only multiplies. */
+const BURST_DIRECTIONS = BURST_ANGLES.slice(0, moment.burstParticles).map((deg) => {
+  const rad = (deg * Math.PI) / 180;
+  return { x: Math.sin(rad), y: -Math.cos(rad) };
+});
+
+/** One gold particle. Transform and opacity only, on the UI thread. */
+function BurstDot({
+  progress,
+  dx,
+  dy,
+  color,
+}: {
+  readonly progress: SharedValue<number>;
+  readonly dx: number;
+  readonly dy: number;
+  readonly color: string;
+}): ReactNode {
+  const distance = moment.burstDistancePx;
+  const style = useAnimatedStyle(() => {
+    const p = progress.value;
+    return {
+      opacity: interpolate(p, [0, 0.15, 1], [0, 1, 0]),
+      transform: [
+        { translateX: dx * distance * p },
+        { translateY: dy * distance * p },
+        { scale: interpolate(p, [0, 0.3, 1], [0.4, 1, 0.6]) },
+      ],
+    };
+  }, [dx, dy, distance]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          width: moment.burstDotPx,
+          height: moment.burstDotPx,
+          borderRadius: moment.burstDotPx / 2,
+          backgroundColor: color,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
 interface Announcement {
   readonly accessibilityState: {
     readonly selected?: boolean;
@@ -118,6 +175,7 @@ export function OptionChip({
   const scale = useSharedValue(1);
   const shift = useSharedValue(0);
   const iconOpacity = useSharedValue(skin.icon !== null ? 1 : 0);
+  const burst = useSharedValue(0);
   const prev = useRef(state);
 
   useEffect(() => {
@@ -127,8 +185,11 @@ export function OptionChip({
     // must not replay the pop. The transition is the event.
     if (from === state) return;
 
-    if (state === 'correct') play('correct');
-    else if (state === 'wrong') play('wrong');
+    // Only the learner's own pick sounds: it was `selected` when the answer was
+    // checked. A wrong pick also reveals the right option (`default` → `correct`),
+    // and that must not play "correct" over the "wrong" (founder, 2026-12-03).
+    if (from === 'selected' && state === 'correct') play('correct');
+    else if (from === 'selected' && state === 'wrong') play('wrong');
 
     const instant = { duration: 0 };
     if (state === 'correct' && !theme.reduceMotion) {
@@ -150,11 +211,24 @@ export function OptionChip({
       shift.value = withTiming(0, instant);
     }
 
+    // The gold burst: a celebration particle, so lite skips it as well (`04 §7.3`).
+    // Only for the learner's own pick, like the sound: the right option a wrong
+    // pick reveals is shown, not celebrated.
+    if (state === 'correct' && from === 'selected' && !theme.reduceMotion && !theme.lite) {
+      burst.value = 0;
+      burst.value = withTiming(1, {
+        duration: moment.burstMs,
+        easing: Easing.out(Easing.cubic),
+      });
+    } else {
+      burst.value = withTiming(0, instant);
+    }
+
     const show = state === 'correct' || state === 'wrong';
     iconOpacity.value = withTiming(show ? 1 : 0, {
       duration: theme.reduceMotion ? 0 : moment.checkIconDrawMs,
     });
-  }, [state, play, theme.reduceMotion, scale, shift, iconOpacity]);
+  }, [state, play, theme.reduceMotion, theme.lite, scale, shift, iconOpacity, burst]);
 
   const faceStyle = useAnimatedStyle(() => {
     return { transform: [{ translateX: shift.value }, { scale: scale.value }] };
@@ -199,9 +273,36 @@ export function OptionChip({
             {label}
           </Text>
           {skin.icon !== null ? (
-            <Animated.View style={iconStyle}>
-              <Icon name={skin.icon} size="sm" color={skin.text} />
-            </Animated.View>
+            <View>
+              {state === 'correct' ? (
+                <View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    marginTop: -moment.burstDotPx / 2,
+                    marginLeft: -moment.burstDotPx / 2,
+                  }}
+                  testID={testID !== undefined ? `${testID}-burst` : 'option-burst'}
+                >
+                  {BURST_DIRECTIONS.map((dir, i) => (
+                    <BurstDot
+                      key={i}
+                      progress={burst}
+                      dx={dir.x}
+                      dy={dir.y}
+                      color={theme.colors['reward/fill']}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              <Animated.View style={iconStyle}>
+                <Icon name={skin.icon} size="sm" color={skin.text} />
+              </Animated.View>
+            </View>
           ) : null}
         </HStack>
       </Animated.View>

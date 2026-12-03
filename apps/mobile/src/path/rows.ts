@@ -8,6 +8,7 @@
 import type { PathNodeStatus } from '@boro/schemas';
 import type { Translator } from '@boro/i18n';
 import { space, typography } from '@boro/tokens';
+import type { Link } from './trail';
 import { learnerCopy } from '../copy';
 
 export interface PathLessonSource {
@@ -31,6 +32,9 @@ export interface UnitHeaderRow {
   readonly cefr: string;
   readonly heading: string;
   readonly doneLabel: string;
+  /** The same counts as numbers, for the banner's progress bar. */
+  readonly done: number;
+  readonly total: number;
   // TODO(spec): PathUnit.icon and colorToken are not on this row. PA-1 names the
   // title, the CEFR level and the done count, and nothing else.
 }
@@ -47,6 +51,17 @@ export interface LessonNodeRow {
    * Continues across units: the path is one snake, not one per unit.
    */
   readonly lessonIndex: number;
+  /**
+   * The dotted link from the lesson above and to the lesson below (P87), or null
+   * at a unit's edge: a unit banner breaks the trail. `done` when both ends are
+   * complete, so the walked part of the river reads as walked.
+   */
+  readonly incoming: TrailLink | null;
+  readonly outgoing: TrailLink | null;
+}
+
+export interface TrailLink extends Link {
+  readonly done: boolean;
 }
 
 export type PathRow = UnitHeaderRow | LessonNodeRow;
@@ -58,25 +73,50 @@ export type PathRow = UnitHeaderRow | LessonNodeRow;
  */
 export const ZIGZAG_STEP = space[8];
 
-/** Title line, the gap under it, the CEFR line, and the row's vertical padding. */
+/**
+ * The unit banner (P86): the level line, the title, the progress bar and the done
+ * line, their gaps, the card's padding, and the row's vertical padding.
+ */
 export const UNIT_HEADER_ESTIMATE =
-  (typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight) +
-  space[1] +
+  (typography['label-m'].lineHeightBn ?? typography['label-m'].lineHeight) +
+  (typography['title-m'].lineHeightBn ?? typography['title-m'].lineHeight) +
   (typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight) +
-  space[3];
+  space[3] +
+  space[2] * 3 +
+  space[5] * 2 +
+  space[4] * 2;
 
 /**
- * The current node is the tallest circle (`space[12]`). `space[3]` is the
- * vertical padding (`space[2]` on each side).
+ * A lesson row's fixed height: the tallest circle (`space[12]`, the current
+ * node) plus room for the trail between nodes (P87). Fixed, not a minimum, so
+ * the trail's geometry holds.
  */
-export const LESSON_NODE_ESTIMATE = space[12] + space[3];
+export const LESSON_NODE_ESTIMATE = space[12] + space[8];
+
+/** Node radius by status, matching `PathNode`'s two disc sizes. */
+export function nodeRadius(status: PathNodeStatus): number {
+  return (status === 'current' ? space[12] : space[11]) / 2;
+}
+
+function link(
+  upper: { readonly status: PathNodeStatus; readonly lessonIndex: number },
+  lower: { readonly status: PathNodeStatus; readonly lessonIndex: number },
+): TrailLink {
+  return {
+    fromX: zigZagOffset(upper.lessonIndex),
+    toX: zigZagOffset(lower.lessonIndex),
+    fromRadius: nodeRadius(upper.status),
+    toRadius: nodeRadius(lower.status),
+    done: upper.status === 'complete' && lower.status === 'complete',
+  };
+}
 
 /**
  * FlashList 2 (the Expo 58 pin) dropped `estimatedItemSize`. This is the
- * first-frame stand-in: lesson rows are the taller of the two kinds, and
- * `getItemType` keeps their measured average separate from headers.
+ * first-frame stand-in: the taller of the two kinds (since P86 the unit
+ * banner), and `getItemType` keeps their measured averages apart.
  */
-export const PATH_ROW_ESTIMATE = LESSON_NODE_ESTIMATE;
+export const PATH_ROW_ESTIMATE = Math.max(LESSON_NODE_ESTIMATE, UNIT_HEADER_ESTIMATE);
 
 export function zigZagOffset(index: number): number {
   if (!Number.isInteger(index) || index < 0) return 0;
@@ -137,15 +177,29 @@ export function pathRows(units: readonly PathUnitSource[], copy: Translator): Pa
       cefr: unit.cefr,
       heading: unitHeading(unit.title, unit.ordinal, index, copy),
       doneLabel: learnerCopy(copy, 'path.done', counts),
+      done: counts.done,
+      total: counts.total,
     });
-    for (const lesson of unit.lessons) {
+    const first = lessonIndex;
+    for (const [i, lesson] of unit.lessons.entries()) {
+      const here = { status: lesson.status, lessonIndex: first + i };
+      const above = unit.lessons[i - 1];
+      const below = unit.lessons[i + 1];
       rows.push({
         kind: 'lesson-node',
         key: `lesson:${lesson.id}`,
         lessonId: lesson.id,
         status: lesson.status,
         title: lessonTitle(lesson.title, copy),
-        lessonIndex,
+        lessonIndex: here.lessonIndex,
+        incoming:
+          above === undefined
+            ? null
+            : link({ status: above.status, lessonIndex: here.lessonIndex - 1 }, here),
+        outgoing:
+          below === undefined
+            ? null
+            : link(here, { status: below.status, lessonIndex: here.lessonIndex + 1 }),
       });
       lessonIndex += 1;
     }

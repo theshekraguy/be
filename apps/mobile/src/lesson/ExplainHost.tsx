@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, ExplainSheet, HStack, Icon, useLocale } from '@boro/ui';
+import { layout, moment, radius } from '@boro/tokens';
+import {
+  ExplainSheet,
+  HStack,
+  Icon,
+  Pressable,
+  Text,
+  spaceAt,
+  useLocale,
+  useTheme,
+} from '@boro/ui';
 import type { SubmitAnswerResponse } from '@boro/schemas';
 import { apiConfig } from '../api/config';
 import { getExplanation } from '../api/client';
 import { autoOpenKey } from './explain';
+import { MASCOTS } from '../mascots/art';
 
 export function explanationQueryKey(id: string): readonly ['learn', 'explanation', string] {
   return ['learn', 'explanation', id] as const;
@@ -47,8 +58,13 @@ export function useExplanationSheet(
     const key = autoOpenKey(graded, attemptIdentity);
     if (key === null) return;
     if (autoOpenedFor.current === key) return;
-    autoOpenedFor.current = key;
-    setOpen(true);
+    // A beat after the answer, not with it: the wrong sound first, then the sheet.
+    // Marked as opened only when it opens, so a re-render inside the beat re-arms it.
+    const timer = setTimeout(() => {
+      autoOpenedFor.current = key;
+      setOpen(true);
+    }, moment.explainAutoOpenDelayMs);
+    return () => clearTimeout(timer);
   }, [graded, attemptIdentity]);
 
   return {
@@ -96,6 +112,7 @@ export function LessonExplainSheet({
       locale={locale}
       status={status}
       explanation={query.data ?? null}
+      teacher={MASCOTS.boroBhai}
       testID="lesson-explain"
     />
   );
@@ -105,10 +122,33 @@ export function LessonExplainSheet({
 export function ExplainButton({ onPress }: { readonly onPress: () => void }): React.ReactElement {
   const { t } = useLocale();
   const label = t('lesson.explain');
+  // One tinted pill with the icon inside it, not an icon floating beside a
+  // button: the whole thing is the target, and it reads as one control.
+  const theme = useTheme();
   return (
-    <HStack gap={2} align="center">
-      <Icon name="info" size="sm" color="brand/text" />
-      <Button label={label} variant="tinted" size="md" onPress={onPress} />
-    </HStack>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      haptic="buttonPress"
+      onPress={onPress}
+      style={{ alignSelf: 'flex-start' }}
+      testID="lesson-explain-open"
+    >
+      <HStack
+        gap={2}
+        align="center"
+        style={{
+          minHeight: layout.minTouchTarget,
+          paddingHorizontal: spaceAt(4),
+          borderRadius: radius.pill,
+          backgroundColor: theme.colors['brand/tint'],
+        }}
+      >
+        <Icon name="info" size="sm" color="brand/text" />
+        <Text token="label-l" color="brand/text">
+          {label}
+        </Text>
+      </HStack>
+    </Pressable>
   );
 }

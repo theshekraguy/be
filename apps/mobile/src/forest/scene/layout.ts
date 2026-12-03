@@ -1,8 +1,9 @@
 /**
  * Pure Underwater Forest scene description — no React, no Skia.
  *
- * The scene fills the বন tab and every tree fits on screen: no pan, no zoom
- * (founder direction 2026-11-26, P82). Trees stand in up to three rows; the
+ * The scene fills the বন tab and every tree fits on screen (founder direction
+ * 2026-11-26, P82): this is the whole-forest view the camera opens on and returns
+ * to; swimming and zoom are `camera.ts` (P94). Trees stand in up to three rows; the
  * growing tree is front and centre under a shaft of light, the newest finished
  * trees beside it, older ones further back and smaller. The canvas paints; this
  * module decides.

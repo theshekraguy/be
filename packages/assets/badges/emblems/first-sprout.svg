@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="প্রথম অঙ্কুর — first sprout">
+<title>প্রথম অঙ্কুর — first sprout</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M70 355Q256 315 442 355Q370 425 256 425Q142 425 70 355Z" fill="#9b5a38"/><path d="M70 355Q256 315 442 355" fill="none" stroke="#f2bd3f" stroke-width="10"/>
+<path d="M256 360Q248 270 256 205" fill="none" stroke="#32865a" stroke-width="17"/>
+<path d="M256 278Q150 276 150 188Q236 162 256 278Z" fill="#32865a"/><path d="M256 278Q362 276 362 188Q276 162 256 278Z" fill="#087f91"/>
+<path d="M256 272Q210 222 172 201M256 272Q302 222 340 201" fill="none" stroke="#f8e7b5" stroke-width="6"/>
+<ellipse cx="256" cy="357" rx="26" ry="17" fill="#f2bd3f"/><path d="M244 356Q256 338 268 356" fill="none" stroke-width="5"/>
+<path d="M185 216l6-10 6 10-6 10ZM325 216l6-10 6 10-6 10Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

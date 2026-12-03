@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ব্যাকরণ অভিযাত্রী — grammar explorer">
+<title>ব্যাকরণ অভিযাত্রী — grammar explorer</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="256" cy="256" r="164" fill="#f2bd3f"/><circle cx="256" cy="256" r="126" fill="#f8e7b5"/>
+<path d="M256 98L284 228L414 256L284 284L256 414L228 284L98 256L228 228Z" fill="#087f91"/>
+<path d="M256 137L271 241L375 256L271 271L256 375L241 271L137 256L241 241Z" fill="#e84b35"/>
+<path d="M256 178L276 236L334 256L276 276L256 334L236 276L178 256L236 236Z" fill="#f2bd3f"/>
+<circle cx="256" cy="256" r="39" fill="#e66b83"/>
+<circle cx="246" cy="245" r="36" fill="#fff" stroke="#171313" stroke-width="10"/><path d="M273 272L320 319" fill="none" stroke="#171313" stroke-width="18"/>
+<path d="M228 245Q246 222 265 244" fill="none" stroke="#d9e5e8" stroke-width="7"/>
+<path d="M256 60V94M452 256H418M256 452V418M60 256H94" fill="none" stroke-width="8"/>
+<path d="M246 245l7-12 7 12-7 12Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

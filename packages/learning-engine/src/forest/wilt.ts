@@ -1,3 +1,4 @@
+import { addDays, daysBetween, type LocalDate } from '../timing/localDay.js';
 import { C } from '../constants.js';
 
 /**
@@ -38,4 +39,52 @@ export function daysToFullVigour(current: number): number {
     0,
     Math.ceil((VIGOUR_FULL - Math.max(VIGOUR_FLOOR, current)) / C.forest.recoverPerDay),
   );
+}
+
+/**
+ * One learner's days, as the wilt job reads them (`07 §13.3`, `24 §5` P92).
+ *
+ * Days are the learner's own local dates. A day before `today` is complete: it was
+ * either active, suspended, or missed. `today` is still running, so it counts only
+ * once it is active — an unfinished day is never a missed one.
+ */
+export interface VigourHistory {
+  readonly today: LocalDate;
+  /** The first day replayed. Everything earlier is summed up by `lastActiveBefore`. */
+  readonly from: LocalDate;
+  /** The last active day before `from`, or null when there was none. */
+  readonly lastActiveBefore: LocalDate | null;
+  /** Days with a lesson or a review — a streak-extending day. */
+  readonly activeDays: ReadonlySet<LocalDate>;
+  /** Missed days that do not wilt: one covered by a streak freeze, or a vacation day. */
+  readonly suspendedDays: ReadonlySet<LocalDate>;
+}
+
+/**
+ * A learner's vigour today, replayed from their days. `07 §13.3` gives the two rules
+ * and this is how they combine: a missed day can only lower vigour, to the level for
+ * the run of missed days so far (`wiltVigour`); an active day raises it by
+ * `recoverPerDay` (`recoverVigour`). So a one-day gap is back to full on return, a
+ * fortnight away takes six active days, and a recovering tree that misses a day keeps
+ * what it had rather than jumping back to 95.
+ *
+ * Pure, so the job is idempotent: a re-run over the same days writes the same value.
+ * It never reads or returns GP, stage, word count or the journal (I4).
+ */
+export function vigourFromHistory(h: VigourHistory): number {
+  let missed =
+    h.lastActiveBefore === null ? 0 : Math.max(0, daysBetween(h.lastActiveBefore, h.from) - 1);
+  let vigour = wiltVigour(missed, false, false);
+  let everActive = h.lastActiveBefore !== null;
+  for (let day = h.from; daysBetween(day, h.today) >= 0; day = addDays(day, 1)) {
+    if (h.activeDays.has(day)) {
+      vigour = recoverVigour(vigour);
+      missed = 0;
+      everActive = true;
+    } else if (day !== h.today && everActive && !h.suspendedDays.has(day)) {
+      missed += 1;
+      vigour = Math.min(vigour, wiltVigour(missed, false, false));
+    }
+  }
+  return vigour;
 }

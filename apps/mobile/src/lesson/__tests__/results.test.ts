@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@boro/i18n';
+import { treeVisual } from '@boro/learning-engine';
 import {
+  rewardTiles,
+  treeGrowth,
   checkpointView,
   feedbackKey,
   heartRowCount,
@@ -158,5 +161,44 @@ describe('checkpointView', () => {
     );
     expect(view?.scoreLabel).toBe('75% প্রথম চেষ্টায় ঠিক');
     expect(view?.repairs).toEqual([{ lessonId: 'b', label: 'পাঠ 12', href: '/lesson/b' }]);
+  });
+});
+
+describe('treeGrowth', () => {
+  it('reads both scales off the engine curve and flags a new stage', () => {
+    const g = treeGrowth({ gpBefore: 40, gpAfter: 75, stageBefore: 0, stageAfter: 1 });
+    expect(g.fromScale).toBe(treeVisual(40).scale);
+    expect(g.toScale).toBe(treeVisual(75).scale);
+    expect(g.toScale).toBeGreaterThan(g.fromScale);
+    expect(g.stageUp).toBe(true);
+  });
+
+  it('never shrinks, even if the figures arrive the wrong way round (I4)', () => {
+    const g = treeGrowth({ gpBefore: 300, gpAfter: 100, stageBefore: 2, stageAfter: 2 });
+    expect(g.toScale).toBeGreaterThanOrEqual(g.fromScale);
+    expect(g.stageUp).toBe(false);
+  });
+});
+
+describe('rewardTiles', () => {
+  it('shows pearls and streak, and GP only when a tree grew', () => {
+    const base = { pearls: 4, streak: { currentLength: 3 }, tree: null };
+    expect(rewardTiles(base).map((t) => t.kind)).toEqual(['pearls', 'streak']);
+    const grown = rewardTiles({ ...base, tree: { gpAwarded: 16 } });
+    expect(grown.map((t) => [t.kind, t.value, t.icon])).toEqual([
+      ['pearls', 4, 'pearl'],
+      ['streak', 3, 'flame'],
+      ['gp', 16, 'tree'],
+    ]);
+  });
+
+  it('speaks each tile as the full sentence', () => {
+    const tr = createTranslator('bn', false);
+    const spoken = rewardTiles({
+      pearls: 0,
+      streak: { currentLength: 1 },
+      tree: { gpAwarded: 16 },
+    }).map((t) => tr.t(t.spokenKey, t.spokenValues));
+    expect(spoken).toEqual(['0 মুক্তা পেলে', '1 দিনের স্ট্রিক', '16 GP পেলে']);
   });
 });

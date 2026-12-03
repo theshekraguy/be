@@ -27,6 +27,15 @@ describe('JobsService — 20 §5.1, 06 §13', () => {
     });
   });
 
+  it('sweeps tree wilt hourly, so every zone and every return is reached within the hour', () => {
+    const { scheduler, scheduled } = fakeScheduler();
+    new JobsService(db, true, scheduler).onApplicationBootstrap();
+    expect(scheduled[1]).toMatchObject({
+      expression: '7 * * * *',
+      options: { name: 'tree-wilt', timezone: 'Asia/Dhaka', noOverlap: true },
+    });
+  });
+
   it('schedules nothing when ENABLE_CRON is false', () => {
     const { scheduler, scheduled } = fakeScheduler();
     new JobsService(db, false, scheduler).onApplicationBootstrap();

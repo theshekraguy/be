@@ -54,12 +54,41 @@ export const moment = {
   streakGlowInMs: 240,
   streakGlowOutMs: 600,
   checkIconDrawMs: 160,
+  /**
+   * Answer correct: a small gold burst off the chip (`04 §5.3`) — this many
+   * particles, travelling this far (px) over this long, each this size.
+   * Skipped in lite and reduced motion.
+   */
+  burstParticles: 3,
+  burstDistancePx: 18,
+  burstMs: 420,
+  burstDotPx: 6,
   /** Wrong answer: a single horizontal settle, NOT a shake. A shake reads as scolding. */
   wrongSettlePx: 6,
   rankTransformMs: 700,
   /** Above this, show Chingri doing something useless and funny — never a spinner. */
   loadingMascotAfterMs: 800,
+  /**
+   * A sheet that opens by itself after a wrong answer waits this long, so the wrong
+   * sound and the settle land first and the page turn follows instead of stacking.
+   */
+  explainAutoOpenDelayMs: 600,
   maxCelebrationMs: 1200,
+} as const;
+
+/**
+ * Entrances — how a card, tile or number arrives (`04 §2` zones: gentle on the
+ * Dashboard, a deliberate pop in a celebration). Off with reduced motion and lite.
+ */
+export const entrance = {
+  /** A celebration element pops from this scale to 1 with `spring.pop`. */
+  popFromScale: 0.6,
+  /** A dashboard card rises this far (px) as it fades in. */
+  riseDistance: 12,
+  /** Gap between siblings in a staggered entrance. */
+  staggerMs: 80,
+  /** A celebration's beats: title, then the XP count, then the tiles, then the tree. */
+  celebrationBeatMs: 140,
 } as const;
 
 export const haptics = {

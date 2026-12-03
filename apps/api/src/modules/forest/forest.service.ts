@@ -34,7 +34,7 @@ export class ForestService {
         gp: t.gp,
         stage: t.stage,
         within: treeVisual(t.gp).within,
-        // `07 §13.3`: visual only. Stored; the wilt job lands with the forest scene (P54).
+        // `07 §13.3`: visual only. Stored by the hourly `tree-wilt` job (P92).
         vigour: t.vigour,
         startedAt: t.startedAt,
         completedAt: t.completedAt,

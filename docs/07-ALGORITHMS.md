@@ -1502,6 +1502,11 @@ export function recoverVigour(current: number): number {
 **GP, stage, word count and the journal are never reduced.** Only `vigour` — a purely visual property —
 responds to absence.
 
+**How the two combine** (`24 §5` P92): the `tree-wilt` job replays the learner's last
+`C.forest.wiltLookbackDays` days. A missed day sets `vigour = min(vigour, wiltVigour(missedSoFar))`; an
+active day sets `vigour = recoverVigour(vigour)`. A day covered by a streak freeze or vacation is not
+missed. Today counts only once it is active. Every tree in the forest takes the same value.
+
 ### 13.4 Forest score
 
 ```ts
@@ -1550,7 +1555,8 @@ export const C = {
   gp: { dailyCap: 110, subCaps: { review: 30, speaking: 5, writing: 2 } },
   checkpoint: { passRatio: 0.7, repairLessons: 3 },  // GQ25 — CHECKPOINT in code
   forest: { stageThresholds: [0, 60, 200, 600, 1400, 2600], vigourFloor: 40, recoverPerDay: 10,
-            vigourThrivingAt: 80 },  // display word only: thriving / resting (I4)
+            vigourThrivingAt: 80,    // display word only: thriving / resting (I4)
+            wiltLookbackDays: 60 },  // days the wilt job replays (§13.3)
   league: { divisionSize: 30, promote: 7, demote: 5, tiers: 8, minDivisionSize: 10 },
   tournament: {
     targetSuccess: 0.75, sharedReviewRatio: 0.60, recentExposureHours: 48,

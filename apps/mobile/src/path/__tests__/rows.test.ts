@@ -116,6 +116,7 @@ describe('pathRows', () => {
       expect(first.heading).toBe('ইউনিট ২');
       expect(first.cefr).toBe('A1');
       expect(first.doneLabel).toBe('১ / ২ শেষ');
+      expect([first.done, first.total]).toEqual([1, 2]);
     }
     if (second?.kind === 'unit-header') {
       expect(second.heading).toBe('দ্বিতীয়');
@@ -178,13 +179,16 @@ describe('currentRowIndex', () => {
 describe('row size', () => {
   it('takes header and node estimates from the type scale and the space scale', () => {
     const header =
-      (typography['title-s'].lineHeightBn ?? typography['title-s'].lineHeight) +
-      space[1] +
+      (typography['label-m'].lineHeightBn ?? typography['label-m'].lineHeight) +
+      (typography['title-m'].lineHeightBn ?? typography['title-m'].lineHeight) +
       (typography['body-s'].lineHeightBn ?? typography['body-s'].lineHeight) +
-      space[3];
+      space[3] +
+      space[2] * 3 +
+      space[5] * 2 +
+      space[4] * 2;
     expect(UNIT_HEADER_ESTIMATE).toBe(header);
-    expect(LESSON_NODE_ESTIMATE).toBe(space[12] + space[3]);
-    expect(PATH_ROW_ESTIMATE).toBe(LESSON_NODE_ESTIMATE);
+    expect(LESSON_NODE_ESTIMATE).toBe(space[12] + space[8]);
+    expect(PATH_ROW_ESTIMATE).toBe(Math.max(LESSON_NODE_ESTIMATE, UNIT_HEADER_ESTIMATE));
     expect(PATH_ROW_ESTIMATE).toBeGreaterThanOrEqual(UNIT_HEADER_ESTIMATE);
 
     const rows = pathRows([unit('u', 1, [{ id: 'a', status: 'current', title: null }])]);

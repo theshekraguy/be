@@ -158,6 +158,13 @@ export type {
   ServableExplanation,
 } from './queries/explanations.js';
 export { refreshExerciseQuality } from './queries/contentStats.js';
+export {
+  lastActiveBefore,
+  listWiltDays,
+  listWiltLearners,
+  setForestVigour,
+} from './queries/wilt.js';
+export type { WiltDayRow, WiltLearnerRow } from './queries/wilt.js';
 export { findLearners, loadLearnerSummary } from './queries/learners.js';
 export type { LearnerMatch, LearnerRow, LearnerSummary } from './queries/learners.js';
 export {

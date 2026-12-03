@@ -81,6 +81,12 @@ export const C = {
     vigourFloor: 40,
     recoverPerDay: 10,
     /**
+     * How far back the wilt job replays a learner's days (`vigourFromHistory`). Long
+     * enough that the state at the window's start no longer matters: the floor is reached
+     * after 15 missed days and full recovery takes six active days.
+     */
+    wiltLookbackDays: 60,
+    /**
      * At or above this a tree reads as "thriving", below as "resting" — a WORD on the
      * forest screen, never a number or a loss (I4). 80 is `07 §13.3`'s 2–3-day step.
      */

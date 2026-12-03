@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="বইপোকা — bookworm">
+<title>বইপোকা — bookworm</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M80 320Q170 280 253 320V410Q165 375 80 402Z" fill="#f2bd3f"/><path d="M253 320Q340 280 432 320V402Q340 375 253 410Z" fill="#f8e7b5"/><path d="M253 320V410" fill="none" stroke-width="10"/>
+<path d="M110 345Q170 320 225 345M110 375Q170 350 225 375M282 345Q340 320 402 345M282 375Q340 350 402 375" fill="none" stroke="#087f91" stroke-width="6"/>
+<path d="M155 286C125 252 151 215 190 230C215 172 275 182 282 224C326 200 360 233 338 267C321 296 282 302 255 281C222 315 181 314 155 286Z" fill="#32865a"/>
+<path d="M190 230Q215 250 200 274M282 224Q266 252 292 272" fill="none" stroke="#a8d47c" stroke-width="7"/>
+<circle cx="187" cy="250" r="19" fill="none" stroke="#171313" stroke-width="6"/><circle cx="228" cy="250" r="19" fill="none" stroke="#171313" stroke-width="6"/><path d="M206 250H209M171 274Q194 295 217 274" fill="none" stroke="#171313" stroke-width="6"/>
+<circle cx="182" cy="247" r="4" fill="#171313" stroke="none"/><circle cx="223" cy="247" r="4" fill="#171313" stroke="none"/>
+<path d="M315 235l6-10 6 10-6 10Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

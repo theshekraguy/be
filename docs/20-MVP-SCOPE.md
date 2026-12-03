@@ -96,7 +96,7 @@ than `03` specifies — the narrowing is stated.
 | `GM-6` | Hearts | ✅ gentle rules from `02 §5.4`, **rewarded-ad refill included** |
 | `GM-7` | Pearls | ✅ earn + spend on cosmetics only |
 | `GM-8` | Daily quests | ✅ 3/day from a pool of ~15 |
-| `GM-10` | Achievements | **Simplified** — 20 achievements, generic badge art (rickshaw-art commission is v0.2) |
+| `GM-10` | Achievements | **Simplified** — 20 achievements with the founder's rickshaw-art badges (`24 §5` P89); a commissioned final set is v0.2 |
 | `GM-13` | Combo multiplier | ✅ |
 | `GM-14` | Perfect lesson bonus | ✅ |
 | `GM-17` | Hilsha rank insignia | ✅ 4 silhouettes + pips (`04 §1.2.2`) |
@@ -151,7 +151,7 @@ folder — something that costs an hour now and saves a week later. Agents must 
 | Learner web app | Android-first market | Next.js app exists as a stub only | v0.3 |
 | **11 of the 16 admin screens** | A minimal 5-screen admin ships in v0.1 (`§5.3`); the remaining 11 are editors for content types v0.1 doesn't have | The 5 shipped screens establish the admin shell, auth, RBAC and audit log, so every further screen is purely additive | v0.2–0.3 |
 | Human-recorded audio | Cost | TTS now, swap `media_assets.source_kind` later | v0.3 |
-| Rickshaw-art badges | Commission cost and time | Generic badge frames now, same asset slots | v0.2 |
+| Commissioned rickshaw-art badges | Commission cost and time | The founder's AI-assisted set ships now (P89), in the same asset slots | v0.2 |
 
 ---
 

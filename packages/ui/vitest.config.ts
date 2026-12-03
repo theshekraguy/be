@@ -19,6 +19,8 @@ export default defineConfig({
       'react-native': 'react-native-web',
       // See `src/__tests__/svgWeb.tsx` for why this is stubbed rather than aliased.
       'react-native-svg': new URL('./src/__tests__/svgWeb.tsx', import.meta.url).pathname,
+      // See `src/__tests__/imageWeb.tsx`.
+      'expo-image': new URL('./src/__tests__/imageWeb.tsx', import.meta.url).pathname,
     },
     // `.web.*` first, the way Metro resolves for web. Without it, packages that
     // ship a native entry written in Flow (react-native-svg) are loaded raw and

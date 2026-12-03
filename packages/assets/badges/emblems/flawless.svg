@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="নিখুঁত — flawless">
+<title>নিখুঁত — flawless</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M75 300Q110 180 256 165Q402 180 437 300Q360 385 256 395Q152 385 75 300Z" fill="#e66b83"/>
+<path d="M75 300Q256 355 437 300Q365 445 256 445Q147 445 75 300Z" fill="#f8e7b5"/>
+<path d="M105 308Q256 370 407 308M145 337Q256 390 367 337M185 362Q256 400 327 362" fill="none" stroke="#e84b35" stroke-width="7"/>
+<circle cx="256" cy="225" r="84" fill="#f4f0df"/>
+<path d="M207 200Q224 150 270 150" fill="none" stroke="#ffffff" stroke-width="14"/>
+<path d="M205 258Q256 295 307 255" fill="none" stroke="#cbd7d8" stroke-width="7"/>
+<path d="M256 225l8-16 8 16-8 16Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

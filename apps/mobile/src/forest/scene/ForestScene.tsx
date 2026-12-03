@@ -1,17 +1,26 @@
 /**
  * The Underwater Forest — one Skia canvas that fills the বন tab (P82).
  *
- * Every tree fits on screen and stands still. The water around it moves, slowly:
- * light rays breathe and a few bubbles rise. Tapping a tree opens what it
- * learned. Deep-zone colours, so both themes look the same (`04 §8`). Reduced
- * motion stops all ambient motion; lite keeps only the bubbles and paints fewer.
+ * It opens on the whole forest, every tree on screen and standing still. The
+ * learner can swim: drag to move (sideways the riverbed never ends), pinch to go
+ * closer, double-tap to glide back to the whole forest (P94). The riverbed's three
+ * layers move at different speeds, which is the depth. The water itself moves
+ * slowly: light rays breathe and a few bubbles rise, fixed to the screen. Tapping a
+ * tree opens what it learned. Deep-zone colours, so both themes look the same
+ * (`04 §8`). Reduced motion stops the ambient motion and the glide after a flick;
+ * lite keeps only the bubbles and paints fewer.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import {
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
   useDerivedValue,
   useFrameCallback,
   useSharedValue,
+  withDecay,
+  withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
 import {
@@ -29,7 +38,7 @@ import {
   type SkPath,
 } from '@shopify/react-native-skia';
 import type { ForestResponse } from '@boro/schemas';
-import { FOREST_SCENE, layout, palette } from '@boro/tokens';
+import { FOREST_SCENE, layout, palette, spring } from '@boro/tokens';
 import { Box, Pressable, Text, useLocale, useTheme } from '@boro/ui';
 import { treeCard, treeSummary } from '../view';
 import {
@@ -45,6 +54,7 @@ import {
   type TreePlacement,
 } from './layout';
 import { layerPicture, saturationMatrix, seedPicture, treePicture } from './sprites';
+import { HOME_CAMERA, layerShift, pinch, swim } from './camera';
 
 export interface ForestSceneProps {
   readonly forest: ForestResponse;
@@ -79,23 +89,64 @@ export function StillTree({ tree }: { readonly tree: TreePlacement }): React.Rea
   );
 }
 
-/** The water, the riverbed layers and the growing tree's shaft — everything that never moves. */
+/** The water's colour, fixed to the screen: the surface is always up. */
 export function StillWater({ scene }: { readonly scene: SceneDescription }): React.ReactElement {
   const { width, height } = scene;
+  return (
+    <Rect x={0} y={0} width={width} height={height}>
+      <LinearGradient
+        start={vec(0, 0)}
+        end={vec(0, height)}
+        colors={[palette.meghna[600], palette.meghna[800], palette.meghna[900]]}
+      />
+    </Rect>
+  );
+}
+
+const TILES = Array.from({ length: FOREST_SCENE.layerTiles }, (_, i) => i - 1);
+
+/**
+ * One riverbed layer, repeated side by side so swimming never reaches its end, and
+ * moved at its own parallax speed (`FOREST_SCENE.parallax`).
+ */
+function RiverbedLayer({
+  id,
+  scene,
+  camX,
+  camY,
+  camS,
+}: {
+  readonly id: SceneDescription['layers'][number];
+  readonly scene: SceneDescription;
+  readonly camX: SharedValue<number>;
+  readonly camY: SharedValue<number>;
+  readonly camS: SharedValue<number>;
+}): React.ReactElement {
+  const { width, height } = scene;
+  const picture = useMemo(() => layerPicture(id, width, height), [id, width, height]);
+  const parallax = FOREST_SCENE.parallax[id];
+  const transform = useDerivedValue(() => [
+    { translateX: layerShift(camX.value, parallax, camS.value, width) },
+    { translateY: camY.value },
+    { scale: camS.value },
+  ]);
+  return (
+    <Group transform={transform}>
+      {TILES.map((i) => (
+        <Group key={i} transform={[{ translateX: i * width }]}>
+          <Picture picture={picture} />
+        </Group>
+      ))}
+    </Group>
+  );
+}
+
+/** The soft shaft of light over the growing tree. It belongs to the tree, so it swims with it. */
+function TreeShaft({ scene }: { readonly scene: SceneDescription }): React.ReactElement | null {
   const lit = scene.trees.find((t) => t.lit);
   const shaftW = lit === undefined ? 0 : lit.size * FOREST_SCENE.lightShaftWidth;
   return (
     <>
-      <Rect x={0} y={0} width={width} height={height}>
-        <LinearGradient
-          start={vec(0, 0)}
-          end={vec(0, height)}
-          colors={[palette.meghna[600], palette.meghna[800], palette.meghna[900]]}
-        />
-      </Rect>
-      {scene.layers.map((id) => (
-        <Picture key={id} picture={layerPicture(id, width, height)} />
-      ))}
       {lit !== undefined ? (
         <Path
           path={rayPath({ topX: lit.x, footX: lit.x, width: shaftW, phase: 0 }, lit.y)}
@@ -223,6 +274,96 @@ export function ForestScene({ forest, onOpenTree }: ForestSceneProps): React.Rea
 
   const trees = useMemo(() => new Map(forest.trees.map((tree) => [tree.id, tree])), [forest.trees]);
 
+  // The camera: scene point p is drawn at (x, y) + scale · p. It opens on the whole forest.
+  const camX = useSharedValue(HOME_CAMERA.x);
+  const camY = useSharedValue(HOME_CAMERA.y);
+  const camS = useSharedValue(HOME_CAMERA.scale);
+  const sceneH = useSharedValue(0);
+  // When the camera last moved under a finger. A release over a tree right after is
+  // the end of a swim, not a tap on it.
+  const lastSwim = useSharedValue(0);
+  useEffect(() => {
+    if (scene === null) return;
+    sceneH.value = scene.height;
+    camX.value = HOME_CAMERA.x;
+    camY.value = HOME_CAMERA.y;
+    camS.value = HOME_CAMERA.scale;
+  }, [scene, sceneH, camX, camY, camS]);
+
+  const gesture = useMemo(() => {
+    const stop = (): void => {
+      'worklet';
+      cancelAnimation(camX);
+      cancelAnimation(camY);
+      cancelAnimation(camS);
+    };
+    const drag = Gesture.Pan()
+      .averageTouches(true)
+      .onBegin(stop)
+      .onChange((e) => {
+        lastSwim.value = Date.now();
+        const next = swim(
+          { x: camX.value, y: camY.value, scale: camS.value },
+          e.changeX,
+          e.changeY,
+          sceneH.value,
+        );
+        camX.value = next.x;
+        camY.value = next.y;
+      })
+      .onEnd((e) => {
+        // A flick glides on and slows, the way a swimmer coasts. Not with reduced motion.
+        if (still.value === 1) return;
+        const floor = sceneH.value - sceneH.value * camS.value;
+        camX.value = withDecay({ velocity: e.velocityX });
+        camY.value = withDecay({ velocity: e.velocityY, clamp: [floor, 0] });
+      });
+    const zoom = Gesture.Pinch()
+      .onBegin(stop)
+      .onChange((e) => {
+        lastSwim.value = Date.now();
+        const next = pinch(
+          { x: camX.value, y: camY.value, scale: camS.value },
+          e.focalX,
+          e.focalY,
+          e.scaleChange,
+          sceneH.value,
+        );
+        camX.value = next.x;
+        camY.value = next.y;
+        camS.value = next.scale;
+      });
+    const home = Gesture.Tap()
+      .numberOfTaps(2)
+      .onEnd(() => {
+        if (still.value === 1) {
+          camX.value = HOME_CAMERA.x;
+          camY.value = HOME_CAMERA.y;
+          camS.value = HOME_CAMERA.scale;
+          return;
+        }
+        camX.value = withSpring(HOME_CAMERA.x, spring.flow);
+        camY.value = withSpring(HOME_CAMERA.y, spring.flow);
+        camS.value = withSpring(HOME_CAMERA.scale, spring.flow);
+      });
+    return Gesture.Simultaneous(drag, zoom, home);
+  }, [camX, camY, camS, sceneH, still, lastSwim]);
+
+  const openTree = (id: string): void => {
+    if (Date.now() - lastSwim.value < FOREST_SCENE.tapAfterSwimMs) return;
+    onOpenTree(id);
+  };
+
+  const world = useDerivedValue(() => [
+    { translateX: camX.value },
+    { translateY: camY.value },
+    { scale: camS.value },
+  ]);
+  // The tap targets ride the same camera, so a tree's button stays on the tree.
+  const targets = useAnimatedStyle(() => ({
+    transform: [{ translateX: camX.value }, { translateY: camY.value }, { scale: camS.value }],
+  }));
+
   const onLayout = (e: LayoutChangeEvent): void => {
     const { width, height } = e.nativeEvent.layout;
     if (width > 0 && height > 0) setSize({ width, height });
@@ -237,79 +378,89 @@ export function ForestScene({ forest, onOpenTree }: ForestSceneProps): React.Rea
   const breathing = moving && !theme.lite;
 
   return (
-    <View style={styles.root} onLayout={onLayout} testID="forest-scene">
-      {scene !== null ? (
-        <>
-          <Canvas
-            style={{ width: scene.width, height: scene.height }}
-            accessibilityLabel={a11y}
-            accessibilityRole="image"
-          >
-            <StillWater scene={scene} />
-            {scene.rays.map((ray, i) => (
-              <Ray
-                key={i}
-                ray={ray}
-                footY={scene.height * FOREST_SCENE.bedY}
-                breathing={breathing}
-                clock={clock}
-              />
-            ))}
-            {scene.trees.map((tree) => (
-              <StillTree key={tree.id} tree={tree} />
-            ))}
-            {scene.empty ? (
-              <Group
-                transform={[
-                  { translateX: scene.seed.x - scene.seed.size / 2 },
-                  { translateY: scene.seed.y - scene.seed.size },
-                  { scale: FOREST_SCENE.seedScale },
-                ]}
-              >
-                <Picture picture={seedPicture()} />
+    <GestureDetector gesture={gesture}>
+      <View style={styles.root} onLayout={onLayout} testID="forest-scene">
+        {scene !== null ? (
+          <>
+            <Canvas
+              style={{ width: scene.width, height: scene.height }}
+              accessibilityLabel={a11y}
+              accessibilityRole="image"
+            >
+              <StillWater scene={scene} />
+              {scene.layers.map((id) => (
+                <RiverbedLayer key={id} id={id} scene={scene} camX={camX} camY={camY} camS={camS} />
+              ))}
+              {scene.rays.map((ray, i) => (
+                <Ray
+                  key={i}
+                  ray={ray}
+                  footY={scene.height * FOREST_SCENE.bedY}
+                  breathing={breathing}
+                  clock={clock}
+                />
+              ))}
+              <Group transform={world}>
+                <TreeShaft scene={scene} />
+                {scene.trees.map((tree) => (
+                  <StillTree key={tree.id} tree={tree} />
+                ))}
+                {scene.empty ? (
+                  <Group
+                    transform={[
+                      { translateX: scene.seed.x - scene.seed.size / 2 },
+                      { translateY: scene.seed.y - scene.seed.size },
+                      { scale: FOREST_SCENE.seedScale },
+                    ]}
+                  >
+                    <Picture picture={seedPicture()} />
+                  </Group>
+                ) : null}
               </Group>
+              {pool.map((bubble, i) => (
+                <RisingBubble
+                  key={i}
+                  bubble={bubble}
+                  width={scene.width}
+                  height={scene.height}
+                  moving={moving}
+                  clock={clock}
+                />
+              ))}
+            </Canvas>
+
+            <Animated.View pointerEvents="box-none" style={[styles.targets, targets]}>
+              {scene.trees.map((placement) => {
+                const tree = trees.get(placement.id);
+                if (tree === undefined) return null;
+                return (
+                  <Pressable
+                    key={placement.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={treeSummary(treeCard(tree, copy), copy)}
+                    onPress={() => openTree(placement.id)}
+                    style={[styles.hit, treeHitBox(placement)]}
+                    testID={`forest-tree-${placement.id}`}
+                  >
+                    <View style={styles.fill} />
+                  </Pressable>
+                );
+              })}
+            </Animated.View>
+
+            {scene.empty ? (
+              <View style={styles.emptyCopy} pointerEvents="none">
+                <Box paddingX={5}>
+                  <Text token="body-m" align="center" style={{ color: palette.silver[50] }}>
+                    {t('forest.scene.empty')}
+                  </Text>
+                </Box>
+              </View>
             ) : null}
-            {pool.map((bubble, i) => (
-              <RisingBubble
-                key={i}
-                bubble={bubble}
-                width={scene.width}
-                height={scene.height}
-                moving={moving}
-                clock={clock}
-              />
-            ))}
-          </Canvas>
-
-          {scene.trees.map((placement) => {
-            const tree = trees.get(placement.id);
-            if (tree === undefined) return null;
-            return (
-              <Pressable
-                key={placement.id}
-                accessibilityRole="button"
-                accessibilityLabel={treeSummary(treeCard(tree, copy), copy)}
-                onPress={() => onOpenTree(placement.id)}
-                style={[styles.hit, treeHitBox(placement)]}
-                testID={`forest-tree-${placement.id}`}
-              >
-                <View style={styles.fill} />
-              </Pressable>
-            );
-          })}
-
-          {scene.empty ? (
-            <View style={styles.emptyCopy} pointerEvents="none">
-              <Box paddingX={5}>
-                <Text token="body-m" align="center" style={{ color: palette.silver[50] }}>
-                  {t('forest.scene.empty')}
-                </Text>
-              </Box>
-            </View>
-          ) : null}
-        </>
-      ) : null}
-    </View>
+          </>
+        ) : null}
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -327,6 +478,11 @@ const styles = StyleSheet.create({
   },
   hit: {
     position: 'absolute',
+  },
+  targets: {
+    ...StyleSheet.absoluteFill,
+    // The camera scales from the scene's top-left corner, as the canvas does.
+    transformOrigin: 'left top',
   },
   fill: {
     flex: 1,

@@ -24,6 +24,7 @@ import { apiConfig } from '../src/api/config';
 import { getAchievements } from '../src/api/client';
 import { achievementStatusText, displayOrder } from '../src/achievements/order';
 import { achievementTextKey } from '../src/achievements/unlocks';
+import { badgeArt } from '../src/achievements/art';
 import { sectionPending, sectionView } from '../src/home/state';
 import { isNetworkFailure } from '../src/net/connectivity';
 import { reviewErrorKey } from '../src/review/session';
@@ -124,6 +125,7 @@ function AchievementCell({ item }: { readonly item: Achievement }): React.ReactE
         locked={item.unlockedAt === null}
         size="sm"
         accessibilityLabel={label}
+        art={badgeArt(item.key, item.tier)}
       />
       {titleKey !== null ? (
         <Text token="label-l" align="center">

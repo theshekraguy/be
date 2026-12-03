@@ -259,8 +259,10 @@ export {
   VIGOUR_FULL,
   daysToFullVigour,
   recoverVigour,
+  vigourFromHistory,
   wiltVigour,
 } from './forest/wilt.js';
+export type { VigourHistory } from './forest/wilt.js';
 export { forestScore } from './forest/forestScore.js';
 export type { Forest, ScoredTree } from './forest/forestScore.js';
 

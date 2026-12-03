@@ -1,0 +1,9 @@
+{
+  "name": "@boro/assets",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Art and sound files (04 §10). No code: an app imports a file by its path, and Metro bundles it as an asset.",
+  "exports": {
+    "./*": "./*"
+  }
+}

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  
+  <g stroke="#171313" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <!-- leaping hilsha -->
+    <path d="M111 270              C143 218 208 183 285 188              C334 191 376 213 405 244              L448 218 L432 268 L453 310              L402 294              C369 325 321 345 266 340              C197 334 142 307 111 270Z" fill="#efb83f"/>
+    <!-- belly -->
+    <path d="M151 280 C211 309 319 315 389 278              C361 322 310 340 263 333              C211 328 172 309 151 280Z" fill="#f8e7b5" stroke-width="8"/>
+    <!-- tail details -->
+    <path d="M406 245 L448 218 L432 268 L453 310 L402 294" fill="#e84b35"/>
+    <path d="M414 264 L439 242 M416 282 L440 293" fill="none" stroke-width="7"/>
+    <!-- dorsal fin -->
+    <path d="M236 192 L256 145 L277 190 L298 158 L312 195" fill="#e84b35"/>
+    <!-- pectoral fin -->
+    <path d="M267 273 C291 267 321 278 339 302              C309 300 284 310 263 324Z" fill="#e84b35" stroke-width="9"/>
+    <!-- gill -->
+    <path d="M181 230 C163 250 164 278 185 296" fill="none" stroke-width="9"/>
+    <!-- eye -->
+    <circle cx="145" cy="253" r="12" fill="#171313" stroke="none"/>
+    <circle cx="149" cy="249" r="4" fill="#ffffff" stroke="none"/>
+    <!-- scales -->
+    <path d="M220 229 Q231 218 242 229 M252 219 Q263 208 274 219              M284 220 Q295 209 306 220 M316 229 Q327 218 338 229              M205 258 Q216 247 227 258 M239 251 Q250 240 261 251              M273 251 Q284 240 295 251 M307 258 Q318 247 329 258              M224 286 Q235 275 246 286 M258 283 Q269 272 280 283              M292 285 Q303 274 314 285" fill="none" stroke-width="5"/>
+    <!-- joyful motion marks -->
+    <path d="M92 207 Q72 188 87 169 M112 183 Q105 162 120 149" fill="none" stroke="#e84b35" stroke-width="9"/>
+    <!-- water ripples -->
+    <path d="M104 369 C151 346 190 346 228 365              M255 374 C302 350 352 352 395 372              M157 405 C199 389 229 391 255 402              M290 411 C326 394 357 396 382 407" fill="none" stroke="#087f91" stroke-width="12"/>
+    <path d="M116 369 Q136 356 155 360 M334 370 Q354 358 375 366" fill="none" stroke="#ffffff" stroke-width="5"/>
+  </g>
+  <!-- mirror-foil glints -->
+  <g fill="#d9e5e8" stroke="#171313" stroke-width="3">
+    <path d="M196 205 l7 -11 7 11 -7 11Z"/>
+    <path d="M352 238 l6 -10 6 10 -6 10Z"/>
+    <path d="M276 303 l5 -8 5 8 -5 8Z"/>
+    <path d="M178 370 l5 -8 5 8 -5 8Z"/>
+  </g>
+  <g fill="#f3c84b" stroke="#171313" stroke-width="3">
+    <path d="M92 324 l5 -9 5 9 -5 9Z"/>
+    <path d="M410 346 l5 -9 5 9 -5 9Z"/>
+  </g>
+</svg>

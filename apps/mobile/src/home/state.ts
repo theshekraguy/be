@@ -141,9 +141,13 @@ const SPECIES_KEY = {
 } as const satisfies Record<TreeSpecies, BnKey>;
 
 export interface ActiveTree {
+  /** The species itself, so the card can draw the tree (P85). */
+  readonly species: TreeSpecies;
   readonly speciesKey: BnKey;
   readonly stage: number;
   readonly within: number;
+  /** Colour only (I4): a resting tree is drawn muted, never smaller. */
+  readonly vigour: number;
   readonly maturedWords: number;
 }
 
@@ -155,6 +159,7 @@ export interface ForestInput {
     readonly species: TreeSpecies;
     readonly stage: number;
     readonly within: number;
+    readonly vigour: number;
   }[];
 }
 
@@ -167,9 +172,11 @@ export function activeTree(forest: ForestInput): ActiveTree | null {
   const tree = forest.trees.find((item) => item.id === forest.activeTreeId);
   if (tree === undefined) return null;
   return {
+    species: tree.species,
     speciesKey: SPECIES_KEY[tree.species],
     stage: tree.stage,
     within: goalFraction(tree.within, 1),
+    vigour: tree.vigour,
     maturedWords: countAtLeastZero(forest.totalMaturedWords),
   };
 }
@@ -208,6 +215,8 @@ export function sectionView(args: {
 
 export interface HeroLesson {
   readonly unitTitle: { readonly bn: string; readonly en: string } | null;
+  /** 1-based place of the unit in the path: the name when the unit has no title. */
+  readonly unitNumber: number;
   readonly lessonTitle: { readonly bn: string; readonly en: string } | null;
   /** 1-based place of the next lesson in its unit, and the unit's size. */
   readonly position: number;
@@ -238,7 +247,7 @@ export function heroLesson(
   nextLessonId: string | null,
 ): HeroLesson | null {
   if (path === undefined || nextLessonId === null) return null;
-  for (const unit of path.units) {
+  for (const [unitIndex, unit] of path.units.entries()) {
     const at = unit.lessons.findIndex((lesson) => lesson.id === nextLessonId);
     if (at === -1) continue;
     const lesson = unit.lessons[at];
@@ -246,6 +255,7 @@ export function heroLesson(
     const shown = Math.min(HERO_PREVIEW_NODES, unit.lessons.length - at);
     return {
       unitTitle: unit.title,
+      unitNumber: unitIndex + 1,
       lessonTitle: lesson.title,
       position: at + 1,
       count: unit.lessons.length,

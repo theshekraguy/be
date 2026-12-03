@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="১০০ শব্দ — 100 words">
+<title>১০০ শব্দ — 100 words</title>
+<g stroke="#171313" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M65 180Q165 125 253 185V390Q160 335 65 380Z" fill="#f2bd3f"/><path d="M253 185Q347 125 447 180V380Q347 335 253 390Z" fill="#f8e7b5"/>
+<path d="M253 185V390" fill="none" stroke-width="14"/>
+<path d="M95 220Q165 185 225 220M95 260Q165 225 225 260M95 300Q165 265 225 300M280 220Q350 185 417 220M280 260Q350 225 417 260M280 300Q350 265 417 300" fill="none" stroke="#087f91" stroke-width="7"/>
+<path d="M250 180Q220 105 286 60Q342 125 263 184Z" fill="#32865a"/><path d="M258 174Q270 120 286 76M268 145L240 125M274 125L305 116" fill="none" stroke="#f8e7b5" stroke-width="6"/>
+<path d="M65 380Q160 425 253 390Q347 425 447 380" fill="none" stroke-width="10"/>
+<path d="M140 200l6-10 6 10-6 10ZM370 200l6-10 6 10-6 10Z" fill="#d9e5e8" stroke-width="3"/></g></svg>

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   Modal,
   ScrollView,
@@ -17,6 +17,7 @@ import { breakpoints, duration, layout, opacity, radius, spring } from '@boro/to
 import { Pressable } from '../primitives/Pressable.js';
 import { spaceAt } from '../primitives/Box.js';
 import { useTheme } from '../theme/useTheme.js';
+import { useSound } from '../platform/SoundProvider.js';
 
 /**
  * Sheet ceiling — the design system lists native detents at 0.9; the brief caps
@@ -39,6 +40,7 @@ export interface BottomSheetProps {
  * RN `Modal` (transparent) + a Reanimated slide-up with `spring.sheet`. A scrim
  * tap and Android back (`onRequestClose`) both close it. Top radii are `xl`.
  * Reduced motion fades; `lite` snaps open with no travel. No new dependency.
+ * Opening and closing play the paper swish (`25 §5` #12) through `useSound`.
  */
 export function BottomSheet({
   visible,
@@ -58,6 +60,16 @@ export function BottomSheet({
   const fade = useSharedValue(0);
 
   const quiet = theme.reduceMotion || theme.lite;
+
+  // A change of `visible`, not the first render: a screen that mounts with its
+  // sheet closed is silent, and so is one that mounts with it already open.
+  const sound = useSound();
+  const shown = useRef(visible);
+  useEffect(() => {
+    if (shown.current === visible) return;
+    shown.current = visible;
+    sound(visible ? 'sheetOpen' : 'sheetClose');
+  }, [visible, sound]);
 
   useEffect(() => {
     if (!visible) {

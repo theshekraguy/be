@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+  <defs>
+    
+    <g id="bronze-motifs">
+      
+      <path d="M 760 500 C 815 462, 885 466, 945 500 C 885 534, 815 538, 760 500 Z" fill="#8F1D18" stroke="#102A38" stroke-width="11" stroke-linejoin="round"/>
+      
+      <path d="M 782 500 C 822 478, 868 480, 912 500 C 868 520, 822 522, 782 500 Z" fill="#D46A1E" stroke="#102A38" stroke-width="6" stroke-linejoin="round"/>
+      
+      <circle cx="888" cy="500" r="9" fill="#FFF6DE" stroke="#102A38" stroke-width="5"/>
+
+      
+      <path d="M 760 494 C 752 435, 785 388, 842 380 C 852 432, 822 478, 760 494 Z" fill="#1E824C" stroke="#102A38" stroke-width="10" stroke-linejoin="round"/>
+      <path d="M 774 484 C 788 446, 808 418, 830 395" fill="none" stroke="#B97A3D" stroke-width="5.5" stroke-linecap="round"/>
+
+      
+      <path d="M 760 506 C 752 565, 785 612, 842 620 C 852 568, 822 522, 760 506 Z" fill="#1E824C" stroke="#102A38" stroke-width="10" stroke-linejoin="round"/>
+      <path d="M 774 516 C 788 554, 808 582, 830 605" fill="none" stroke="#B97A3D" stroke-width="5.5" stroke-linecap="round"/>
+
+      
+      <circle cx="748" cy="500" r="10" fill="#8F1D18" stroke="#102A38" stroke-width="6"/>
+      <circle cx="733" cy="485" r="8.5" fill="#1E824C" stroke="#102A38" stroke-width="6"/>
+      <circle cx="733" cy="515" r="8.5" fill="#D46A1E" stroke="#102A38" stroke-width="6"/>
+    </g>
+
+    
+    <g id="bronze-diagonal-unit" transform="rotate(45 500 500)">
+      <path d="M 748 486 C 785 452, 835 455, 875 485 C 835 512, 785 512, 748 486 Z" fill="#8F1D18" stroke="#102A38" stroke-width="10" stroke-linejoin="round"/>
+      <path d="M 764 486 C 792 466, 825 468, 852 485 C 825 500, 792 500, 764 486 Z" fill="#D46A1E" stroke="#102A38" stroke-width="5"/>
+
+      <path d="M 748 514 C 785 548, 835 545, 875 515 C 835 488, 785 488, 748 514 Z" fill="#8F1D18" stroke="#102A38" stroke-width="10" stroke-linejoin="round"/>
+      <path d="M 764 514 C 792 534, 825 532, 852 515 C 825 500, 792 500, 764 514 Z" fill="#D46A1E" stroke="#102A38" stroke-width="5"/>
+
+      <path d="M 742 500 C 705 466, 665 470, 635 500 C 665 530, 705 534, 742 500 Z" fill="#1E824C" stroke="#102A38" stroke-width="10" stroke-linejoin="round"/>
+      <line x1="654" y1="500" x2="728" y2="500" stroke="#B97A3D" stroke-width="5.5" stroke-linecap="round"/>
+
+      <path d="M 728 474 C 708 456, 685 458, 668 474 C 685 486, 708 486, 728 474 Z" fill="#8F1D18" stroke="#102A38" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M 728 526 C 708 544, 685 542, 668 526 C 685 514, 708 514, 728 526 Z" fill="#1E824C" stroke="#102A38" stroke-width="7" stroke-linejoin="round"/>
+
+      
+      <polygon points="736,488 746,500 736,512 726,500" fill="#FFFDF7" stroke="#102A38" stroke-width="5" stroke-linejoin="round"/>
+
+      
+      <circle cx="842" cy="500" r="10.5" fill="#FFF3CE" stroke="#102A38" stroke-width="6.5"/>
+    </g>
+  </defs>
+
+  
+  
+
+  
+  <circle cx="500" cy="500" r="472" fill="#5C2A16" stroke="#102A38" stroke-width="10"/>
+  <circle cx="500" cy="500" r="446" fill="#C45A1A" stroke="#102A38" stroke-width="9"/>
+
+  
+  <g id="bronze-outer-ring"><rect x="923.00" y="495.50" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(0.00 931.00 500.00)"/><circle cx="927.31" cy="556.26" r="5" fill="#FFF3CE"/><rect x="908.31" y="607.05" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(15.00 916.31 611.55)"/><circle cx="898.19" cy="664.94" r="5" fill="#FFF3CE"/><rect x="865.26" y="711.00" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(30.00 873.26 715.50)"/><circle cx="841.94" cy="762.38" r="5" fill="#FFF3CE"/><rect x="796.76" y="800.26" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(45.00 804.76 804.76)"/><circle cx="762.38" cy="841.94" r="5" fill="#FFF3CE"/><rect x="707.50" y="868.76" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(60.00 715.50 873.26)"/><circle cx="664.94" cy="898.19" r="5" fill="#FFF3CE"/><rect x="603.55" y="911.81" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(75.00 611.55 916.31)"/><circle cx="556.26" cy="927.31" r="5" fill="#FFF3CE"/><rect x="492.00" y="926.50" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(90.00 500.00 931.00)"/><circle cx="443.74" cy="927.31" r="5" fill="#FFF3CE"/><rect x="380.45" y="911.81" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(105.00 388.45 916.31)"/><circle cx="335.06" cy="898.19" r="5" fill="#FFF3CE"/><rect x="276.50" y="868.76" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(120.00 284.50 873.26)"/><circle cx="237.62" cy="841.94" r="5" fill="#FFF3CE"/><rect x="187.24" y="800.26" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(135.00 195.24 804.76)"/><circle cx="158.06" cy="762.38" r="5" fill="#FFF3CE"/><rect x="118.74" y="711.00" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(150.00 126.74 715.50)"/><circle cx="101.81" cy="664.94" r="5" fill="#FFF3CE"/><rect x="75.69" y="607.05" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(165.00 83.69 611.55)"/><circle cx="72.69" cy="556.26" r="5" fill="#FFF3CE"/><rect x="61.00" y="495.50" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(180.00 69.00 500.00)"/><circle cx="72.69" cy="443.74" r="5" fill="#FFF3CE"/><rect x="75.69" y="383.95" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(195.00 83.69 388.45)"/><circle cx="101.81" cy="335.06" r="5" fill="#FFF3CE"/><rect x="118.74" y="280.00" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(210.00 126.74 284.50)"/><circle cx="158.06" cy="237.62" r="5" fill="#FFF3CE"/><rect x="187.24" y="190.74" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(225.00 195.24 195.24)"/><circle cx="237.62" cy="158.06" r="5" fill="#FFF3CE"/><rect x="276.50" y="122.24" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(240.00 284.50 126.74)"/><circle cx="335.06" cy="101.81" r="5" fill="#FFF3CE"/><rect x="380.45" y="79.19" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(255.00 388.45 83.69)"/><circle cx="443.74" cy="72.69" r="5" fill="#FFF3CE"/><rect x="492.00" y="64.50" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(270.00 500.00 69.00)"/><circle cx="556.26" cy="72.69" r="5" fill="#FFF3CE"/><rect x="603.55" y="79.19" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(285.00 611.55 83.69)"/><circle cx="664.94" cy="101.81" r="5" fill="#FFF3CE"/><rect x="707.50" y="122.24" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(300.00 715.50 126.74)"/><circle cx="762.38" cy="158.06" r="5" fill="#FFF3CE"/><rect x="796.76" y="190.74" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(315.00 804.76 195.24)"/><circle cx="841.94" cy="237.62" r="5" fill="#FFF3CE"/><rect x="865.26" y="280.00" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(330.00 873.26 284.50)"/><circle cx="898.19" cy="335.06" r="5" fill="#FFF3CE"/><rect x="908.31" y="383.95" width="16" height="9" rx="4.5" fill="#F2A649" transform="rotate(345.00 916.31 388.45)"/><circle cx="927.31" cy="443.74" r="5" fill="#FFF3CE"/></g>
+
+  
+  <circle cx="500" cy="500" r="416" fill="#E07A22" stroke="#102A38" stroke-width="10"/>
+
+  
+  <circle cx="500" cy="500" r="384" fill="none" stroke="#102A38" stroke-width="8" stroke-dasharray="2 24" stroke-linecap="round"/>
+
+  
+  <use href="#bronze-motifs" transform="rotate(0 500 500)"/>
+  <use href="#bronze-motifs" transform="rotate(90 500 500)"/>
+  <use href="#bronze-motifs" transform="rotate(180 500 500)"/>
+  <use href="#bronze-motifs" transform="rotate(270 500 500)"/>
+
+  
+  <use href="#bronze-diagonal-unit" transform="rotate(0 500 500)"/>
+  <use href="#bronze-diagonal-unit" transform="rotate(90 500 500)"/>
+  <use href="#bronze-diagonal-unit" transform="rotate(180 500 500)"/>
+  <use href="#bronze-diagonal-unit" transform="rotate(270 500 500)"/>
+
+  
+  <circle cx="500" cy="500" r="306" fill="#6E2614" stroke="#102A38" stroke-width="11"/>
+  <circle cx="500" cy="500" r="292" fill="#E07A22" stroke="#102A38" stroke-width="6"/>
+
+  
+  <circle cx="500" cy="500" r="280" fill="none" stroke="#8F1D18" stroke-width="11" stroke-dasharray="14 14" stroke-linecap="round"/>
+
+  <circle cx="500" cy="500" r="268" fill="#6E2614" stroke="#102A38" stroke-width="9"/>
+
+  
+  <circle cx="500" cy="500" r="258" fill="#FFF5DA"/>
+
+  
+</svg>

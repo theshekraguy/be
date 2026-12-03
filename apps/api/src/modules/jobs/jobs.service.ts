@@ -1,5 +1,6 @@
 import { Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { refreshExerciseQuality, type Database } from '@boro/db';
+import { refreshTreeVigour } from './treeWilt.js';
 
 /**
  * Background jobs, in-process — `20 §5.1` (no worker in v0.1: `node-cron` inside the
@@ -33,6 +34,16 @@ export const JOBS: readonly Job[] = [
     cron: '0 3 * * *',
     timezone: 'Asia/Dhaka',
     run: refreshExerciseQuality,
+  },
+  {
+    // `06 §13` says "daily per timezone": an hourly sweep reaches every zone's new day,
+    // and a learner who comes back sees their forest brighten within the hour, not the
+    // next morning (`03 §7.6`: "one lesson restores visible life"). Replayed, so the
+    // extra runs change nothing (P92).
+    name: 'tree-wilt',
+    cron: '7 * * * *',
+    timezone: 'Asia/Dhaka',
+    run: (db) => refreshTreeVigour(db, Date.now()),
   },
 ];
 

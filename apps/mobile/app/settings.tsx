@@ -49,8 +49,9 @@ const BODY_LINE = typography['body-m'].lineHeightBn ?? typography['body-m'].line
  *
  * Language and numerals are applied by the root `LocaleProvider`, which reads
  * this same query, so the screen itself redraws in the new language at once.
- * Data saver, audio quality, audio variety, sound effects and haptics are
- * stored and not applied yet. The haptics adapter is inert.
+ * Sound effects are applied by the root layout, from this same query
+ * (`src/platform/sfx.ts`). Data saver, audio quality, audio variety and haptics
+ * are stored and not applied yet. The haptics adapter is inert.
  *
  * Offline is the app's one banner (`04 §6.11`).
  *
