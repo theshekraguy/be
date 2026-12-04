@@ -1227,7 +1227,7 @@ CREATE TABLE notes (
   user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   folder_id   uuid REFERENCES note_folders(id) ON DELETE SET NULL,
   title       text,
-  body_rich   jsonb NOT NULL DEFAULT '{}',     -- NoteDoc: a strict subset of ProseMirror JSON (DBQ14)
+  body_rich   jsonb NOT NULL DEFAULT '{}',     -- portable rich-text doc model
   body_plain  text NOT NULL DEFAULT '',        -- denormalised for FTS
   search_tsv  tsvector GENERATED ALWAYS AS (
                 to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(body_plain,''))
