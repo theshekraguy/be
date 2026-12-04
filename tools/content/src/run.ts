@@ -11,6 +11,12 @@ import {
   type EnrichedRow,
   type FailedRow,
 } from './enrich.js';
+import {
+  generateExercises,
+  generatedExerciseSchema,
+  type GenerateOptions,
+  type GenerateReport,
+} from './generate.js';
 import { joinLexicon, type JoinReport } from './join.js';
 import { parsePack, selectMvpWords, type SelectReport } from './select.js';
 import { readJsonlFile, writeJsonFile, writeJsonlFile, writeParsedJsonl } from './io.js';
@@ -39,12 +45,15 @@ import {
   DRAFT_BASE,
   ENRICH_REPORT,
   FETCH_REPORT,
+  FINAL_BASE,
+  GENERATE_REPORT,
   JOIN_REPORT,
   RAW,
   SELECT_REPORT,
   STAGE_BASE,
 } from './sources.js';
 import type { StageReport } from './report.js';
+import { buildWordRecords, type BuildRecordsReport } from './word.js';
 
 export async function runNormalise(
   rawDir: string,
@@ -250,6 +259,44 @@ export async function runEnrich(
       `heldNoDefinition=${plan.heldNoDefinition.length}`,
   );
   return report;
+}
+
+export interface GenerateStageReport {
+  readonly records: BuildRecordsReport;
+  readonly generate: GenerateReport;
+}
+
+/**
+ * Stage 7 (`09 §5`, `21 §3`): joins `mvp-words.jsonl` to `draftDir/enriched.jsonl`,
+ * generates, and writes `finalDir/exercises.jsonl` (every row schema-parsed) and
+ * `stageDir/generate-ex.report.json`. Byte-identical on rerun.
+ */
+export async function runGenerate(
+  stageDir: string,
+  draftDir: string,
+  finalDir: string,
+  options: GenerateOptions = {},
+  log: (message: string) => void = console.log,
+): Promise<GenerateStageReport> {
+  const selected = selectedWordSchema
+    .array()
+    .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`)));
+  const enriched = enrichedRowSchema
+    .array()
+    .parse(await readIfExists(join(draftDir, `${DRAFT_BASE.enriched}.jsonl`)));
+  const { records, report: recordsReport } = buildWordRecords(selected, enriched);
+  const { items, report } = generateExercises(records, options);
+  await writeJsonlFile(
+    join(finalDir, `${FINAL_BASE.exercises}.jsonl`),
+    items.map((item) => generatedExerciseSchema.parse(item)),
+  );
+  const stageReport: GenerateStageReport = { records: recordsReport, generate: report };
+  await writeJsonFile(join(stageDir, GENERATE_REPORT), stageReport);
+  log(
+    `generate-ex: words=${report.words} senses=${report.senses} items=${report.items} ` +
+      `notEnriched=${recordsReport.notEnriched} spotCheck=${report.spotCheck}`,
+  );
+  return stageReport;
 }
 
 async function readIfExists(path: string): Promise<unknown[]> {

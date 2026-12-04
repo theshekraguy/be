@@ -73,3 +73,11 @@ export const SELECT_REPORT = 'select.report.json';
 /** `21 §6.1`: AI drafts — never learner-facing until reviewed (I6). Gitignored. */
 export const DRAFT_BASE = { enriched: 'enriched', failed: 'failed' } as const;
 export const ENRICH_REPORT = 'enrich.report.json';
+
+/**
+ * `21 §3`: stage 7+ output. `data/final/` is where reviewed, committed content lives. It
+ * stays gitignored (`*.jsonl`) while every record is unreviewed; the PR whose output
+ * first passes `08-validate` un-ignores it (P-row).
+ */
+export const FINAL_BASE = { exercises: 'exercises' } as const;
+export const GENERATE_REPORT = 'generate-ex.report.json';
