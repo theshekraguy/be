@@ -677,8 +677,12 @@ export const notes = pgTable(
       .defaultNow()
       .notNull(),
     deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
+    // `0013_note_field_clocks.sql` (DBQ13, P115): per-field client edit times for
+    // `05 §8.3`'s field-level last-writer-wins.
+    fieldClocks: jsonb('field_clocks').default({}).notNull(),
   },
   (table) => [
+    check('notes_field_clocks_object', sql`jsonb_typeof(field_clocks) = 'object'::text`),
     index('notes_folder_id_fk_idx').using('btree', table.folderId.asc().nullsLast().op('uuid_ops')),
     index('notes_plain_trgm').using('gin', table.bodyPlain.asc().nullsLast().op('gin_trgm_ops')),
     index('notes_search_idx').using('gin', table.searchTsv.asc().nullsLast().op('tsvector_ops')),

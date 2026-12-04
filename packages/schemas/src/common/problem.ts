@@ -60,6 +60,10 @@ export const ProblemCode = z.enum([
   'NEW_CARD_LIMIT_REACHED',
   /** An answer to a mistake the learner does not have open (`03 RV-2`). */
   'MISTAKE_NOT_FOUND',
+  /** No such note for THIS learner: missing, deleted, or another learner's (T-047a). */
+  'NOTE_NOT_FOUND',
+  /** No such folder for THIS learner (T-047a). */
+  'NOTE_FOLDER_NOT_FOUND',
 
   // placement
   'PLACEMENT_ALREADY_COMPLETE',
@@ -172,6 +176,8 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
   REVIEW_SESSION_CAP_REACHED: 429,
   NEW_CARD_LIMIT_REACHED: 409,
   MISTAKE_NOT_FOUND: 404,
+  NOTE_NOT_FOUND: 404,
+  NOTE_FOLDER_NOT_FOUND: 404,
 
   PLACEMENT_ALREADY_COMPLETE: 409,
   PLACEMENT_NOT_STARTED: 409,

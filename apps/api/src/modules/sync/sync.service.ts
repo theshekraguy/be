@@ -3,6 +3,10 @@ import type { Clock } from '@boro/learning-engine';
 import { loadForest, type Database } from '@boro/db';
 import {
   SyncBatchResponse,
+  SyncNoteDeletePayload,
+  SyncNoteFolderDeletePayload,
+  SyncNoteFolderUpsertPayload,
+  SyncNoteUpsertPayload,
   SyncQuestClaimPayload,
   SyncReviewGradePayload,
   SyncSessionCreatePayload,
@@ -18,6 +22,7 @@ import type { IdempotencyStore } from '../../common/interceptors/idempotency.typ
 import type { AuthenticatedLearner, AuthService } from '../auth/auth.service.js';
 import type { LearnService } from '../learn/learn.service.js';
 import { parseOwnResponse } from '../learn/learn.service.js';
+import type { NotebookService } from '../notebook/notebook.service.js';
 import type { QuestsService } from '../quests/quests.service.js';
 import type { GradeService } from '../review/grade.service.js';
 
@@ -37,7 +42,8 @@ const TRANSIENT: ReadonlySet<ProblemCode> = new Set<ProblemCode>([
 
 /** An entry ready to run: the online route it stands for, and how to run it. */
 interface Prepared {
-  /** The online endpoint's path, so the idempotency scope is the online one. */
+  /** The online endpoint's method and path, so the idempotency scope is the online one. */
+  readonly method: 'POST' | 'PUT' | 'DELETE';
   readonly path: string;
   readonly run: (learner: AuthenticatedLearner, key: string) => Promise<unknown>;
 }
@@ -49,12 +55,13 @@ function route<P>(
   schema: z.ZodType<P>,
   path: (p: P) => string,
   run: (learner: AuthenticatedLearner, p: P, key: string) => Promise<unknown>,
+  method: Prepared['method'] = 'POST',
 ): Route {
   return (payload) => {
     const parsed = schema.safeParse(payload);
     if (!parsed.success) return null;
     const p = parsed.data;
-    return { path: path(p), run: (learner, key) => run(learner, p, key) };
+    return { method, path: path(p), run: (learner, key) => run(learner, p, key) };
   };
 }
 
@@ -75,10 +82,11 @@ export class SyncService {
     learn: LearnService,
     grader: GradeService,
     quests: QuestsService,
+    notebook: NotebookService,
     private readonly auth: AuthService,
     private readonly clock: Clock,
   ) {
-    // `word.capture` and `note.upsert` are not replayable yet (AQ31).
+    // `word.capture` is not replayable yet (AQ31).
     this.routes = {
       // T-032c: no online twin, so its idempotency scope is a sync-only path.
       'session.create': route(
@@ -105,6 +113,31 @@ export class SyncService {
         SyncQuestClaimPayload,
         () => '/v1/quests/chest/claim',
         (l, p, key) => quests.claimChest(l.userId, p.body, key),
+      ),
+      // T-047a (AQ36): the Notebook, under its online routes' methods.
+      'note.upsert': route(
+        SyncNoteUpsertPayload,
+        (p) => `/v1/notes/${p.noteId}`,
+        (l, p) => notebook.upsert(l.userId, p.noteId, p.body),
+        'PUT',
+      ),
+      'note.delete': route(
+        SyncNoteDeletePayload,
+        (p) => `/v1/notes/${p.noteId}`,
+        (l, p) => notebook.remove(l.userId, p.noteId, p.body),
+        'DELETE',
+      ),
+      'note_folder.upsert': route(
+        SyncNoteFolderUpsertPayload,
+        (p) => `/v1/notes/folders/${p.folderId}`,
+        (l, p) => notebook.upsertFolder(l.userId, p.folderId, p.body),
+        'PUT',
+      ),
+      'note_folder.delete': route(
+        SyncNoteFolderDeletePayload,
+        (p) => `/v1/notes/folders/${p.folderId}`,
+        (l, p) => notebook.deleteFolder(l.userId, p.folderId),
+        'DELETE',
       ),
     };
   }
@@ -155,7 +188,7 @@ export class SyncService {
     // The interceptor's scope for the online request — `user:METHOD:url:key` — so an
     // entry that already landed online gets its stored response back. The fingerprint
     // is of the RAW body, as the interceptor sees it before Zod fills in defaults.
-    const scopedKey = `${learner.userId}:POST:${prepared.path}:${entry.key}`;
+    const scopedKey = `${learner.userId}:${prepared.method}:${prepared.path}:${entry.key}`;
     const fingerprint = fingerprintOf((entry.payload as { body?: unknown }).body);
     const stored = await this.idempotency.get(scopedKey);
     if (stored !== null) {

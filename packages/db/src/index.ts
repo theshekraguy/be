@@ -325,3 +325,25 @@ export type {
   ShopWallet,
 } from './queries/shop.js';
 export type { SettingsColumns, SettingsPatch, SettingsRow } from './queries/settings.js';
+export {
+  deleteNoteFolder,
+  findNote,
+  listNoteFolders,
+  listNoteRevisions,
+  listNotes,
+  searchNotes,
+  upsertNoteFolder,
+  writeNote,
+} from './queries/notebook.js';
+export type {
+  NoteCursor,
+  NoteFolderRow,
+  NoteLinkRow,
+  NoteRecord,
+  NoteRevisionCursor,
+  NoteRevisionRow,
+  NoteSummaryRow,
+  NoteWrite,
+  WriteNoteArgs,
+  WriteNoteOutcome,
+} from './queries/notebook.js';
