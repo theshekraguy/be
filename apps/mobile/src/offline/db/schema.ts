@@ -21,7 +21,7 @@ export const offlinePacks = sqliteTable('offline_packs', {
   /** Epoch milliseconds. */
   downloadedAt: integer('downloaded_at').notNull(),
   lastOpenedAt: integer('last_opened_at'),
-  /** `03 PA-6`: a pinned pack is never auto-pruned. */
+  /** Unused since P109 (the pin was dropped); kept rather than migrated away. */
   pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
 });
 

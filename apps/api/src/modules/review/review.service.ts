@@ -18,6 +18,7 @@ import {
 import { ZodError, type ZodType } from 'zod';
 import { AppError, UnauthenticatedError } from '../../common/errors/app-error.js';
 import { loadServableDue } from './servable-due.js';
+import { withGapLength } from '../learn/gapLength.js';
 
 /**
  * Today's review queue — ring 2.
@@ -168,14 +169,17 @@ export function toSrsCard(row: ReviewCardRow): unknown {
 /** The learner's copy of an item. The answer key is not selected, so it cannot leak. */
 export function toExercise(row: ReviewExerciseRow): Exercise {
   const payload = row.payload as Record<string, unknown>;
-  return {
-    ...payload,
-    id: row.id,
-    type: row.type,
-    ...(row.irtDifficulty !== null ? { irtDifficulty: row.irtDifficulty } : {}),
-    ...(row.irtDiscrimination !== null ? { irtDiscrimination: row.irtDiscrimination } : {}),
-    ...(row.medianElapsedMs !== null ? { medianElapsedMs: row.medianElapsedMs } : {}),
-  } as Exercise;
+  return withGapLength(
+    {
+      ...payload,
+      id: row.id,
+      type: row.type,
+      ...(row.irtDifficulty !== null ? { irtDifficulty: row.irtDifficulty } : {}),
+      ...(row.irtDiscrimination !== null ? { irtDiscrimination: row.irtDiscrimination } : {}),
+      ...(row.medianElapsedMs !== null ? { medianElapsedMs: row.medianElapsedMs } : {}),
+    },
+    row.answerLength,
+  ) as Exercise;
 }
 
 /**

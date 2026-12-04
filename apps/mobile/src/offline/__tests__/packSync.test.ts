@@ -5,7 +5,14 @@ import type { LessonPackManifest } from '@boro/schemas';
 import { ApiError } from '../../api/errors';
 import { pathOf } from '../../api/request';
 import { memoryPackStore, type StoredPackMeta } from '../packStore';
-import { openUnitPack, packsToPrune, prunePacks, syncUnitPack, type PackDeps } from '../packSync';
+import {
+  openUnitPack,
+  packsToPrune,
+  prunePacks,
+  removePack,
+  syncUnitPack,
+  type PackDeps,
+} from '../packSync';
 
 const UNIT = '01932000-0000-7000-8000-0000000000c1';
 const LESSON = '01932000-0000-7000-8000-0000000000a1';
@@ -152,10 +159,9 @@ describe('syncUnitPack — 05 §8.4, P96', () => {
     expect(events[0]).toEqual({ name: 'offline.pack_rejected', props: { reason: 'contract' } });
   });
 
-  it('replaces an old version, keeping the learner`s pin and recency', async () => {
+  it('replaces an old version, keeping when it was last opened', async () => {
     const { deps, store, setNow } = setup(server(P1));
     await syncUnitPack(UNIT, deps);
-    await store.setPinned(UNIT, true);
     await store.markOpened(UNIT, T0 + DAY);
     setNow(T0 + 2 * DAY);
     const next = setup(server(P2, 2));
@@ -164,7 +170,6 @@ describe('syncUnitPack — 05 §8.4, P96', () => {
     expect(await store.get(UNIT)).toMatchObject({
       packId: P2,
       version: 2,
-      pinned: true,
       lastOpenedAt: T0 + DAY,
       downloadedAt: T0 + 2 * DAY,
     });
@@ -219,8 +224,8 @@ describe('pruning — 03 PA-6, P97', () => {
     expect(packsToPrune([meta({ lastOpenedAt: T0 + DAY })], now)).toEqual([]);
   });
 
-  it('never prunes a pinned pack', () => {
-    expect(packsToPrune([meta({ pinned: true })], T0 + 10 * limit)).toEqual([]);
+  it('prunes a pack pinned before P109 too: the pin no longer exists', () => {
+    expect(packsToPrune([meta({ pinned: true })], T0 + limit + 1)).toEqual([UNIT]);
   });
 
   it('removes only the idle ones and reports how many', async () => {
@@ -231,6 +236,24 @@ describe('pruning — 03 PA-6, P97', () => {
     expect(await store.list()).toEqual([]);
     expect(events.at(-1)).toEqual({ name: 'offline.pack_pruned', props: { count: 1 } });
     expect(await prunePacks(deps)).toEqual([]);
+  });
+});
+
+describe('removePack — P109', () => {
+  it('removes the stored pack and reports the space it freed', async () => {
+    const { deps, store, events } = setup(server(P1));
+    await syncUnitPack(UNIT, deps);
+    const sizeBytes = (await store.list())[0]?.sizeBytes;
+    await removePack(UNIT, deps);
+    expect(await store.list()).toEqual([]);
+    expect(await openUnitPack(UNIT, deps)).toBeNull();
+    expect(events.at(-1)).toEqual({ name: 'offline.pack_removed', props: { sizeBytes } });
+  });
+
+  it('is a no-op, with no event, for a unit not on the device', async () => {
+    const { deps, events } = setup(server(P1));
+    await removePack(UNIT, deps);
+    expect(events).toEqual([]);
   });
 });
 

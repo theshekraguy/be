@@ -43,6 +43,22 @@ export { seedDemoExplanations, DEMO_EXPLAIN_IDS } from './seed/demoExplanations.
 export type { DemoExplanationSeedResult } from './seed/demoExplanations.js';
 export type { CheckpointFixture } from './seed/checkpoint.js';
 export {
+  SHOWCASE_IDS,
+  SHOWCASE_SKIPPED_TYPES,
+  SHOWCASE_TYPES,
+  makeCardsDue,
+  recentLearners,
+  seedShowcase,
+  showcasePlan,
+} from './seed/showcase.js';
+export type {
+  LearnerWithCards,
+  ShowcaseAnswer,
+  ShowcaseLesson,
+  ShowcasePlan,
+  ShowcaseResult,
+} from './seed/showcase.js';
+export {
   bumpSessionCounters,
   cardTargets,
   ensureHeartsState,

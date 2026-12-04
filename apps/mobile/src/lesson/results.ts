@@ -31,6 +31,16 @@ export function nextStep(suggestion: Suggestion): NextStep {
   return { href: '/', labelKey: 'lesson.goHome' };
 }
 
+/**
+ * How a button on a finished lesson navigates. The finished lesson never stays on
+ * the stack: otherwise quitting the next lesson goes back to these results, whose
+ * only button opens that lesson again, and the learner cannot leave. Home already
+ * sits under the lesson, so it is dismissed to rather than opened a second time.
+ */
+export function leaveFinishedLesson(href: string): { replace: true } | { dismissTo: true } {
+  return href === '/' ? { dismissTo: true } : { replace: true };
+}
+
 /** Stage copy is shown only when the tree actually moved. A null tree has no stage. */
 export function stageChanged(
   tree: { readonly stageBefore: number; readonly stageAfter: number } | null,

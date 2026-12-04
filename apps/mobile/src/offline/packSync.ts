@@ -1,6 +1,6 @@
 /**
- * Downloading, verifying, reading and pruning unit packs — `05 §8.4`, `03 PA-6`, I2,
- * `24 §5` P96/P97. Everything that touches the outside world is injected (`PackDeps`),
+ * Downloading, verifying, reading, pruning and removing unit packs — `05 §8.4`, `03 PA-6`, I2,
+ * `24 §5` P96/P97/P109. Everything that touches the outside world is injected (`PackDeps`),
  * so the rules here run in Vitest with no network, no SQLite and no Expo.
  *
  * The rule that matters: **nothing unverified is ever stored or served.** A body whose
@@ -64,7 +64,7 @@ export async function syncUnitPack(unitId: string, deps: PackDeps): Promise<Pack
     sizeBytes: manifest.sizeBytes,
     body,
     downloadedAt: deps.now(),
-    // A newer version of a unit the learner already had keeps their pin and recency.
+    // A newer version of a unit the learner already had keeps its recency.
     lastOpenedAt: existing?.lastOpenedAt ?? null,
     pinned: existing?.pinned ?? false,
   };
@@ -100,13 +100,14 @@ export async function openUnitPack(
 }
 
 /**
- * `03 PA-6`: packs idle for `offline.packPruneAfterDays`, unless pinned. Idle is
- * counted from the last open, or the download if never opened (P97). Pure.
+ * `03 PA-6`: packs idle for `offline.packPruneAfterDays`. Idle is counted from the
+ * last open, or the download if never opened (P97). Nothing is exempt: the pin was
+ * dropped (P109), and the learner can download a unit again. Pure.
  */
 export function packsToPrune(packs: readonly StoredPackMeta[], nowMs: number): string[] {
   const maxIdleMs = C.offline.packPruneAfterDays * 86_400_000;
   return packs
-    .filter((p) => !p.pinned && nowMs - (p.lastOpenedAt ?? p.downloadedAt) > maxIdleMs)
+    .filter((p) => nowMs - (p.lastOpenedAt ?? p.downloadedAt) > maxIdleMs)
     .map((p) => p.unitId);
 }
 
@@ -117,6 +118,21 @@ export async function prunePacks(
   for (const unitId of stale) await deps.store.remove(unitId);
   if (stale.length > 0) deps.emit('offline.pack_pruned', { count: stale.length });
   return stale;
+}
+
+/**
+ * The learner's "remove download" (P109), to free the space before the idle prune
+ * would. Queued answers live in the outbox, not the pack, so removing it never loses
+ * unsynced work.
+ */
+export async function removePack(
+  unitId: string,
+  deps: Pick<PackDeps, 'store' | 'emit'>,
+): Promise<void> {
+  const stored = await deps.store.get(unitId);
+  if (stored === null) return;
+  await deps.store.remove(unitId);
+  deps.emit('offline.pack_removed', { sizeBytes: stored.sizeBytes });
 }
 
 function parsePack(body: string): LessonPackContent | null {

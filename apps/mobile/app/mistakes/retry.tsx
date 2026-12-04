@@ -32,6 +32,7 @@ import {
 import { learnerCopy } from '../../src/copy';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
 import { answerRequest, elapsedMs, revealedAnswerLabel } from '../../src/exercise/answer';
+import { useGradeCue } from '../../src/exercise/useGradeCue';
 import { AnswerProblem } from '../../src/flow/AnswerProblem';
 import { QuitSheet, useQuitConfirmation } from '../../src/flow/quit';
 import { sectionView } from '../../src/home/state';
@@ -135,6 +136,8 @@ export default function MistakeRetryScreen(): React.ReactElement {
       }
     },
   });
+  // A retry already cleared elsewhere was not graded here, so it gets no cue.
+  useGradeCue(grade.data?.kind === 'graded' ? grade.data.body : undefined);
   const {
     mutate,
     reset,

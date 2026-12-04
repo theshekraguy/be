@@ -18,6 +18,12 @@ export const layout = {
   itemGap: 8,
   /** Minimum touch target. */
   minTouchTarget: 44,
+  /**
+   * A typed gap inside a sentence (`fill_blank`, `word_form`). Fixed, so a keystroke
+   * never widens the gap and re-wraps the sentence; a longer word scrolls inside it.
+   * Fits about fourteen Latin letters at `body-l`. `24 §5` P112.
+   */
+  typedGapWidth: 160,
 } as const;
 
 /** Continuous curvature. Never mix more than two radii on one card. */

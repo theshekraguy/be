@@ -9,6 +9,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { exercises } from '../schema/curriculum.js';
+import { answerLengthColumn } from './gapLength.js';
 import { mistakes, srsCards } from '../schema/learning.js';
 
 /** `timestamptz` comes back as Postgres text; the contract is ISO 8601. */
@@ -196,6 +197,8 @@ export interface RetryMistakeRow {
   readonly irtDifficulty: number | null;
   readonly irtDiscrimination: number | null;
   readonly medianElapsedMs: number | null;
+  /** Characters in a single-string answer, for sizing a typed gap (P112). Not the answer. */
+  readonly answerLength: number | null;
   /** The learner's recognition card for the exercise's target, when one exists. */
   readonly srsCardId: string | null;
 }
@@ -225,6 +228,7 @@ export async function listRetryMistakes(
       irtDifficulty: exercises.irtDifficulty,
       irtDiscrimination: exercises.irtDiscrimination,
       medianElapsedMs: exercises.medianElapsedMs,
+      answerLength: answerLengthColumn,
       srsCardId: srsCards.id,
     })
     .from(mistakes)

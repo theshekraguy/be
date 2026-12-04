@@ -91,15 +91,19 @@ export const entrance = {
   celebrationBeatMs: 140,
 } as const;
 
+/**
+ * `04 §5.4`. On Android, `pattern` means the iOS sequence played through the
+ * vibrator; a repeat or a `then` waits `gapMs` between pulses (`24` P110).
+ */
 export const haptics = {
   correct: { ios: 'impactLight', android: 'EFFECT_TICK' },
   wrong: { ios: 'notificationWarning', android: 'EFFECT_DOUBLE_CLICK' },
   lessonComplete: { ios: 'notificationSuccess', android: 'EFFECT_HEAVY_CLICK' },
   streakMilestone: { ios: 'notificationSuccess', android: 'pattern', repeat: 2, gapMs: 120 },
-  treeStageUp: { ios: 'impactMedium', android: 'pattern', then: 'impactHeavy' },
+  treeStageUp: { ios: 'impactMedium', android: 'pattern', then: 'impactHeavy', gapMs: 120 },
   countdownDigit: { ios: 'impactLight', android: 'EFFECT_TICK', repeat: 3 },
   overtake: { ios: 'selection', android: 'EFFECT_TICK' },
-  raceWon: { ios: 'notificationSuccess', android: 'pattern', repeat: 2 },
+  raceWon: { ios: 'notificationSuccess', android: 'pattern', repeat: 2, gapMs: 120 },
   buttonPress: { ios: 'selection', android: 'EFFECT_TICK' },
   error: { ios: 'notificationError', android: 'EFFECT_DOUBLE_CLICK' },
 } as const;

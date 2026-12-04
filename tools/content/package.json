@@ -9,6 +9,7 @@
     "join": "tsx 02-join.ts",
     "select": "tsx 03-select.ts",
     "generate-ex": "tsx 07-generate-ex.ts",
+    "validate": "tsx 08-validate.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",

@@ -102,3 +102,19 @@ export const EXERCISE_SKILL = {
   error_correct: 'grammar',
   mnemonic_recall: 'vocabulary',
 } as const;
+
+/** `21 §9`: "every example en is <= 14 words". */
+export const EXAMPLE_MAX_WORDS = 14;
+
+/** `21 §9`: "no mnemonic longer than 160 characters" — counted in code points. */
+export const MNEMONIC_MAX_CHARS = 160;
+
+/** Findings kept per rule in `validate.report.json`; the counts are always complete. */
+export const VALIDATE_SAMPLE_LIMIT = 50;
+
+/**
+ * `21 §9`'s forbidden-term scan reads this file in `tools/content/`: one term per line,
+ * `#` comments. It does not exist yet — the list is a founder/content decision
+ * (`21 §13` CSQ12) — and the rule fails while it is missing or empty.
+ */
+export const FORBIDDEN_TERMS_FILE = 'forbidden-terms.txt';
