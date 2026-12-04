@@ -24,6 +24,8 @@
     "check": "drizzle-kit check",
     "seed": "tsx scripts/seed.ts",
     "seed:explanations": "tsx scripts/seed-explanations.ts",
+    "seed:showcase": "tsx scripts/seed-showcase.ts",
+    "cards:due": "tsx scripts/cards-due.ts",
     "migrate:shimmed": "tsx scripts/migrate.ts --allow-shims"
   },
   "dependencies": {

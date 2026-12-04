@@ -343,8 +343,12 @@ export const bn = {
   // TODO(spec): PA-6 names the size-before-download step, not its words (P102).
   'offline.download': 'অফলাইনের জন্য নামাও',
   'offline.available': 'অফলাইনে আছে',
-  'offline.keep': 'ফোনে রেখে দাও',
-  'offline.kept': 'ফোনে রাখা আছে',
+  // TODO(spec): the remove-download words are not in the docs (P109).
+  'offline.remove': 'ডাউনলোড মুছে দাও',
+  'offline.removeTitle': '{{unit}} ফোন থেকে মুছবে?',
+  'offline.removeBody': '{{size}} জায়গা খালি হবে। ইন্টারনেট থাকলে পাঠগুলো আগের মতোই চলবে।',
+  'offline.removeConfirm': 'মুছে দাও',
+  'offline.removeFailed': 'মোছা যায়নি। আবার চেষ্টা করো।',
   'offline.sheetTitle': '{{unit}} নামাবে?',
   'offline.sheetBody': '{{size}}। এই ইউনিটের পাঠগুলো ইন্টারনেট ছাড়াই চলবে।',
   'offline.confirm': 'নামাও',
@@ -356,6 +360,8 @@ export const bn = {
   // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
   'lesson.offlineDoneTitle': 'পাঠ শেষ — ফোনে রাখা হলো',
   'lesson.offlineDoneBody': 'ইন্টারনেট ফিরলে তোমার XP আর অগ্রগতি যোগ হবে।',
+  // TODO(spec): the spoken suffix for a provisional number is not in the docs (P108).
+  'sync.provisional': '{{label}}, এখনো সিঙ্ক হয়নি',
 
   // ── ranks (`04 §1.2.2`) ─────────────────────────────────────────────────────
   'rank.jatka': 'জাটকা',

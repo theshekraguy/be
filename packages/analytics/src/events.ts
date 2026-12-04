@@ -227,6 +227,8 @@ export const EVENTS = {
   'offline.pack_rejected': z.object({ reason: z.enum(['checksum', 'contract', 'corrupt']) }),
   /** `03 PA-6`, P97: idle packs removed from the device. */
   'offline.pack_pruned': z.object({ count: z.number().int().positive() }),
+  /** `03 PA-6`, P109: the learner removed a downloaded unit to free space. */
+  'offline.pack_removed': z.object({ sizeBytes: z.number().int().positive() }),
   'sync.batch_sent': z.object({
     entryCount: z.number().int().positive(),
     offlineMs: z.number().int().min(0),
