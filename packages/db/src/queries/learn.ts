@@ -10,6 +10,7 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../client.js';
 import { exercises, lessonVersions, lessons, units } from '../schema/curriculum.js';
+import { answerLengthColumn } from './gapLength.js';
 import { heartsState } from '../schema/gamification.js';
 import { lessonSessions, srsCards, srsReviews } from '../schema/learning.js';
 import { writeMistake, type MistakeWrite } from './mistakes.js';
@@ -50,6 +51,8 @@ export interface ExerciseRow {
   readonly ordinal: number | null;
   readonly payload: unknown;
   readonly answerKey: unknown;
+  /** Characters in a single-string answer, for sizing a typed gap (P112). Not the answer. */
+  readonly answerLength: number | null;
   readonly skillId: string | null;
   readonly wordId: string | null;
   readonly senseId: string | null;
@@ -70,6 +73,7 @@ export async function listLessonExercises(db: Database, lessonId: string): Promi
       ordinal: exercises.ordinal,
       payload: exercises.payload,
       answerKey: exercises.answerKey,
+      answerLength: answerLengthColumn,
       skillId: exercises.skillId,
       wordId: exercises.wordId,
       senseId: exercises.senseId,
@@ -108,6 +112,7 @@ export async function listExercisesByIds(
       ordinal: exercises.ordinal,
       payload: exercises.payload,
       answerKey: exercises.answerKey,
+      answerLength: answerLengthColumn,
       skillId: exercises.skillId,
       wordId: exercises.wordId,
       senseId: exercises.senseId,
