@@ -1,6 +1,7 @@
 /**
  * The on-device database — ring 3 (`20 §5`: expo-sqlite for offline packs, the SRS
- * cache, the outbox and notes). Packs (T-031b) and the outbox (T-032d) so far.
+ * cache, the outbox and notes). Packs (T-031b), the outbox (T-032d) and the Notebook
+ * (T-047b) so far.
  *
  * Every change here needs a matching entry in `migrations.ts`: a phone that already
  * has the database only ever runs the migrations it has not seen.
@@ -52,3 +53,37 @@ export const outbox = sqliteTable(
   },
   (t) => [index('outbox_pending_idx').on(t.quarantinedCode, t.clientTsMs, t.key)],
 );
+
+/**
+ * The Notebook on this device (`03 RV-7`, I2, T-047b, `24 §5` P127). The device's copy
+ * of every note: what the list, the search and the editor read, online or not. A write
+ * lands here and in the outbox together; a catch-up with the server (`notebook/sync.ts`)
+ * replaces a row only once the server has every edit made here.
+ */
+export const notebookNotes = sqliteTable(
+  'notebook_notes',
+  {
+    id: text('id').primaryKey(),
+    folderId: text('folder_id'),
+    title: text('title'),
+    /** The `NoteDoc` as JSON; null while a note edited elsewhere is not yet downloaded. */
+    bodyRich: text('body_rich'),
+    bodyPlain: text('body_plain').notNull().default(''),
+    /** The newest client edit time this device knows: the next edit's `baseUpdatedAt`. */
+    clientUpdatedAt: text('client_updated_at').notNull(),
+    /** Epoch ms the list sorts by, newest first: the server's `updatedAt`, or the local edit. */
+    sortAt: integer('sort_at').notNull(),
+    /** Deleted on this device; the row goes once the server has the delete. */
+    deleted: integer('deleted', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [index('notebook_notes_list_idx').on(t.deleted, t.sortAt)],
+);
+
+/** The learner's folders, as this device last had them. */
+export const notebookFolders = sqliteTable('notebook_folders', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  ordinal: integer('ordinal').notNull().default(0),
+  /** Epoch ms; folders sort by `ordinal`, then age, as the server's list does. */
+  createdAt: integer('created_at').notNull(),
+});

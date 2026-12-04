@@ -44,6 +44,9 @@ import {
   VocabDeckResponse,
   VocabPacksResponse,
   CaptureMyWordResponse,
+  Note,
+  NoteFolderListResponse,
+  NoteListResponse,
   MyWordListResponse,
   MyWordLookupResponse,
   MyWordsDeckResponse,
@@ -378,6 +381,51 @@ export function getMyWordsDeck(cfg: ApiConfig): Promise<MyWordsDeckResponse> {
     method: 'GET',
     path: '/v1/my-words/deck',
     parse: (value) => MyWordsDeckResponse.parse(value),
+  });
+}
+
+/**
+ * `GET /v1/notes` (T-047a). Newest-updated first. The Notebook reads it only to catch
+ * the device up (`notebook/sync.ts`); every write goes through the outbox.
+ */
+export function getNotes(
+  cfg: ApiConfig,
+  cursor: string | undefined,
+  limit: number,
+): Promise<NoteListResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (cursor !== undefined) params.set('cursor', cursor);
+  return asLearner(cfg, {
+    method: 'GET',
+    path: `/v1/notes?${params.toString()}`,
+    parse: (value) => NoteListResponse.parse(value),
+  });
+}
+
+/** `GET /v1/notes/{id}` — one note, with its rich body. */
+export function getNote(cfg: ApiConfig, id: string): Promise<Note> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: `/v1/notes/${encodeURIComponent(id)}`,
+    parse: (value) => Note.parse(value),
+  });
+}
+
+/** `GET /v1/notes/folders` — every folder, by `ordinal` then age. */
+export function getNoteFolders(cfg: ApiConfig): Promise<NoteFolderListResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/notes/folders',
+    parse: (value) => NoteFolderListResponse.parse(value),
+  });
+}
+
+/** `GET /v1/notes/search?q=` — the learner's own notes; the first page is enough here. */
+export function searchNotes(cfg: ApiConfig, q: string): Promise<NoteListResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: `/v1/notes/search?${new URLSearchParams({ q }).toString()}`,
+    parse: (value) => NoteListResponse.parse(value),
   });
 }
 

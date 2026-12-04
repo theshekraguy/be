@@ -25,6 +25,10 @@ import {
   SyncReviewGradePayload,
   SyncSessionAnswerPayload,
   SyncSessionCompletePayload,
+  SyncNoteDeletePayload,
+  SyncNoteFolderDeletePayload,
+  SyncNoteFolderUpsertPayload,
+  SyncNoteUpsertPayload,
   SyncSessionCreatePayload,
   SyncWordCapturePayload,
   type SyncBatchRequest,
@@ -35,11 +39,7 @@ import type { z } from 'zod';
 import { ApiError } from '../api/errors';
 import type { OutboxRow, OutboxStore } from './outboxStore';
 
-/**
- * The operations this app queues (`05 §16` AQ31), each with its payload schema. The
- * Notebook's operations are replayable on the server but have no screen yet (T-047b),
- * so nothing here queues them.
- */
+/** The operations this app queues (`05 §16` AQ31), each with its payload schema. */
 const PAYLOADS = {
   'session.create': SyncSessionCreatePayload,
   'session.answer': SyncSessionAnswerPayload,
@@ -48,6 +48,11 @@ const PAYLOADS = {
   'quest.claim': SyncQuestClaimPayload,
   // T-046: a My Words capture made offline (`05 §8.1`).
   'word.capture': SyncWordCapturePayload,
+  // T-047b: every Notebook write goes through the outbox, online or not (P127).
+  'note.upsert': SyncNoteUpsertPayload,
+  'note.delete': SyncNoteDeletePayload,
+  'note_folder.upsert': SyncNoteFolderUpsertPayload,
+  'note_folder.delete': SyncNoteFolderDeletePayload,
 } as const satisfies Record<string, z.ZodType>;
 
 export type QueueableOperation = keyof typeof PAYLOADS;

@@ -21,8 +21,8 @@ import { progressQueryKey, reportQueryKey } from '../../src/report/view';
 
 /**
  * আমি — a tab root (`04 §6.10`): everything about the learner, as one grouped
- * list. The rank and this week's report at the top, then achievements, then
- * settings and account. Every row is the same `ListRow` — no row is styled
+ * list. The rank and this week's report at the top, then the Notebook and
+ * achievements, then settings and account. Every row is the same `ListRow` — no row is styled
  * differently from its siblings.
  */
 export default function Me(): React.ReactElement {
@@ -93,6 +93,15 @@ export default function Me(): React.ReactElement {
             onPress={() => router.push('/report')}
             divider
             testID="me-report"
+          />
+          {/* TODO(copy): the Notebook, where `01 §5` puts it — between reports and achievements (P129). */}
+          <ListRow
+            icon="book"
+            label={t('notebook.title')}
+            detail={t('notebook.entryDetail')}
+            onPress={() => router.push('/notebook')}
+            divider
+            testID="me-notebook"
           />
           <ListRow
             icon="trophy"
