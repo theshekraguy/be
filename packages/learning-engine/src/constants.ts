@@ -133,12 +133,40 @@ export const C = {
     groupMissThreshold: 0.5,
   },
   notify: {
+    /** `03 NT-12`: non-transactional pushes per learner per LOCAL day, all categories together. */
     maxPushPerDay: 2,
     maxEmailPerWeek: 4,
+    /** `07 §10`: the reminder hour until a send-time model is trusted (none is in v0.1). */
     defaultHourLocal: 19,
     sendTimeMinSessions: 20,
+    /** `07 §10`: never 00:00–06:00 local, whatever the learner's own quiet hours (P117). */
     quietStart: 0,
     quietEnd: 6,
+    /** `03 NT-2`, `07 §10`: streak at risk is pinned to 20:30 local, in minutes past midnight. */
+    streakRiskMinuteLocal: 1230,
+    /** `03 NT-2`: only a streak at least this long is "at risk". */
+    streakRiskMinLength: 3,
+    /** `03 NT-4`: reviews due needs this many due cards… */
+    reviewsDueMin: 20,
+    /** …no review for this many days… */
+    reviewsIdleDays: 2,
+    /** …and at most this many reviews-due pushes in `reviewsWindowDays` ("max 2/week"). */
+    reviewsMaxPerWindow: 2,
+    reviewsWindowDays: 7,
+    /**
+     * P118: a scheduled push may go out up to this long after its slot, so a dispatcher
+     * tick that is late or skipped (a restart) still delivers it, once. TODO(spec).
+     */
+    slotWindowMinutes: 60,
+    /** P118: how far back the dispatcher looks for a tree stage-up — eight ticks' overlap. */
+    stageUpLookbackMinutes: 120,
+    /** `03 NT-1` asks for ≥ 25 rotating Bangla variants; v0.1 drafts this many. TODO(copy). */
+    practiceVariants: 3,
+    /**
+     * P118: a token's device with no recorded offset is taken to be in Dhaka (`20 §1`: the
+     * one market). Registering a token always records one, so this is a backstop.
+     */
+    fallbackTzOffsetMinutes: 360,
   },
   integrity: {
     voidAtSeverity: 8,

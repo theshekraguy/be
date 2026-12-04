@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Database } from '@boro/db';
-import { JOBS, JobsService, type Job, type Scheduler } from '../jobs.service.js';
+import { createFakePushSender } from '@boro/push';
+import { JOBS, JobsService, pushJob, type Job, type Scheduler } from '../jobs.service.js';
 
 const db = {} as Database;
 
@@ -33,6 +34,31 @@ describe('JobsService — 20 §5.1, 06 §13', () => {
     expect(scheduled[1]).toMatchObject({
       expression: '7 * * * *',
       options: { name: 'tree-wilt', timezone: 'Asia/Dhaka', noOverlap: true },
+    });
+  });
+
+  it('keeps partitions ahead daily at 01:00 UTC, and once on boot (06 §13, P119)', () => {
+    const job = JOBS.find((j) => j.name === 'partition-maintenance');
+    expect(job).toMatchObject({ cron: '0 1 * * *', timezone: 'UTC', runOnBoot: true });
+  });
+
+  it('runs a boot job once at start-up and the others only on schedule', async () => {
+    const boot = vi.fn(async () => 1);
+    const later = vi.fn(async () => 1);
+    const { scheduler } = fakeScheduler();
+    new JobsService(db, true, scheduler, [
+      { name: 'boot', cron: '* * * * *', timezone: 'UTC', run: boot, runOnBoot: true },
+      { name: 'later', cron: '* * * * *', timezone: 'UTC', run: later },
+    ]).onApplicationBootstrap();
+    await vi.waitFor(() => expect(boot).toHaveBeenCalledTimes(1));
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it('dispatches pushes every 15 minutes (T-055a)', () => {
+    expect(pushJob(createFakePushSender())).toMatchObject({
+      name: 'push-dispatch',
+      cron: '*/15 * * * *',
+      timezone: 'UTC',
     });
   });
 

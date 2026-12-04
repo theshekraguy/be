@@ -35,6 +35,16 @@ export {
 } from './seed/session.js';
 export { seedCheckpointUnit } from './seed/checkpoint.js';
 export { seedPearls } from './seed/wallet.js';
+export {
+  inspectDevicePush,
+  inspectPushSends,
+  listLearnerDevices,
+  seedPushDevice,
+  seedPushLearner,
+  seedPushSend,
+  seedTreeGrowth,
+} from './seed/push.js';
+export type { InspectedPushSend, PushLearnerSeed, SeededPushLearner } from './seed/push.js';
 export { seedSkillExplanation } from './seed/explanations.js';
 export { seedVocabCard, seedVocabPack } from './seed/vocab.js';
 export type { SeededVocabPack } from './seed/vocab.js';
@@ -295,6 +305,37 @@ export type {
   UserStatus,
 } from './queries/auth.js';
 export { getSettings, updateSettings } from './queries/settings.js';
+export {
+  clearDevicePushToken,
+  countRecentPushes,
+  ensureMonthlyPartitions,
+  findSessionDevice,
+  finishPush,
+  getNotificationSettings,
+  invalidatePushTokens,
+  listPushPrefs,
+  listPushTargets,
+  listReviewSummaries,
+  listTreeGrowth,
+  quietHoursFromRange,
+  quietHoursToRange,
+  recordPush,
+  setDevicePushToken,
+  updateNotificationSettings,
+} from './queries/notify.js';
+export type {
+  NewPush,
+  NotificationSettingsPatch,
+  NotificationSettingsRow,
+  PushCounts,
+  PushDecision,
+  PushDevice,
+  PushTarget,
+  RecordPushResult,
+  ReviewSummary,
+  StoredQuietHours,
+  TreeGrowthRow,
+} from './queries/notify.js';
 export { purchaseCosmetic, shopWallet } from './queries/shop.js';
 export type {
   CosmeticDebit,

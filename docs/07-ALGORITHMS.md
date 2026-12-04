@@ -1576,7 +1576,14 @@ export const C = {
     elapsedDivergenceRatio: 0.75, groupMissThreshold: 0.5,
   },
   notify: { maxPushPerDay: 2, maxEmailPerWeek: 4, defaultHourLocal: 19,
-            sendTimeMinSessions: 20, quietStart: 0, quietEnd: 6 },
+            sendTimeMinSessions: 20, quietStart: 0, quietEnd: 6,
+            // T-055a (24 §5 P118): NT-2 at 20:30 local for a streak ≥ 3; NT-4 at ≥ 20 due,
+            // 2 idle days, max 2 per 7 days; a slot may send up to 60 min late, once;
+            // stage-ups are looked for 120 min back; 3 drafted practice variants.
+            streakRiskMinuteLocal: 1230, streakRiskMinLength: 3,
+            reviewsDueMin: 20, reviewsIdleDays: 2, reviewsMaxPerWindow: 2, reviewsWindowDays: 7,
+            slotWindowMinutes: 60, stageUpLookbackMinutes: 120, practiceVariants: 3,
+            fallbackTzOffsetMinutes: 360 },
   integrity: { voidAtSeverity: 8, reviewAtSeverity: 4, fastResponsePctl: 0.15,
                similarityThreshold: 0.95 },
 } as const;

@@ -608,6 +608,32 @@ export const bn = {
   'report.notStarted': '{{skill}}, এখনো শুরু হয়নি',
   /** TODO(copy): the brief's line. */
   'report.focusNext': 'এরপর এটায় মন দাও: {{skill}}',
+
+  // ── push notifications (`03 NT-1`–`NT-5`, `05 §12`, T-055a) ──────────────────
+  // Rendered by the SERVER (a push is shown by the OS, not the app), from these keys
+  // only, in the learner's locale and numerals. Never a word from the learner's notes,
+  // journal or mistakes — a push can sit on a lock screen (I10, AQ37).
+  // TODO(copy): every line below is a draft for the founder to review.
+  /** `03 NT-1`. TODO(copy): `NT-1` asks for a pool of ≥ 25 rotating variants; 3 drafted. */
+  'notify.practice.title': 'আজকের পাঠ',
+  /** TODO(copy) */
+  'notify.practice.body.1': '5 মিনিট হাতে আছে? আজকের পাঠটা সেরে ফেলো।',
+  /** TODO(copy) */
+  'notify.practice.body.2': 'তোমার গাছ অপেক্ষা করছে — আজ একটা পাঠ হয়ে যাক?',
+  /** TODO(copy) */
+  'notify.practice.body.3': 'আজকের ইংরেজিটুকু এখনো বাকি। একটা পাঠেই হয়ে যাবে।',
+  /** `03 NT-2`: never shaming, never loss framing (I4). TODO(copy) */
+  'notify.streakRisk.title': '{{count}} দিনের স্ট্রিক',
+  /** `03 NT-2`'s own example line. TODO(copy) */
+  'notify.streakRisk.body': '5 মিনিট পেলে স্ট্রিক বাঁচে।',
+  /** `03 NT-4`. TODO(copy) */
+  'notify.reviewsDue.title': 'রিভিউয়ের সময়',
+  /** TODO(copy) */
+  'notify.reviewsDue.body': '{{count}}টা শব্দ রিভিউয়ের অপেক্ষায়। কয়েক মিনিটেই হয়ে যাবে।',
+  /** `03 NT-5`. TODO(copy): no stage names exist yet, so the stage is a number. */
+  'notify.treeStage.title': 'গাছ বড় হলো!',
+  /** TODO(copy) */
+  'notify.treeStage.body': 'তোমার {{species}} গাছ এখন ধাপ {{stage}}-এ পৌঁছেছে!',
 } as const;
 
 export type BnKey = keyof typeof bn;

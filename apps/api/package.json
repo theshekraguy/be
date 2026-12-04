@@ -17,8 +17,10 @@
   },
   "dependencies": {
     "@boro/db": "workspace:*",
+    "@boro/i18n": "workspace:*",
     "@boro/identity": "workspace:*",
     "@boro/learning-engine": "workspace:*",
+    "@boro/push": "workspace:*",
     "@boro/schemas": "workspace:*",
     "@fastify/helmet": "13.2.0",
     "@fastify/static": "10.1.10",

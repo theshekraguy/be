@@ -1,5 +1,7 @@
 import { Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
-import { refreshExerciseQuality, type Database } from '@boro/db';
+import { ensureMonthlyPartitions, refreshExerciseQuality, type Database } from '@boro/db';
+import type { PushSender } from '@boro/push';
+import { dispatchPushes } from './pushDispatch.js';
 import { refreshTreeVigour } from './treeWilt.js';
 
 /**
@@ -24,6 +26,8 @@ export interface Job {
   readonly cron: string;
   readonly timezone: string;
   readonly run: (db: Database) => Promise<number>;
+  /** Also run once when the API starts (cron enabled), not only on the schedule. */
+  readonly runOnBoot?: boolean;
 }
 
 /** `06 §13`. Bangladesh is the one market in v0.1, so jobs run on Dhaka time (`20 §1`). */
@@ -45,7 +49,32 @@ export const JOBS: readonly Job[] = [
     timezone: 'Asia/Dhaka',
     run: (db) => refreshTreeVigour(db, Date.now()),
   },
+  {
+    // `06 §13`, create half only (P119): a partitioned table with no partition for today
+    // rejects every insert, and `push-dispatch` writes `notification_sends`. Also on boot,
+    // so a fresh deploy never waits for 01:00 UTC to be able to record a push.
+    name: 'partition-maintenance',
+    cron: '0 1 * * *',
+    timezone: 'UTC',
+    run: (db) => ensureMonthlyPartitions(db, new Date()),
+    runOnBoot: true,
+  },
 ];
+
+/**
+ * `push-dispatch` (T-055a, P118): every 15 minutes, so a slot at a quarter-hour offset
+ * (+05:45 Kathmandu, 20:30 anywhere) is met on time; `slotWindowMinutes` lets a late or
+ * missed tick still send, once. Built per sender, because delivery is an adapter.
+ * TODO(spec): the cadence is a delegated default.
+ */
+export function pushJob(sender: PushSender): Job {
+  return {
+    name: 'push-dispatch',
+    cron: '*/15 * * * *',
+    timezone: 'UTC',
+    run: (db) => dispatchPushes(db, sender, Date.now()),
+  };
+}
 
 export class JobsService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger('jobs');
@@ -73,6 +102,10 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
         }),
       );
       this.logger.log(`scheduled ${job.name} (${job.cron} ${job.timezone})`);
+    }
+    for (const job of this.jobs) {
+      // Not awaited: boot must not wait on a job, and `runJob` never throws.
+      if (job.runOnBoot === true) void this.runJob(job);
     }
   }
 
