@@ -10,7 +10,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
  *   0 contracts  tokens, schemas
  *   1 domain     learning-engine                 (PURE — extra rules below)
  *   2 use cases  api services, mobile offline mirror
- *   3 adapters   db, api-client, analytics, speech, config, identity
+ *   3 adapters   db, api-client, analytics, speech, config, identity, push
  *   4 delivery   api controllers, mobile screens, ui, admin
  */
 const RINGS = {
@@ -62,6 +62,7 @@ export default tseslint.config(
         { type: 'adapter', pattern: 'packages/api-client/**' },
         { type: 'adapter', pattern: 'packages/analytics/**' },
         { type: 'adapter', pattern: 'packages/identity/**' },
+        { type: 'adapter', pattern: 'packages/push/**' },
         { type: 'adapter', pattern: 'packages/speech/**' },
         { type: 'adapter', pattern: 'packages/config/**' },
         { type: 'adapter', pattern: 'packages/content-kit/**' },

@@ -93,12 +93,29 @@ export const EnvSchema = z.object({
     .default('true')
     .transform((v) => v !== 'false'),
 
+  /**
+   * T-055a, P117: how pushes are delivered. `expo` sends through the Expo push service;
+   * `off` does not schedule the push dispatcher at all. Unset: `expo` in production,
+   * `off` everywhere else, so a developer's API never pushes to a real phone by accident.
+   */
+  PUSH_DELIVERY: z.enum(['expo', 'off']).optional(),
+  /**
+   * Only if "enhanced push security" is turned on in the Expo project. Optional: Expo
+   * sends without one by default. Never commit it.
+   */
+  EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
+
   /** `05 §11`: PostHog is optional, and the API must boot without it. */
   POSTHOG_KEY: z.string().optional(),
   POSTHOG_HOST: z.url().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
+
+/** `PUSH_DELIVERY`, with its environment-dependent default resolved. */
+export function pushDelivery(env: Pick<Env, 'PUSH_DELIVERY' | 'NODE_ENV'>): 'expo' | 'off' {
+  return env.PUSH_DELIVERY ?? (env.NODE_ENV === 'production' ? 'expo' : 'off');
+}
 
 export function loadEnv(source: NodeJS.ProcessEnv): Env {
   const parsed = EnvSchema.safeParse(source);

@@ -345,3 +345,32 @@ export type {
 // billing
 export { ENTITLEMENTS, ENTITLEMENT_GRACE_MS, entitlementsFor } from './billing/entitlements.js';
 export type { EntitlementDecision, EntitlementValues, PaidPeriod } from './billing/entitlements.js';
+
+// notifications (`03 NT-*`, `05 §12`, T-055)
+export {
+  DEFAULT_PUSH_PREFS,
+  HARD_QUIET_HOURS,
+  NOTIFY_CATEGORIES,
+  categoryCap,
+  gatePush,
+  isQuietTime,
+  isTransactional,
+  minuteOfDay,
+  pushPrefsWithDefaults,
+  reviewsDue,
+  slotCandidates,
+  slotDay,
+  stageUpCandidates,
+} from './notify/notify.js';
+export type {
+  GateDecision,
+  GateInput,
+  NotifyCategory,
+  PushCandidate,
+  PushTemplate,
+  QuietHours,
+  SendCategory,
+  SlotState,
+  SuppressReason,
+  TreeGrowth,
+} from './notify/notify.js';

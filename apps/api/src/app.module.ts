@@ -58,7 +58,11 @@ import { AdminLearnersController } from './modules/admin/admin-learners.controll
 import { AdminQualityController } from './modules/admin/admin-quality.controller.js';
 import { AdminWordsController } from './modules/admin/admin-words.controller.js';
 import cron from 'node-cron';
-import { JobsService } from './modules/jobs/jobs.service.js';
+import { JOBS, JobsService, pushJob } from './modules/jobs/jobs.service.js';
+import { createExpoPushSender } from '@boro/push';
+import { NotifyController } from './modules/notify/notify.controller.js';
+import { NotifyService } from './modules/notify/notify.service.js';
+import { NOTIFY_SERVICE } from './modules/notify/notify.tokens.js';
 import { AdminGuard } from './modules/admin/admin.guard.js';
 import { AdminService } from './modules/admin/admin.service.js';
 import { ADMIN_SERVICE } from './modules/admin/admin.tokens.js';
@@ -66,7 +70,7 @@ import { createTokenIssuer } from './modules/auth/tokens.js';
 import { MemoryIdempotencyStore } from './common/interceptors/memory-idempotency.store.js';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor.js';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import type { Env } from './config/env.js';
+import { pushDelivery, type Env } from './config/env.js';
 
 export const DATABASE = Symbol('BORO_DATABASE');
 export const ENV = Symbol('BORO_ENV');
@@ -109,13 +113,39 @@ export class AppModule {
         AdminQualityController,
         AdminWordsController,
         PlacementController,
+        NotifyController,
       ],
       providers: [
         { provide: ENV, useValue: env },
         {
           // `20 §5.1`: background jobs in-process, off when ENABLE_CRON=false.
           provide: JobsService,
-          useFactory: (db: Database): JobsService => new JobsService(db, env.ENABLE_CRON, cron),
+          useFactory: (db: Database): JobsService =>
+            new JobsService(db, env.ENABLE_CRON, cron, [
+              ...JOBS,
+              // T-055a: delivery is an adapter (`05 §13`); `off` schedules no dispatcher.
+              ...(pushDelivery(env) === 'expo'
+                ? [
+                    pushJob(
+                      createExpoPushSender({
+                        fetch: (url, init) => fetch(url, init),
+                        ...(env.EXPO_ACCESS_TOKEN !== undefined
+                          ? { accessToken: env.EXPO_ACCESS_TOKEN }
+                          : {}),
+                      }),
+                    ),
+                  ]
+                : []),
+            ]),
+          inject: [DATABASE],
+        },
+        {
+          provide: NOTIFY_SERVICE,
+          useFactory: (db: Database): NotifyService =>
+            new NotifyService(
+              db,
+              systemClock(() => Date.now()),
+            ),
           inject: [DATABASE],
         },
         {

@@ -554,4 +554,26 @@ export const en: Record<BnKey, string> = {
   'report.notStarted': '{{skill}}, not started',
   /** TODO(copy): the brief's line. */
   'report.focusNext': 'Focus next on: {{skill}}',
+
+  // ── push notifications (`03 NT-1`–`NT-5`, T-055a). TODO(copy): drafts ──────────
+  /** TODO(copy) */
+  'notify.practice.title': "Today's lesson",
+  /** TODO(copy) */
+  'notify.practice.body.1': "Got 5 minutes? Finish today's lesson.",
+  /** TODO(copy) */
+  'notify.practice.body.2': 'Your tree is waiting. One lesson today?',
+  /** TODO(copy) */
+  'notify.practice.body.3': "Today's English is still to do. One lesson is enough.",
+  /** TODO(copy) */
+  'notify.streakRisk.title': '{{count}}-day streak',
+  /** TODO(copy) */
+  'notify.streakRisk.body': 'Five minutes keeps your streak going.',
+  /** TODO(copy) */
+  'notify.reviewsDue.title': 'Time to review',
+  /** TODO(copy) */
+  'notify.reviewsDue.body': '{{count}} words are ready to review. It takes a few minutes.',
+  /** TODO(copy) */
+  'notify.treeStage.title': 'Your tree grew!',
+  /** TODO(copy) */
+  'notify.treeStage.body': 'Your {{species}} tree reached stage {{stage}}!',
 };
