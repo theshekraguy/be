@@ -1,0 +1,170 @@
+# Forbidden-term list for 08-validate (`21 §9`, CSQ12). DRAFT — founder to approve.
+#
+# How it is matched (tools/content/src/validate.ts):
+#   - every English and Bangla string of a word record is scanned: lemma, glosses,
+#     examples, mnemonics, explanations — not only mnemonics;
+#   - English terms match as whole words, case-insensitive;
+#   - Bangla terms match as SUBSTRINGS (Bangla has no reliable word boundary).
+#
+# What that means when you add a term:
+#   - A hit fails the word. Treat it as a review flag: fix the content, or (rarely)
+#     remove the term here and say why in the PR.
+#   - Keep Bangla terms long and specific. A short Bangla term matches inside
+#     innocent words (e.g. "মদ" is inside "আমদানি", import), so short roots are
+#     deliberately left out.
+#   - Neutral religious and festival words (Eid, Puja, mosque, temple, Ramadan…) are
+#     NOT here: `03-eid-festivals` teaches them. `21 §6` keeps religion out of
+#     mnemonics; a human reviewer enforces that, not this list (I6).
+#   - Ordinary words that are only sometimes insulting ("fat", "black", "মোটা",
+#     "কালো") are NOT here for the same reason; body-shaming is a review check.
+#   - Gender stereotypes cannot be caught by a word list; review catches them.
+#
+# Categories follow `21 §6` "never about" and `09 §4.3`'s mnemonic exclusions.
+
+# ── Vulgarity and insults (English) ──────────────────────────────────────────
+fuck
+fucking
+shit
+bitch
+bastard
+asshole
+dick
+cunt
+whore
+slut
+motherfucker
+bullshit
+damn
+crap
+idiot
+stupid
+moron
+retard
+retarded
+
+# ── Vulgarity and insults (Bangla) — the Bangla reviewer should extend this ─────
+শালা
+শালী
+হারামজাদা
+হারামি
+কুত্তার বাচ্চা
+শুয়োরের বাচ্চা
+বেশ্যা
+মাগী
+খানকি
+চুদ
+বাল ছাল
+গাধার বাচ্চা
+
+# ── Slurs about a religion, caste, community or region ───────────────────────
+# Slurs only. The neutral names of faiths, castes and places are not banned.
+মালাউন
+নেড়ে
+ম্লেচ্ছ
+চাঁড়াল
+কাফের
+বিহারী মাউরা
+মাউরা
+nigger
+nigga
+paki
+kafir
+infidel
+
+# ── Body-shaming insults ──────────────────────────────────────────────────────
+fatso
+ugly
+কালা মাইয়া
+বাইট্টা
+টাকলু
+লেংড়া
+কানা কুত্তা
+
+# ── Politics (parties, leaders, slogans) ─────────────────────────────────────
+Awami League
+BNP
+Jamaat
+Jamaat-e-Islami
+Jatiya Party
+Sheikh Hasina
+Khaleda Zia
+Tarique Rahman
+Hasina
+আওয়ামী লীগ
+বিএনপি
+জামায়াত
+জাতীয় পার্টি
+শেখ হাসিনা
+খালেদা জিয়া
+তারেক রহমান
+জয় বাংলা
+বাংলাদেশ জিন্দাবাদ
+hartal
+হরতাল
+
+# ── Alcohol ──────────────────────────────────────────────────────────────────
+alcohol
+beer
+whisky
+whiskey
+vodka
+wine
+drunk
+মাতাল
+মদ্যপান
+মদ খাওয়া
+বিয়ার
+হুইস্কি
+
+# ── Drugs ────────────────────────────────────────────────────────────────────
+yaba
+heroin
+cocaine
+ganja
+marijuana
+# "weed" is NOT here: 04-village-farming teaches it (the garden sense).
+phensedyl
+meth
+ইয়াবা
+হেরোইন
+গাঁজা
+ফেনসিডিল
+নেশাখোর
+
+# ── Sex and dating ───────────────────────────────────────────────────────────
+sex
+sexy
+porn
+nude
+naked
+hookup
+dating
+boyfriend
+girlfriend
+প্রেমিকা
+প্রেমিক
+সেক্স
+নগ্ন
+পর্ন
+
+# ── Violence and self-harm ───────────────────────────────────────────────────
+kill
+murder
+rape
+suicide
+terrorist
+bomb
+gun
+stab
+খুন
+ধর্ষণ
+আত্মহত্যা
+সন্ত্রাসী
+বোমা
+জবাই
+
+# ── Gambling ─────────────────────────────────────────────────────────────────
+gambling
+casino
+betting
+জুয়া

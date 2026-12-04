@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { FlatList, TextInput, View, type ListRenderItem } from 'react-native';
-import { useRouter } from 'expo-router';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { layout, radius, textStyle, typography } from '@boro/tokens';
 import {
   Box,
@@ -24,17 +24,20 @@ import { apiConfig } from '../../src/api/config';
 import {
   captureMyWord,
   getMyWords,
+  getMyWordsDeck,
   lookupMyWords,
   newIdempotencyKey,
   removeMyWord,
 } from '../../src/api/client';
-import { learnerCopy } from '../../src/copy';
+import { learnerCopy, learnerDate } from '../../src/copy';
+import { deckHasWork, deckNextReview } from '../../src/vocab/deck';
 import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
 import { sectionPending, sectionView } from '../../src/home/state';
 import { isNetworkFailure } from '../../src/net/connectivity';
 import { queueOffline } from '../../src/offline/outboxSync';
 import { reviewErrorKey } from '../../src/review/session';
 import {
+  MY_WORDS_DECK_SUMMARY_KEY,
   MY_WORDS_LIST_KEY,
   canStudy,
   captureNote,
@@ -128,6 +131,7 @@ export default function MyWordsScreen(): React.ReactElement {
           hadGloss: (myWord.word?.glossBn ?? null) !== null,
         });
         void queryClient.invalidateQueries({ queryKey: MY_WORDS_LIST_KEY });
+        void queryClient.invalidateQueries({ queryKey: MY_WORDS_DECK_SUMMARY_KEY });
       }
     },
     onError: (err) => setNote(t(reviewErrorKey(err))),
@@ -139,10 +143,35 @@ export default function MyWordsScreen(): React.ReactElement {
 
   const remove = useMutation({
     mutationFn: (id: string) => removeMyWord(apiConfig(), id, newIdempotencyKey()),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: MY_WORDS_LIST_KEY }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: MY_WORDS_LIST_KEY });
+      void queryClient.invalidateQueries({ queryKey: MY_WORDS_DECK_SUMMARY_KEY });
+    },
     onError: (err) => setNote(t(reviewErrorKey(err))),
   });
   const { mutate: removeWord } = remove;
+
+  // P130: Practise appears only when the deck has something to play now. Until the
+  // deck answers (or if it fails) the button stays, so a slow network hides nothing.
+  const studyable = canStudy(rows);
+  const deckSummary = useQuery({
+    queryKey: MY_WORDS_DECK_SUMMARY_KEY,
+    queryFn: () => getMyWordsDeck(apiConfig()),
+    enabled: studyable,
+  });
+  const { refetch: refetchDeckSummary } = deckSummary;
+  // Back from a deck session the words' schedule has moved.
+  useFocusEffect(
+    useCallback(() => {
+      if (studyable) void refetchDeckSummary();
+    }, [studyable, refetchDeckSummary]),
+  );
+  const showPractise =
+    studyable && (deckSummary.data === undefined || deckHasWork(deckSummary.data));
+  const next =
+    studyable && deckSummary.data !== undefined && !showPractise
+      ? deckNextReview(deckSummary.data.nextDueAt, new Date())
+      : null;
 
   const onAdd = useCallback(async () => {
     const input = readCaptureInput(text);
@@ -200,7 +229,7 @@ export default function MyWordsScreen(): React.ReactElement {
       {picker !== null && picker.length > 0 ? (
         <PickerCard picks={picker} onPick={onPick} onDone={() => setPicker(null)} />
       ) : null}
-      {canStudy(rows) ? (
+      {showPractise ? (
         <Button
           variant="slab"
           size="lg"
@@ -208,6 +237,15 @@ export default function MyWordsScreen(): React.ReactElement {
           onPress={() => router.push('/my-words/deck')}
           testID="my-words-study"
         />
+      ) : next !== null ? (
+        <Stack gap={1} testID="my-words-scheduled">
+          <Text token="body-l">{t('vocab.deck.scheduled')}</Text>
+          <Text token="body-m" color="text/secondary">
+            {next.kind === 'today'
+              ? t('vocab.deck.nextReviewToday')
+              : t('vocab.deck.nextReviewOn', { date: learnerDate(copy, next.day) })}
+          </Text>
+        </Stack>
       ) : null}
     </Stack>
   );

@@ -41,3 +41,17 @@ export function planVocabDeck<D extends DueCard, N>(input: VocabDeckInput<D, N>)
   const take = Math.min(room, Math.max(0, Math.floor(input.newAllowedToday)));
   return { due, newWords: input.newWords.slice(0, take), dueTotal: queue.dueTotal };
 }
+
+/**
+ * When the next card among a deck's words falls due, for a deck with nothing to
+ * study now: the earliest due time strictly after `now`, or null when no card is
+ * waiting (P130). A card already due is the deck's business, not this answer's.
+ */
+export function nextDeckReviewAt(dueAts: readonly number[], now: number): number | null {
+  let next: number | null = null;
+  for (const at of dueAts) {
+    if (!Number.isFinite(at) || at <= now) continue;
+    if (next === null || at < next) next = at;
+  }
+  return next;
+}

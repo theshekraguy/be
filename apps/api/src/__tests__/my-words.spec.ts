@@ -411,6 +411,9 @@ describeDb('T-046 · My Words', () => {
       (await app.inject({ method: 'GET', url: '/v1/my-words/deck', headers: auth(token) })).json(),
     );
     expect(next.items).toEqual([]);
+    // Nothing to practise now, so the deck says when the new card comes back (P130).
+    expect(next.nextDueAt).not.toBeNull();
+    expect(Date.parse(next.nextDueAt as string)).toBeGreaterThan(Date.now() - 1000);
     const listed = MyWordListResponse.parse((await list(token)).json());
     expect(listed.data.find((d) => d.word?.wordId === w.wordIds[0])?.word?.status).toBe('learning');
   });

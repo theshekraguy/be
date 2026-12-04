@@ -4,7 +4,9 @@ import type { VocabDeckItem } from '@boro/schemas';
 import {
   EMPTY_TALLY,
   deckEmptyKey,
+  deckHasWork,
   deckItemKey,
+  deckNextReview,
   deckProgress,
   firstStep,
   nextTally,
@@ -106,14 +108,59 @@ describe('an empty deck', () => {
   const bn = createTranslator('bn', true);
 
   it('says the day is spent when new words wait behind the allowance', () => {
-    expect(deckEmptyKey({ newAvailable: 3, newCardsAllowedToday: 0 })).toBe(
+    expect(deckEmptyKey({ newAvailable: 3, newCardsAllowedToday: 0, nextDueAt: null })).toBe(
       'vocab.deck.limitReached',
     );
-    expect(bn.t(deckEmptyKey({ newAvailable: 3, newCardsAllowedToday: 0 }))).not.toBe('');
+    expect(
+      bn.t(deckEmptyKey({ newAvailable: 3, newCardsAllowedToday: 0, nextDueAt: null })),
+    ).not.toBe('');
   });
 
   it('says there is nothing to study otherwise', () => {
-    expect(deckEmptyKey({ newAvailable: 0, newCardsAllowedToday: 0 })).toBe('vocab.deck.empty');
-    expect(deckEmptyKey({ newAvailable: 0, newCardsAllowedToday: 5 })).toBe('vocab.deck.empty');
+    expect(deckEmptyKey({ newAvailable: 0, newCardsAllowedToday: 0, nextDueAt: null })).toBe(
+      'vocab.deck.empty',
+    );
+    expect(deckEmptyKey({ newAvailable: 0, newCardsAllowedToday: 5, nextDueAt: null })).toBe(
+      'vocab.deck.empty',
+    );
+  });
+
+  it('says the words are already scheduled when a card is waiting (P130)', () => {
+    const at = '2026-12-07T05:00:00.000Z';
+    expect(deckEmptyKey({ newAvailable: 0, newCardsAllowedToday: 5, nextDueAt: at })).toBe(
+      'vocab.deck.scheduled',
+    );
+    // The spent allowance still wins: new words are what the learner is waiting for.
+    expect(deckEmptyKey({ newAvailable: 2, newCardsAllowedToday: 0, nextDueAt: at })).toBe(
+      'vocab.deck.limitReached',
+    );
+    expect(bn.t('vocab.deck.scheduled')).not.toBe('');
+  });
+});
+
+describe('deckNextReview', () => {
+  const now = new Date(2026, 11, 5, 10, 0);
+
+  it('is later today on the device day, a calendar day otherwise', () => {
+    expect(deckNextReview(new Date(2026, 11, 5, 23, 40).toISOString(), now)).toEqual({
+      kind: 'today',
+    });
+    expect(deckNextReview(new Date(2026, 11, 7, 1, 5).toISOString(), now)).toEqual({
+      kind: 'day',
+      day: '2026-12-07',
+    });
+  });
+
+  it('is null with nothing waiting or an unreadable time', () => {
+    expect(deckNextReview(null, now)).toBeNull();
+    expect(deckNextReview('not a date', now)).toBeNull();
+  });
+});
+
+describe('deckHasWork', () => {
+  it('is true only with an item this app can play', () => {
+    expect(deckHasWork({ items: [] })).toBe(false);
+    expect(deckHasWork({ items: [fresh()] })).toBe(true);
+    expect(deckHasWork({ items: [review()] })).toBe(true);
   });
 });

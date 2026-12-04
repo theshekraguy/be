@@ -101,6 +101,12 @@ export const bn = {
   'vocab.deck.empty': 'এই প্যাকে আজ অনুশীলনের কিছু নেই। কাল আবার এসো',
   /** TODO(copy): new words are left, but today's allowance (`07 §2.3`) is spent. */
   'vocab.deck.limitReached': 'আজকের নতুন শব্দ শেখা শেষ। কাল আরও শিখবে',
+  /** TODO(copy): every word here is already scheduled (P130). */
+  'vocab.deck.scheduled': 'এই শব্দগুলো তুমি এখন শিখছ',
+  /** TODO(copy) */
+  'vocab.deck.nextReviewToday': 'পরের রিভিউ আজই, একটু পরে',
+  /** TODO(copy) */
+  'vocab.deck.nextReviewOn': 'পরের রিভিউ: {{date}}',
   /** TODO(copy) */
   'vocab.deck.backToPack': 'প্যাকে ফিরে যাও',
 

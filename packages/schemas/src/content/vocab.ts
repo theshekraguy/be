@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Band, Cefr, LocalisedText, Uuid } from '../common/primitives.js';
+import { Band, Cefr, IsoDateTime, LocalisedText, Uuid } from '../common/primitives.js';
 import { SrsCard } from '../learn/review.js';
 import { Exercise } from './exercise.js';
 
@@ -141,5 +141,10 @@ export const VocabDeckResponse = z.object({
   newAvailable: z.number().int().min(0),
   /** `07 §2.3`: what is left of today's new-card allowance, across the whole app. */
   newCardsAllowedToday: z.number().int().min(0),
+  /**
+   * When the next card on these words falls due, if none is due now (P130): what a
+   * deck with nothing to study tells the learner. Null when no card is waiting.
+   */
+  nextDueAt: IsoDateTime.nullable(),
 });
 export type VocabDeckResponse = z.infer<typeof VocabDeckResponse>;

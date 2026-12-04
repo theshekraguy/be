@@ -94,6 +94,9 @@ export const en: Record<BnKey, string> = {
   'vocab.deck.empty': 'Nothing to study in this pack today. Come back tomorrow',
   /** TODO(copy): new words are left, but today's allowance (`07 §2.3`) is spent. */
   'vocab.deck.limitReached': "That's all the new words for today. More tomorrow",
+  'vocab.deck.scheduled': "You're already learning these words",
+  'vocab.deck.nextReviewToday': 'Next review: later today',
+  'vocab.deck.nextReviewOn': 'Next review: {{date}}',
   /** TODO(copy) */
   'vocab.deck.backToPack': 'Back to the pack',
 

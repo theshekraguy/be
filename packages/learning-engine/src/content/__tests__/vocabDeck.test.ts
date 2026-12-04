@@ -4,7 +4,7 @@ import { C } from '../../constants.js';
 import { newCard } from '../../srs/fsrs.js';
 import type { DueCard } from '../../srs/load.js';
 import type { Card } from '../../srs/types.js';
-import { planVocabDeck } from '../vocabDeck.js';
+import { nextDeckReviewAt, planVocabDeck } from '../vocabDeck.js';
 
 const T0 = Date.parse('2026-06-15T12:00:00Z');
 const DAY = 86_400_000;
@@ -120,6 +120,30 @@ describe('planVocabDeck properties', () => {
         if (deck.newWords.length > 0) {
           expect(deck.due).toHaveLength(Math.min(dueCount, LIMIT));
         }
+      }),
+    );
+  });
+});
+
+describe('nextDeckReviewAt', () => {
+  it('is the earliest due time still in the future', () => {
+    expect(nextDeckReviewAt([T0 + 3 * DAY, T0 - DAY, T0 + DAY, T0], T0)).toBe(T0 + DAY);
+  });
+
+  it('is null with no card waiting', () => {
+    expect(nextDeckReviewAt([], T0)).toBeNull();
+    expect(nextDeckReviewAt([T0 - DAY, T0], T0)).toBeNull();
+    expect(nextDeckReviewAt([Number.NaN], T0)).toBeNull();
+  });
+
+  it('is after now and no later than any future due time', () => {
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: -30, max: 30 })), (offsets) => {
+        const dueAts = offsets.map((d) => T0 + d * DAY);
+        const next = nextDeckReviewAt(dueAts, T0);
+        const future = dueAts.filter((at) => at > T0);
+        if (future.length === 0) return next === null;
+        return next !== null && next > T0 && future.every((at) => next <= at);
       }),
     );
   });

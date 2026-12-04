@@ -18,6 +18,11 @@ import { STATUS_COLORS, packStatusKey } from '../vocab/view';
 
 export const MY_WORDS_LIST_KEY = ['my-words', 'list'] as const;
 export const MY_WORDS_DECK_KEY = ['my-words', 'deck'] as const;
+/**
+ * The list screen's look at the deck — whether Practise has anything to open (P130).
+ * Its own key, so refreshing it never restarts a deck session in progress.
+ */
+export const MY_WORDS_DECK_SUMMARY_KEY = ['my-words', 'deck-summary'] as const;
 
 /** What the add field holds: one word, a sentence to pick from, or nothing usable. */
 export function readCaptureInput(raw: string): CaptureInput {
