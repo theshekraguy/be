@@ -1,7 +1,8 @@
 /**
  * "Download for offline" on a unit banner (`03 PA-6`, T-031c, P102). The size is
- * shown in a sheet before anything is downloaded; a stored unit says so and can be
- * pinned, so the idle prune leaves it alone.
+ * shown in a sheet before anything is downloaded. A stored unit says so and can be
+ * removed to free the space; one left unopened for 30 days is pruned anyway (P97,
+ * P109).
  *
  * The device's packs are one query for the whole path, so the banners read a shared
  * list rather than each opening SQLite.
@@ -15,7 +16,7 @@ import {
   fetchPackManifest,
   listStoredPacks,
   pruneIdlePacks,
-  setPackPinned,
+  removeUnitPack,
 } from './packs';
 import { isNetworkFailure } from '../net/connectivity';
 import { packSizeLabel } from './size';
@@ -50,19 +51,11 @@ export function UnitPackControl({
   heading,
 }: UnitPackControlProps): React.ReactElement | null {
   const { t } = useLocale();
-  const queryClient = useQueryClient();
   const packs = useStoredPacks();
   const [asking, setAsking] = useState(false);
 
   const stored = packs.data?.find((p) => p.unitId === unitId) ?? null;
 
-  const pin = useMutation({
-    mutationFn: (pinned: boolean) => setPackPinned(unitId, pinned),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: STORED_PACKS_QUERY_KEY }),
-  });
-  const togglePin = useCallback(() => {
-    if (stored !== null) pin.mutate(!stored.pinned);
-  }, [pin, stored]);
   const open = useCallback(() => setAsking(true), []);
   const close = useCallback(() => setAsking(false), []);
 
@@ -80,13 +73,20 @@ export function UnitPackControl({
           </Text>
         </HStack>
         <Button
-          label={stored.pinned ? t('offline.kept') : t('offline.keep')}
+          label={t('offline.remove')}
           variant="plain"
           size="sm"
-          onPress={togglePin}
-          disabled={pin.isPending}
-          testID={`unit-pack-pin-${unitId}`}
+          onPress={open}
+          testID={`unit-pack-remove-${unitId}`}
         />
+        {asking ? (
+          <RemoveSheet
+            unitId={unitId}
+            heading={heading}
+            sizeBytes={stored.sizeBytes}
+            onClose={close}
+          />
+        ) : null}
       </HStack>
     );
   }
@@ -165,6 +165,63 @@ function DownloadSheet({
             disabled={size === null}
             loading={download.isPending}
             testID="unit-pack-confirm"
+          />
+          <Button label={t('offline.cancel')} variant="plain" onPress={onClose} />
+        </Stack>
+      </Stack>
+    </BottomSheet>
+  );
+}
+
+/**
+ * "Remove {{unit}} from this phone?": the size it frees, and that the lessons still
+ * work online. Laid out like the download sheet above, so the two read as a pair.
+ */
+function RemoveSheet({
+  unitId,
+  heading,
+  sizeBytes,
+  onClose,
+}: UnitPackControlProps & {
+  readonly sizeBytes: number;
+  readonly onClose: () => void;
+}): React.ReactElement {
+  const { t } = useLocale();
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => removeUnitPack(unitId),
+    onSuccess: async () => {
+      // The sheet closes with the stored row gone, so the banner goes back to "download".
+      onClose();
+      await queryClient.invalidateQueries({ queryKey: STORED_PACKS_QUERY_KEY });
+    },
+  });
+  const confirm = useCallback(() => remove.mutate(), [remove]);
+  const size = packSizeLabel(sizeBytes);
+
+  return (
+    <BottomSheet
+      visible
+      onClose={onClose}
+      accessibilityLabel={t('offline.remove')}
+      testID="unit-pack-remove-sheet"
+    >
+      <Stack gap={4}>
+        <Text token="title-m" accessibilityRole="header">
+          {t('offline.removeTitle', { unit: heading })}
+        </Text>
+        <Text token="body-m">{t('offline.removeBody', { size: t(size.key, { n: size.n }) })}</Text>
+        {remove.isError ? (
+          <Text token="body-m" color="danger/text">
+            {t('offline.removeFailed')}
+          </Text>
+        ) : null}
+        <Stack gap={2}>
+          <Button
+            label={t('offline.removeConfirm')}
+            onPress={confirm}
+            loading={remove.isPending}
+            testID="unit-pack-remove-confirm"
           />
           <Button label={t('offline.cancel')} variant="plain" onPress={onClose} />
         </Stack>

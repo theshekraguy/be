@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import { canonicalJson, type PackLessonRow, type UnitPackRows } from '@boro/db';
 import { LessonPackContent, type LocalisedText } from '@boro/schemas';
+import { answerLengthOf, withGapLength } from '../learn/gapLength.js';
 
 export interface BuiltPack {
   readonly packId: string;
@@ -68,7 +69,10 @@ function toLesson(row: PackLessonRow, title: LocalisedText | null): unknown {
       itemId: e.id,
       ordinal: e.ordinal,
       // The learner's copy of the exercise, built exactly as a session's queue item is.
-      exercise: { ...(e.payload as Record<string, unknown>), id: e.id, type: e.type },
+      exercise: withGapLength(
+        { ...(e.payload as Record<string, unknown>), id: e.id, type: e.type },
+        answerLengthOf(e.answerKey),
+      ),
       answerKey: e.answerKey,
       wordId: e.wordId,
       senseId: e.senseId,

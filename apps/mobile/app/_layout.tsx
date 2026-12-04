@@ -30,10 +30,12 @@ import { apiConfig } from '../src/api/config';
 import { getSettings } from '../src/api/client';
 import { playClip, stopClip } from '../src/platform/audio';
 import { playFeedback, playSfx, setSfxEnabled } from '../src/platform/sfx';
+import { setHapticsEnabled } from '../src/platform/haptics';
 import { analytics, setAnalyticsContext, startAnalyticsSession } from '../src/analytics/analytics';
 import {
   androidApiLevel,
   deviceInfo,
+  hapticsChoice,
   liteChoice,
   soundEffectsChoice,
   themeChoice,
@@ -138,6 +140,11 @@ function ThemedApp(): React.ReactElement {
   useEffect(() => {
     setSfxEnabled(soundEffects);
   }, [soundEffects]);
+
+  const hapticsOn = hapticsChoice(settings.data);
+  useEffect(() => {
+    setHapticsEnabled(hapticsOn);
+  }, [hapticsOn]);
 
   return (
     <ThemeProvider

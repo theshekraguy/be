@@ -280,8 +280,12 @@ export const en: Record<BnKey, string> = {
   // TODO(spec): PA-6 names the size-before-download step, not its words (P102).
   'offline.download': 'Download for offline',
   'offline.available': 'Available offline',
-  'offline.keep': 'Keep on this phone',
-  'offline.kept': 'Kept on this phone',
+  // TODO(spec): the remove-download words are not in the docs (P109).
+  'offline.remove': 'Remove download',
+  'offline.removeTitle': 'Remove {{unit}} from this phone?',
+  'offline.removeBody': 'Frees {{size}}. With internet, the lessons work just as before.',
+  'offline.removeConfirm': 'Remove',
+  'offline.removeFailed': "Couldn't remove it. Try again.",
   'offline.sheetTitle': 'Download {{unit}}?',
   'offline.sheetBody': '{{size}}. The lessons in this unit will work without internet.',
   'offline.confirm': 'Download',
@@ -293,6 +297,8 @@ export const en: Record<BnKey, string> = {
   // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
   'lesson.offlineDoneTitle': 'Lesson done — saved on this phone',
   'lesson.offlineDoneBody': "Your XP and progress will be added when you're back online.",
+  // TODO(spec): the spoken suffix for a provisional number is not in the docs (P108).
+  'sync.provisional': '{{label}}, not synced yet',
 
   // ── ranks ───────────────────────────────────────────────────────────────────
   'rank.jatka': 'Jatka',

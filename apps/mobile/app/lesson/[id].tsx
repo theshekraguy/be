@@ -60,6 +60,7 @@ import {
   type SolvedAttempt,
 } from '../../src/exercise/answer';
 import { isServerGraded } from '../../src/exercise/types';
+import { useGradeCue } from '../../src/exercise/useGradeCue';
 import {
   ExplainButton,
   LessonExplainSheet,
@@ -78,6 +79,7 @@ import {
   checkpointView,
   feedbackKey,
   heartRowCount,
+  leaveFinishedLesson,
   nextStep,
   type CheckpointView,
 } from '../../src/lesson/results';
@@ -199,6 +201,7 @@ export default function LessonScreen(): React.ReactElement {
     data: graded,
     error: answerErr,
   } = answer;
+  useGradeCue(graded);
 
   // `null` is an offline completion: queued, and rewarded when it syncs (P105).
   const complete = useMutation<CompleteSessionResponse | null, ApiError, void>({
@@ -535,7 +538,9 @@ function AnswerFeedback({
       <PopIn kind="rise" testID="lesson-wrong-chingri">
         <Mascot art={MASCOTS.chingri} size="sm" />
       </PopIn>
-      <Stack gap={0} grow>
+      {/* `flex: 1` lets the column shrink to the space beside Chingri, so a long
+          answer wraps instead of running off the screen. */}
+      <Stack gap={0} style={{ flex: 1 }}>
         {body}
       </Stack>
     </HStack>
@@ -571,7 +576,7 @@ function Results({ data }: { readonly data: CompleteSessionResponse }): React.Re
       }
       extra={view !== null ? <CheckpointBlock view={view} /> : null}
       action={
-        <Link href={step.href as Href} asChild>
+        <Link href={step.href as Href} {...leaveFinishedLesson(step.href)} asChild>
           <Button variant="slab" size="lg" label={t(step.labelKey)} testID="results-next" />
         </Link>
       }
@@ -597,7 +602,12 @@ function CheckpointBlock({ view }: { readonly view: CheckpointView }): React.Rea
       <Text token="body-l">{view.scoreLabel}</Text>
       <Text token="body-l">{view.outcome}</Text>
       {view.repairs.map((item) => (
-        <Link key={item.lessonId} href={item.href as Href} asChild>
+        <Link
+          key={item.lessonId}
+          href={item.href as Href}
+          {...leaveFinishedLesson(item.href)}
+          asChild
+        >
           <Button variant="secondary" size="lg" label={item.label} />
         </Link>
       ))}
@@ -640,7 +650,7 @@ function OfflineDone(): React.ReactElement {
 function HomeButton(): React.ReactElement {
   const { t } = useLocale();
   return (
-    <Link href="/" asChild>
+    <Link href="/" {...leaveFinishedLesson('/')} asChild>
       <Button variant="slab" size="lg" label={t('lesson.goHome')} />
     </Link>
   );

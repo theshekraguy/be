@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { Link, Redirect, useFocusEffect, useScrollToTop, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { formatNumber } from '@boro/i18n';
@@ -37,6 +37,7 @@ import type {
   ProgressResponse,
 } from '@boro/schemas';
 import { apiConfig } from '../../src/api/config';
+import { usePendingSync } from '../../src/offline/usePendingSync';
 import {
   claimChest,
   getForest,
@@ -146,7 +147,9 @@ export default function Home(): React.ReactElement {
   });
 
   // The query result object is a new identity every render; `refetch` is stable.
+  const { refetch: refetchMe } = me;
   const { refetch: refetchProgress } = progress;
+  const { refetch: refetchPath } = path;
   const { refetch: refetchForest } = forest;
   const { refetch: refetchQuests } = quests;
   useFocusEffect(
@@ -156,6 +159,24 @@ export default function Home(): React.ReactElement {
       void refetchQuests();
     }, [refetchProgress, refetchForest, refetchQuests]),
   );
+
+  // Pull to refresh (`24` P111): every read on the screen, and the spinner stays
+  // until the slowest one answers. A failed read shows in the screen's error card.
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        refetchMe(),
+        refetchProgress(),
+        refetchPath(),
+        refetchForest(),
+        refetchQuests(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetchMe, refetchProgress, refetchPath, refetchForest, refetchQuests]);
 
   // One key and one body for this claim, including a failed one: a retry is the
   // same request (`05 §4.3`). A new body on the same key is a different request.
@@ -190,9 +211,13 @@ export default function Home(): React.ReactElement {
     mutate();
   }, [isPending, mutate]);
 
+  // `05 §8.3`: until offline work syncs, the top bar's numbers are provisional (P108).
+  const syncing = usePendingSync();
   if (gate === 'onboard') return <Redirect href="/onboarding" />;
 
   const stats = gate === 'loading' ? undefined : progress.data;
+  const provisional = (label: string): string =>
+    syncing ? t('sync.provisional', { label }) : label;
   // `04 §6.11`: several sections failing the same way are ONE card for the screen,
   // with one retry for every failed read — never a card per section.
   const failed = [progress, path, forest, quests].filter((slot) => viewOf(slot) === 'error');
@@ -210,16 +235,20 @@ export default function Home(): React.ReactElement {
                     icon="flame"
                     iconColor={streakFlame(stats.streak.extendedToday)}
                     value={formatNumber(stats.streak.currentLength, { locale, banglaNumerals })}
-                    accessibilityLabel={t('streak.days', { count: stats.streak.currentLength })}
+                    accessibilityLabel={provisional(
+                      t('streak.days', { count: stats.streak.currentLength }),
+                    )}
                     onPress={() => setExplainer('streak')}
+                    syncing={syncing}
                     testID="chip-streak"
                   />
                   <StatusChip
                     icon="pearl"
                     iconColor="reward/text"
                     value={formatNumber(stats.pearls, { locale, banglaNumerals })}
-                    accessibilityLabel={t('home.pearls', { count: stats.pearls })}
+                    accessibilityLabel={provisional(t('home.pearls', { count: stats.pearls }))}
                     onPress={() => setExplainer('pearls')}
+                    syncing={syncing}
                     testID="chip-pearls"
                   />
                 </>
@@ -229,6 +258,16 @@ export default function Home(): React.ReactElement {
       />
       <ScrollView
         ref={scrollRef}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.colors['brand/fill']]}
+            progressBackgroundColor={theme.colors['bg/surface-raised']}
+            tintColor={theme.colors['brand/fill']}
+            testID="home-refresh"
+          />
+        }
         contentContainerStyle={{
           paddingHorizontal: layout.gutterMobile,
           paddingBottom: layout.sectionGap,

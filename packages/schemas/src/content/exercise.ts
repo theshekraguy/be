@@ -116,6 +116,15 @@ export const DictationExercise = z.object({
   maxReplays: z.number().int().min(1).max(5).default(3),
 });
 
+/**
+ * Characters in the expected answer of a TYPED gap, so the gap is drawn about that
+ * wide and the sentence does not re-wrap as the learner types (`24 §5` P112). The
+ * server adds it when it serves the exercise; it is never authored, and a chip gap
+ * does not get it. It tells the learner the answer's length: the founder's call
+ * (2026-12-04). Additive and optional, so an older client ignores it.
+ */
+const GapLength = z.number().int().positive().max(200).optional();
+
 export const FillBlankExercise = z.object({
   ...base,
   ...prompt,
@@ -128,6 +137,7 @@ export const FillBlankExercise = z.object({
     .min(2)
     .max(6)
     .optional(),
+  gapLength: GapLength,
 });
 
 export const FillBlankMultiExercise = z.object({
@@ -145,6 +155,7 @@ export const WordFormExercise = z.object({
   template: z.string().min(1).includes('___'),
   /** The lemma shown in brackets, e.g. "(go)". */
   lemma: z.string().min(1),
+  gapLength: GapLength,
 });
 
 export const ErrorCorrectExercise = z.object({

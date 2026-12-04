@@ -18,6 +18,7 @@ import {
   revealedAnswerLabel,
   toSubmittedAnswer,
   wordFormTemplate,
+  gradeCue,
 } from '../answer';
 
 function exercise(partial: Record<string, unknown>): Exercise {
@@ -405,5 +406,18 @@ describe('completionBody', () => {
       completionBody(items, new Map([['a', { attempts: 1, elapsedMs: 1 }]]), 't', 360),
     ).toBeNull();
     expect(completionBody([], new Map(), 't', 360)).toBeNull();
+  });
+});
+
+describe('gradeCue', () => {
+  it('announces a new grade as right or wrong', () => {
+    expect(gradeCue({ correct: true }, undefined)).toBe('correct');
+    expect(gradeCue({ correct: false }, { correct: true })).toBe('wrong');
+  });
+
+  it('is silent with no grade, and for the response it already announced', () => {
+    const graded = { correct: true };
+    expect(gradeCue(undefined, undefined)).toBeNull();
+    expect(gradeCue(graded, graded)).toBeNull();
   });
 });
