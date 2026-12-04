@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { Link, Redirect, useFocusEffect, useScrollToTop, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { formatNumber } from '@boro/i18n';
@@ -147,7 +147,9 @@ export default function Home(): React.ReactElement {
   });
 
   // The query result object is a new identity every render; `refetch` is stable.
+  const { refetch: refetchMe } = me;
   const { refetch: refetchProgress } = progress;
+  const { refetch: refetchPath } = path;
   const { refetch: refetchForest } = forest;
   const { refetch: refetchQuests } = quests;
   useFocusEffect(
@@ -157,6 +159,24 @@ export default function Home(): React.ReactElement {
       void refetchQuests();
     }, [refetchProgress, refetchForest, refetchQuests]),
   );
+
+  // Pull to refresh (`24` P111): every read on the screen, and the spinner stays
+  // until the slowest one answers. A failed read shows in the screen's error card.
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        refetchMe(),
+        refetchProgress(),
+        refetchPath(),
+        refetchForest(),
+        refetchQuests(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetchMe, refetchProgress, refetchPath, refetchForest, refetchQuests]);
 
   // One key and one body for this claim, including a failed one: a retry is the
   // same request (`05 §4.3`). A new body on the same key is a different request.
@@ -238,6 +258,16 @@ export default function Home(): React.ReactElement {
       />
       <ScrollView
         ref={scrollRef}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.colors['brand/fill']]}
+            progressBackgroundColor={theme.colors['bg/surface-raised']}
+            tintColor={theme.colors['brand/fill']}
+            testID="home-refresh"
+          />
+        }
         contentContainerStyle={{
           paddingHorizontal: layout.gutterMobile,
           paddingBottom: layout.sectionGap,
