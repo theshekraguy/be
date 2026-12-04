@@ -7,6 +7,7 @@ import {
   checkpointView,
   feedbackKey,
   heartRowCount,
+  leaveFinishedLesson,
   nextStep,
   stageChanged,
   type CheckpointPath,
@@ -18,6 +19,14 @@ const heartsOn = {
   nextRefillAt: null,
   enabled: true,
 };
+
+describe('leaveFinishedLesson', () => {
+  it('replaces the finished lesson, and goes back down to home rather than stacking it', () => {
+    expect(leaveFinishedLesson('/lesson/lsn-2')).toEqual({ replace: true });
+    expect(leaveFinishedLesson('/review/session')).toEqual({ replace: true });
+    expect(leaveFinishedLesson('/')).toEqual({ dismissTo: true });
+  });
+});
 
 describe('nextStep', () => {
   it('opens review, the named lesson, or home', () => {
