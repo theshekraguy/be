@@ -227,6 +227,29 @@ export const C = {
     /** `05 §8.2`: the sync loop also runs on this timer, besides foreground and reconnect. */
     intervalMs: 60_000,
   },
+  notebook: {
+    /**
+     * `03 RV-7` Notebook (T-047b, `24 §5` P126). The editor saves this long after the
+     * learner stops typing, and again on leaving the note, so a pause is one outbox
+     * entry rather than one per keystroke.
+     */
+    autosaveDebounceMs: 1_500,
+    /** The search box waits this long after the last keystroke before it searches. */
+    searchDebounceMs: 300,
+    /** Notes asked for per page when the device catches up with the server. */
+    pullPageSize: 100,
+    /**
+     * Pages read per catch-up. A notebook larger than `pullPageSize × pullMaxPages`
+     * catches up over several visits, and nothing is removed from the device on an
+     * incomplete read.
+     */
+    pullMaxPages: 20,
+    /**
+     * Whole notes (with their rich body) fetched per catch-up, for notes changed on
+     * another device. The rest are fetched when opened online.
+     */
+    bodyFetchMax: 30,
+  },
 } as const;
 
 /** GP weights — `07 §13.1`. `word_matured` is the heaviest term on purpose. */

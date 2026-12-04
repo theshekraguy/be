@@ -125,6 +125,54 @@ export const en: Record<BnKey, string> = {
   'myWords.deck.empty': 'Nothing to practise today. Add new words, or come back tomorrow',
   'myWords.deck.back': 'Back to My Words',
 
+  // ── Notebook (`03 RV-7`, T-047b). TODO(copy): drafts, founder to review ──────────
+  /** TODO(copy): Me entry (P129). */
+  'notebook.title': 'Notebook',
+  'notebook.entryDetail': 'Your notes, in your own words',
+  'notebook.new': 'New note',
+  /** TODO(copy): the search box. */
+  'notebook.searchLabel': 'Search your notes',
+  'notebook.searchPlaceholder': 'e.g. present perfect',
+  'notebook.searchEmpty': 'No note matches',
+  /** TODO(copy): offline search reads only this phone's copy (P128). */
+  'notebook.searchOffline': 'Offline: searched the notes on this phone',
+  'notebook.empty': 'No notes yet. Write down what you learn, in your own words.',
+  'notebook.folderEmpty': 'No notes in this folder',
+  'notebook.untitled': 'Untitled',
+  /** TODO(copy): folders. */
+  'notebook.folderAll': 'All notes',
+  'notebook.folderNone': 'No folder',
+  'notebook.folderNew': 'New folder',
+  'notebook.folderName': 'Folder name',
+  'notebook.folderSave': 'Save',
+  'notebook.folderRename': 'Rename',
+  'notebook.folderDelete': 'Delete folder',
+  'notebook.folderDeleteBody': 'Its notes are kept, outside any folder.',
+  'notebook.cancel': 'Cancel',
+  /** TODO(copy): the editor. */
+  'notebook.titleLabel': 'Title',
+  'notebook.titlePlaceholder': 'Title (optional)',
+  'notebook.bodyLabel': 'Note',
+  'notebook.bodyPlaceholder': 'Write here…',
+  /** TODO(copy): the toolbar: each label is drawn in its own style. */
+  'notebook.bold': 'Bold',
+  'notebook.italic': 'Italic',
+  'notebook.highlight': 'Highlight',
+  'notebook.bullet': 'List',
+  'notebook.folderLabel': 'Folder',
+  /** TODO(copy): every write is kept on the phone first and synced later (P127). */
+  'notebook.saved': 'Saved on this phone',
+  'notebook.saving': 'Saving…',
+  'notebook.saveFailed': "Couldn't save. Try typing again.",
+  'notebook.tooLong': 'This note is too long. Shorten it a little.',
+  'notebook.delete': 'Delete note',
+  'notebook.deleteTitle': 'Delete this note?',
+  'notebook.deleteBody': 'It will be removed from all your devices.',
+  /** TODO(copy): a note edited elsewhere whose formatted body has not downloaded yet. */
+  'notebook.notDownloaded':
+    'This note has not fully downloaded yet. You can edit it when you are online.',
+  'notebook.notFound': 'Note not found',
+
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'Start',
   'lesson.continue': 'Continue',

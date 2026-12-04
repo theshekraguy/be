@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DeleteNoteRequest,
+  EMPTY_NOTE_DOC,
   NOTE_LIMITS,
   NoteSearchQuery,
   OutboxOperation,
@@ -26,16 +27,24 @@ describe('the Notebook contract (T-047a)', () => {
 
   it('sends bodyRich and bodyPlain together or not at all', () => {
     const base = { clientUpdatedAt: NOW, baseUpdatedAt: NOW };
-    expect(UpsertNoteRequest.safeParse({ ...base, bodyRich: {}, bodyPlain: '' }).success).toBe(
-      true,
-    );
-    expect(UpsertNoteRequest.safeParse({ ...base, bodyRich: {} }).success).toBe(false);
+    expect(
+      UpsertNoteRequest.safeParse({ ...base, bodyRich: EMPTY_NOTE_DOC, bodyPlain: '' }).success,
+    ).toBe(true);
+    expect(UpsertNoteRequest.safeParse({ ...base, bodyRich: EMPTY_NOTE_DOC }).success).toBe(false);
     expect(UpsertNoteRequest.safeParse({ ...base, bodyPlain: 'x' }).success).toBe(false);
   });
 
   it('bounds the body, the title and the links', () => {
     const base = { clientUpdatedAt: NOW, baseUpdatedAt: null };
-    const big = { text: 'x'.repeat(NOTE_LIMITS.bodyRichChars) };
+    const big = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'x'.repeat(NOTE_LIMITS.bodyRichChars) }],
+        },
+      ],
+    };
     expect(UpsertNoteRequest.safeParse({ ...base, bodyRich: big, bodyPlain: '' }).success).toBe(
       false,
     );
