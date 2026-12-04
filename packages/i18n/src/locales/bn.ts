@@ -89,6 +89,20 @@ export const bn = {
   'vocab.example': 'উদাহরণ',
   /** TODO(copy) */
   'vocab.mnemonic': 'মনে রাখার উপায়',
+  /** TODO(copy): deck study (P114) — the button on a pack's word list. */
+  'vocab.study': 'এই প্যাক অনুশীলন করো',
+  /** TODO(copy): the label over a word the learner meets for the first time. */
+  'vocab.deck.newWord': 'নতুন শব্দ',
+  /** TODO(copy): from the new-word card to its exercise. */
+  'vocab.deck.practise': 'এবার অনুশীলন',
+  /** TODO(copy) */
+  'vocab.deck.done': 'প্যাক অনুশীলন শেষ',
+  /** TODO(copy): nothing due and nothing new left in this pack. */
+  'vocab.deck.empty': 'এই প্যাকে আজ অনুশীলনের কিছু নেই। কাল আবার এসো',
+  /** TODO(copy): new words are left, but today's allowance (`07 §2.3`) is spent. */
+  'vocab.deck.limitReached': 'আজকের নতুন শব্দ শেখা শেষ। কাল আরও শিখবে',
+  /** TODO(copy) */
+  'vocab.deck.backToPack': 'প্যাকে ফিরে যাও',
 
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'শুরু করো',
@@ -412,6 +426,8 @@ export const bn = {
   'error.sessionIncomplete': 'পাঠের সব প্রশ্ন এখনো শেষ হয়নি। বাকিগুলো করে নাও',
   'error.outOfHearts': 'হার্ট শেষ। অপেক্ষা করো, বা রিভিউ করে ফিরিয়ে নাও',
   'error.mistakeNotFound': 'এই ভুলটা খাতায় খোলা নেই। অন্য একটা বেছে নাও',
+  /** TODO(copy): `NEW_CARD_LIMIT_REACHED` (P114). */
+  'error.newCardLimit': 'আজকের নতুন শব্দের সীমা শেষ। কাল আবার চেষ্টা করো',
   /** TODO(copy): the shop (T-037) — founder to review. Nothing was charged. */
   'error.insufficientPearls': 'এটা কিনতে আরও মুক্তা লাগবে। পাঠ শেষ করে মুক্তা জমাও',
   /** TODO(copy) */

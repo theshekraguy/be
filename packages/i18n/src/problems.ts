@@ -33,6 +33,7 @@ const LEARNER_FACING: Partial<Record<ProblemCode, BnKey>> = {
   QUEST_NOT_COMPLETE: 'error.questNotComplete',
   OUT_OF_HEARTS: 'error.outOfHearts',
   MISTAKE_NOT_FOUND: 'error.mistakeNotFound',
+  NEW_CARD_LIMIT_REACHED: 'error.newCardLimit',
 
   // the pearl shop (T-037). `COSMETIC_NOT_FOUND` is a client bug: generic.
   INSUFFICIENT_PEARLS: 'error.insufficientPearls',

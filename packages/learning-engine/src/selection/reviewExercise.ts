@@ -1,5 +1,6 @@
 import {
   C,
+  INTRO_TYPES_RECOGNITION,
   REVIEW_TYPES_LEARNING,
   REVIEW_TYPES_MATURE,
   REVIEW_TYPES_YOUNG_EXTRA,
@@ -74,6 +75,25 @@ export function pickReviewExercise<T extends ReviewExerciseCandidate>(
   // `reps % length` is in range. The guard is `noUncheckedIndexedAccess`.
   if (picked === undefined) return null;
   return picked;
+}
+
+/** Whether an exercise type may introduce a word sense (`07 §2.3`, recognition). */
+export function isIntroExerciseType(type: string): boolean {
+  return (INTRO_TYPES_RECOGNITION as readonly string[]).includes(type);
+}
+
+/**
+ * The exercise a first encounter outside a lesson shows (`07 §2.3`, P114).
+ *
+ * Only recognition types, in `INTRO_TYPES_RECOGNITION` order, then `id`. Unlike
+ * `pickReviewExercise` there is no fall-back to any live type: a word with no
+ * recognition item is not introduced here, rather than met as a production item.
+ */
+export function pickIntroExercise<T extends ReviewExerciseCandidate>(
+  candidates: readonly T[],
+): T | null {
+  const recognition = candidates.filter((c) => isIntroExerciseType(c.type));
+  return pickReviewExercise(recognition, INTRO_TYPES_RECOGNITION, 0);
 }
 
 function compareCandidates(

@@ -172,6 +172,19 @@ export const EVENTS = {
     packType: z.enum(['frequency', 'function', 'bd_context', 'exam', 'collocation', 'phrasal']),
   }),
   'vocab.mnemonic_viewed': z.object({ wordId: Uuid }),
+  /** Deck study (P114): what the server served, before any answer. */
+  'vocab.deck_started': z.object({
+    slug: z.string().min(1),
+    dueCount: z.number().int().min(0),
+    newCount: z.number().int().min(0),
+  }),
+  /** The learner reached the end of the deck. Words met = new cards created (I3). */
+  'vocab.deck_completed': z.object({
+    slug: z.string().min(1),
+    answered: z.number().int().min(0),
+    correct: z.number().int().min(0),
+    newWords: z.number().int().min(0),
+  }),
 
   // ── gamification ────────────────────────────────────────────────────────────
   'gamify.streak_extended': z.object({ length: z.number().int().min(1), usedFreeze: z.boolean() }),
