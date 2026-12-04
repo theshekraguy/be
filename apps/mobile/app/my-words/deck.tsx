@@ -32,7 +32,7 @@ export default function MyWordsDeckScreen(): React.ReactElement {
 
   const onStarted = useCallback(
     (served: { readonly dueCount: number; readonly newCount: number }) => {
-      analytics.emit('my_words.deck_started', served);
+      analytics.emit('vocab.my_words_deck_started', served);
     },
     [],
   );
@@ -40,7 +40,7 @@ export default function MyWordsDeckScreen(): React.ReactElement {
   // The words' progress chips and the review badge moved.
   const onCompleted = useCallback(
     (tally: DeckTally) => {
-      analytics.emit('my_words.deck_completed', {
+      analytics.emit('vocab.my_words_deck_completed', {
         answered: tally.answered,
         correct: tally.correct,
         newWords: tally.newWords,

@@ -219,12 +219,12 @@ export const EVENTS = {
 
   // ── My Words (`02 §6.6`, T-046) ─────────────────────────────────────────────
   /** The My Words deck (P123): what the server served, before any answer. */
-  'my_words.deck_started': z.object({
+  'vocab.my_words_deck_started': z.object({
     dueCount: z.number().int().min(0),
     newCount: z.number().int().min(0),
   }),
   /** The learner reached the end of the My Words deck. */
-  'my_words.deck_completed': z.object({
+  'vocab.my_words_deck_completed': z.object({
     answered: z.number().int().min(0),
     correct: z.number().int().min(0),
     newWords: z.number().int().min(0),
