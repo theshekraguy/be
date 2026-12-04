@@ -102,6 +102,33 @@ describe('TopBar, NavBar, StatusChip (04 §6.7, §6.12)', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('a status chip marks a provisional number with a dot only while syncing (05 §8.3)', () => {
+    renderWithTheme(
+      <>
+        <StatusChip
+          icon="flame"
+          value="3"
+          accessibilityLabel="৩ দিন"
+          onPress={() => undefined}
+          testID="settled"
+        />
+        <StatusChip
+          icon="pearl"
+          value="12"
+          accessibilityLabel="১২টা মুক্তা, সিঙ্ক বাকি"
+          onPress={() => undefined}
+          syncing
+          testID="provisional"
+        />
+      </>,
+    );
+    expect(screen.queryByTestId('settled-syncing')).toBeNull();
+    expect(screen.getByTestId('provisional-syncing')).toBeTruthy();
+    expect(screen.getByTestId('provisional').getAttribute('aria-label')).toBe(
+      '১২টা মুক্তা, সিঙ্ক বাকি',
+    );
+  });
+
   it('NavBar has a named back button', () => {
     const onBack = vi.fn();
     renderWithTheme(<NavBar title="সেটিংস" backLabel="ফিরে যাও" onBack={onBack} testID="nav" />);

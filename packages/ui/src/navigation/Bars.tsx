@@ -96,6 +96,12 @@ export interface StatusChipProps {
   readonly iconColor?: SemanticToken;
   /** Opens the explainer — every status number explains itself (`04 §6.12`). */
   readonly onPress: () => void;
+  /**
+   * The number is provisional: work done offline has not reached the server yet
+   * (`05 §8.3`). A subtle dot follows the number; the caller adds the spoken word to
+   * `accessibilityLabel`, since this package holds no copy.
+   */
+  readonly syncing?: boolean;
   readonly testID?: string;
 }
 
@@ -106,6 +112,7 @@ export function StatusChip({
   accessibilityLabel,
   iconColor = 'text/secondary',
   onPress,
+  syncing = false,
   testID,
 }: StatusChipProps): ReactNode {
   const theme = useTheme();
@@ -127,6 +134,17 @@ export function StatusChip({
     >
       <Icon name={icon} size="sm" color={iconColor} />
       <Text token="label-m">{value}</Text>
+      {syncing ? (
+        <View
+          {...(testID !== undefined ? { testID: `${testID}-syncing` } : {})}
+          style={{
+            width: spaceAt(2),
+            height: spaceAt(2),
+            borderRadius: radius.pill,
+            backgroundColor: theme.colors['text/secondary'],
+          }}
+        />
+      ) : null}
     </Pressable>
   );
 }

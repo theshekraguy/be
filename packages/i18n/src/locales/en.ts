@@ -293,6 +293,8 @@ export const en: Record<BnKey, string> = {
   // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
   'lesson.offlineDoneTitle': 'Lesson done — saved on this phone',
   'lesson.offlineDoneBody': "Your XP and progress will be added when you're back online.",
+  // TODO(spec): the spoken suffix for a provisional number is not in the docs (P108).
+  'sync.provisional': '{{label}}, not synced yet',
 
   // ── ranks ───────────────────────────────────────────────────────────────────
   'rank.jatka': 'Jatka',

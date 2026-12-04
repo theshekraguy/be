@@ -356,6 +356,8 @@ export const bn = {
   // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
   'lesson.offlineDoneTitle': 'পাঠ শেষ — ফোনে রাখা হলো',
   'lesson.offlineDoneBody': 'ইন্টারনেট ফিরলে তোমার XP আর অগ্রগতি যোগ হবে।',
+  // TODO(spec): the spoken suffix for a provisional number is not in the docs (P108).
+  'sync.provisional': '{{label}}, এখনো সিঙ্ক হয়নি',
 
   // ── ranks (`04 §1.2.2`) ─────────────────────────────────────────────────────
   'rank.jatka': 'জাটকা',
