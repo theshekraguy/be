@@ -84,7 +84,7 @@ export function playSfx(name: SfxName): void {
   void restart(name);
 }
 
-/** What `HapticsProvider` gets: the haptic (inert in v0.1) and the moment's sound. */
+/** What `HapticsProvider` gets: the haptic and the moment's sound. */
 export const playFeedback: PlayHaptic = (token) => {
   playHaptic(token);
   const name = SFX_FOR_HAPTIC[token];
