@@ -26,7 +26,6 @@ import { Icon, type IconName } from '../primitives/Icon.js';
 import { Pressable } from '../primitives/Pressable.js';
 import { HStack } from '../primitives/Stack.js';
 import { Text } from '../primitives/Text.js';
-import { useHaptics } from '../platform/HapticsProvider.js';
 import { useTheme } from '../theme/useTheme.js';
 
 export type OptionChipState = 'default' | 'selected' | 'correct' | 'wrong' | 'disabled';
@@ -167,7 +166,6 @@ export function OptionChip({
 }: OptionChipProps): ReactNode {
   const theme = useTheme();
   const { t } = useLocale();
-  const play = useHaptics();
   const skin = SKINS[state];
   const announced = announcement(state);
   const inert = disabled || state === 'disabled' || state === 'correct' || state === 'wrong';
@@ -185,11 +183,8 @@ export function OptionChip({
     // must not replay the pop. The transition is the event.
     if (from === state) return;
 
-    // Only the learner's own pick sounds: it was `selected` when the answer was
-    // checked. A wrong pick also reveals the right option (`default` → `correct`),
-    // and that must not play "correct" over the "wrong" (founder, 2026-12-03).
-    if (from === 'selected' && state === 'correct') play('correct');
-    else if (from === 'selected' && state === 'wrong') play('wrong');
+    // The right/wrong cue is the screen's, once per graded answer, for every
+    // exercise type (`24 §5` P113). A chip playing it too would double it.
 
     const instant = { duration: 0 };
     if (state === 'correct' && !theme.reduceMotion) {
@@ -228,7 +223,7 @@ export function OptionChip({
     iconOpacity.value = withTiming(show ? 1 : 0, {
       duration: theme.reduceMotion ? 0 : moment.checkIconDrawMs,
     });
-  }, [state, play, theme.reduceMotion, theme.lite, scale, shift, iconOpacity, burst]);
+  }, [state, theme.reduceMotion, theme.lite, scale, shift, iconOpacity, burst]);
 
   const faceStyle = useAnimatedStyle(() => {
     return { transform: [{ translateX: shift.value }, { scale: scale.value }] };

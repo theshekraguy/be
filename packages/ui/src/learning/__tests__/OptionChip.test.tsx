@@ -59,7 +59,7 @@ describe('OptionChip', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('plays the result haptic on the transition, not on mount, and still shows the icon without motion', () => {
+  it('leaves the right/wrong cue to the screen (P113), and still shows the icon without motion', () => {
     const play = vi.fn();
     const mounted = renderWithTheme(<OptionChip id="cat" label="cat" state="correct" />, { play });
     expect(play).not.toHaveBeenCalled();
@@ -74,13 +74,13 @@ describe('OptionChip', () => {
     const correct = renderWithTheme(<Grade to="correct" />, { play });
     fireEvent.click(correct.getByRole('radio'));
     expect(play).toHaveBeenCalledWith('buttonPress');
-    expect(play).toHaveBeenCalledWith('correct');
+    expect(play).not.toHaveBeenCalledWith('correct');
     expect(correct.getByRole('radio').getAttribute('aria-checked')).toBe('true');
 
     play.mockClear();
     const wrong = renderWithTheme(<Grade to="wrong" />, { play, reduceMotion: true });
     fireEvent.click(wrong.getByRole('radio'));
-    expect(play).toHaveBeenCalledWith('wrong');
+    expect(play).not.toHaveBeenCalledWith('wrong');
     expect(wrong.container.querySelector('path')?.getAttribute('d')).toBe(ICONS.close);
 
     play.mockClear();
