@@ -71,7 +71,13 @@ describe('My Words contract — T-046', () => {
   });
 
   it('the deck is the pack deck without the pack', () => {
-    const deck = { items: [], dueTotal: 0, newAvailable: 0, newCardsAllowedToday: 5 };
+    const deck = {
+      items: [],
+      dueTotal: 0,
+      newAvailable: 0,
+      newCardsAllowedToday: 5,
+      nextDueAt: '2026-12-07T05:00:00.000Z',
+    };
     expect(MyWordsDeckResponse.parse(deck)).toEqual(deck);
   });
 

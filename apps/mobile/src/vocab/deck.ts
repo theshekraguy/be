@@ -72,9 +72,38 @@ export function deckProgress(index: number, total: number, answered: boolean): n
  * Otherwise the deck's own empty sentence (a pack's, or My Words').
  */
 export function deckEmptyKey(
-  deck: Pick<VocabDeckResponse, 'newAvailable' | 'newCardsAllowedToday'>,
+  deck: Pick<VocabDeckResponse, 'newAvailable' | 'newCardsAllowedToday' | 'nextDueAt'>,
   empty: BnKey = 'vocab.deck.empty',
 ): BnKey {
   if (deck.newAvailable > 0 && deck.newCardsAllowedToday === 0) return 'vocab.deck.limitReached';
+  // Every word is already on the learner's schedule: say that, not "add words" (P130).
+  if (deck.newAvailable === 0 && deck.nextDueAt !== null) return 'vocab.deck.scheduled';
   return empty;
+}
+
+/** When an empty deck's next card comes back: later today, or a calendar day. */
+export type DeckNextReview =
+  { readonly kind: 'today' } | { readonly kind: 'day'; readonly day: string };
+
+/**
+ * `nextDueAt` as the learner reads it (P130): "later today" on the device's own day,
+ * otherwise that day as `YYYY-MM-DD` in the device's zone. Display only — nothing
+ * is computed from it, so the device's current zone is the right one here.
+ */
+export function deckNextReview(nextDueAt: string | null, now: Date): DeckNextReview | null {
+  if (nextDueAt === null) return null;
+  const at = new Date(nextDueAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const day = deviceDay(at);
+  return day === deviceDay(now) ? { kind: 'today' } : { kind: 'day', day };
+}
+
+function deviceDay(d: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Something in the deck this app can play now: what the Practise button waits for. */
+export function deckHasWork(deck: Pick<VocabDeckResponse, 'items'>): boolean {
+  return playableDeck(deck.items).length > 0;
 }

@@ -517,6 +517,7 @@ describe('vocabulary packs (AQ29)', () => {
         dueTotal: 0,
         newAvailable: 3,
         newCardsAllowedToday: 10,
+        nextDueAt: null,
       });
       expect(deck.items).toHaveLength(1);
       expect(VocabDeckResponse.safeParse({ ...deck, newCardsAllowedToday: -1 }).success).toBe(

@@ -211,6 +211,7 @@ describeDb('P114 · vocabulary deck study', () => {
     expect(body.dueTotal).toBe(0);
     expect(body.newAvailable).toBe(2);
     expect(body.newCardsAllowedToday).toBe(NEW_PER_DAY);
+    expect(body.nextDueAt).toBeNull();
     expect(body.pack.startedCount).toBe(0);
     // The answer key never leaves the server.
     expect(res.body).not.toContain('answerKey');
@@ -301,6 +302,36 @@ describeDb('P114 · vocabulary deck study', () => {
     expect(body.items[1]?.itemId).toBe(p.mcq[0]);
     expect(body.dueTotal).toBe(1);
     expect(body.newAvailable).toBe(1);
+  });
+
+  it("says when this pack's next card falls due once nothing is left to study (P130)", async () => {
+    const p = await pack();
+    const { token, userId } = await guest();
+    const soon = new Date(Date.now() + 2 * DAY).toISOString();
+    for (const [i, dueAt] of [soon, new Date(Date.now() + 5 * DAY).toISOString()].entries()) {
+      await seedReviewCard(db, {
+        userId,
+        wordSenseId: p.senseIds[i] as string,
+        state: 'review',
+        dueAt,
+        reps: 1,
+        scheduledDays: 2,
+      });
+    }
+    // A card on another pack's word, due sooner, is not this pack's next review.
+    const elsewhere = await seedReviewSense(db);
+    await seedReviewCard(db, {
+      userId,
+      wordSenseId: elsewhere.senseId,
+      state: 'review',
+      dueAt: new Date(Date.now() + DAY).toISOString(),
+      reps: 1,
+      scheduledDays: 1,
+    });
+
+    const body = VocabDeckResponse.parse((await deck(p.slug, token)).json());
+    expect(body.items).toEqual([]);
+    expect(body.nextDueAt).toBe(soon);
   });
 
   it('offers and accepts no new word once today’s allowance is spent', async () => {

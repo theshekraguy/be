@@ -25,6 +25,7 @@ import type {
 import type { BnKey } from '@boro/i18n';
 import { typography } from '@boro/tokens';
 import { apiConfig } from '../api/config';
+import { learnerDate } from '../copy';
 import { gradeCard, gradeNewSense, newIdempotencyKey } from '../api/client';
 import type { ApiError } from '../api/client';
 import { ExerciseBody } from '../exercise/ExerciseBody';
@@ -39,6 +40,7 @@ import {
   EMPTY_TALLY,
   deckEmptyKey,
   deckItemKey,
+  deckNextReview,
   deckProgress,
   firstStep,
   nextTally,
@@ -53,7 +55,7 @@ const BODY_LINE = typography['body-l'].lineHeightBn ?? typography['body-l'].line
 /** What a deck needs from its response: the pack deck and the My Words deck both fit. */
 export type StudyDeckData = Pick<
   VocabDeckResponse,
-  'items' | 'newAvailable' | 'newCardsAllowedToday'
+  'items' | 'newAvailable' | 'newCardsAllowedToday' | 'nextDueAt'
 >;
 
 export interface DeckStudyProps {
@@ -241,6 +243,7 @@ export function DeckStudy({
         {tally.answered === 0 ? (
           <EndCard
             title={t(deckEmptyKey(deck.data, deckCopy.empty))}
+            {...nextReviewDetail(copy, deck.data.nextDueAt)}
             backLabel={t(deckCopy.back)}
             onBack={onBack}
           />
@@ -416,6 +419,17 @@ function LoadingCard(): React.ReactElement {
       </Stack>
     </Card>
   );
+}
+
+/** "Next review: …" under an empty deck's title, when a card is waiting (P130). */
+function nextReviewDetail(
+  copy: ReturnType<typeof useLocale>,
+  nextDueAt: string | null,
+): { detail?: string } {
+  const next = deckNextReview(nextDueAt, new Date());
+  if (next === null) return {};
+  if (next.kind === 'today') return { detail: copy.t('vocab.deck.nextReviewToday') };
+  return { detail: copy.t('vocab.deck.nextReviewOn', { date: learnerDate(copy, next.day) }) };
 }
 
 function EndCard({
