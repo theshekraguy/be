@@ -1558,6 +1558,8 @@ export const C = {
   offline: { packPruneAfterDays: 30 },               // 03 PA-6, 24 §5 P97 — idle days
   myWords: { maxPhraseWords: 4, minStemChars: 3 },   // 02 §6.6, 24 §5 P121 — phrase vs sentence; lemma guess
   sync: { batchSize: 50, backoffBaseMs: 1_000, backoffMaxMs: 300_000, intervalMs: 60_000 }, // 05 §8.2 — outbox batch, backoff, loop timer
+  notebook: { autosaveDebounceMs: 1_500, searchDebounceMs: 300, pullPageSize: 100,
+              pullMaxPages: 20, bodyFetchMax: 30 },  // 03 RV-7, 24 §5 P126 — editor autosave, search, catch-up
   forest: { stageThresholds: [0, 60, 200, 600, 1400, 2600], vigourFloor: 40, recoverPerDay: 10,
             vigourThrivingAt: 80,    // display word only: thriving / resting (I4)
             wiltLookbackDays: 60 },  // days the wilt job replays (§13.3)

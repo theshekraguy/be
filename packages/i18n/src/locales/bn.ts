@@ -136,6 +136,53 @@ export const bn = {
   'myWords.deck.empty': 'আজ অনুশীলনের কিছু নেই। নতুন শব্দ যোগ করো, বা কাল এসো',
   'myWords.deck.back': 'নিজের শব্দে ফিরে যাও',
 
+  // ── Notebook (খাতা, `03 RV-7`, T-047b). TODO(copy): drafts, founder to review ──
+  /** TODO(copy): Me entry (P129). */
+  'notebook.title': 'খাতা',
+  'notebook.entryDetail': 'নিজের ভাষায় নিজের নোট',
+  'notebook.new': 'নতুন নোট',
+  /** TODO(copy): the search box. */
+  'notebook.searchLabel': 'নোটে খোঁজো',
+  'notebook.searchPlaceholder': 'যেমন: present perfect',
+  'notebook.searchEmpty': 'কোনো নোটে পাওয়া যায়নি',
+  /** TODO(copy): offline search reads only this phone's copy (P128). */
+  'notebook.searchOffline': 'নেট নেই, তাই শুধু এই ফোনের নোটে খোঁজা হলো',
+  'notebook.empty': 'এখনো কোনো নোট নেই। যা শিখছ, নিজের ভাষায় লিখে রাখো',
+  'notebook.folderEmpty': 'এই ফোল্ডারে কোনো নোট নেই',
+  'notebook.untitled': 'শিরোনাম নেই',
+  /** TODO(copy): folders. */
+  'notebook.folderAll': 'সব নোট',
+  'notebook.folderNone': 'কোনো ফোল্ডারে নয়',
+  'notebook.folderNew': 'নতুন ফোল্ডার',
+  'notebook.folderName': 'ফোল্ডারের নাম',
+  'notebook.folderSave': 'রাখো',
+  'notebook.folderRename': 'নাম বদলাও',
+  'notebook.folderDelete': 'ফোল্ডার মুছে দাও',
+  'notebook.folderDeleteBody': 'ফোল্ডারের নোটগুলো মুছবে না, ফোল্ডারের বাইরে থাকবে',
+  'notebook.cancel': 'থাক',
+  /** TODO(copy): the editor. */
+  'notebook.titleLabel': 'শিরোনাম',
+  'notebook.titlePlaceholder': 'শিরোনাম (ইচ্ছা হলে)',
+  'notebook.bodyLabel': 'নোট',
+  'notebook.bodyPlaceholder': 'এখানে লেখো…',
+  /** TODO(copy): the toolbar: each label is drawn in its own style. */
+  'notebook.bold': 'মোটা',
+  'notebook.italic': 'বাঁকা',
+  'notebook.highlight': 'রং',
+  'notebook.bullet': 'তালিকা',
+  'notebook.folderLabel': 'ফোল্ডার',
+  /** TODO(copy): every write is kept on the phone first and synced later (P127). */
+  'notebook.saved': 'এই ফোনে রাখা হয়েছে',
+  'notebook.saving': 'রাখা হচ্ছে…',
+  'notebook.saveFailed': 'রাখা গেল না। আবার লিখে দেখো',
+  'notebook.tooLong': 'নোটটা অনেক বড় হয়ে গেছে, একটু ছোট করো',
+  'notebook.delete': 'নোট মুছে দাও',
+  'notebook.deleteTitle': 'নোটটা মুছে দেবে?',
+  'notebook.deleteBody': 'তোমার সব ফোন থেকে নোটটা সরে যাবে',
+  /** TODO(copy): a note edited elsewhere whose formatted body has not downloaded yet. */
+  'notebook.notDownloaded': 'এই নোটের পুরোটা এখনো ফোনে আসেনি। নেট এলে লেখা যাবে',
+  'notebook.notFound': 'নোটটা পাওয়া যায়নি',
+
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'শুরু করো',
   'lesson.continue': 'চালিয়ে যাও',

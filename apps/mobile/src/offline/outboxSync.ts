@@ -70,3 +70,13 @@ export const syncOutbox = singleFlight(async () => {
 export function pendingOutboxCount(): Promise<number> {
   return sqliteOutboxStore(offlineDb).pendingCount();
 }
+
+/**
+ * Every entry not yet applied — pending and quarantined — as the Notebook's catch-up
+ * reads them, so a note with an unsent or refused write is never overwritten (P127).
+ */
+export async function unappliedOutboxRows(): Promise<OutboxRow[]> {
+  const store = sqliteOutboxStore(offlineDb);
+  const pending = await store.pending(await store.pendingCount());
+  return [...pending, ...(await store.quarantined())];
+}

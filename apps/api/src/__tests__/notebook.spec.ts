@@ -54,7 +54,11 @@ if (DATABASE_URL === undefined) {
 
 const T0 = Date.UTC(2026, 11, 4, 9, 0, 0);
 const at = (minutes: number): string => new Date(T0 + minutes * 60_000).toISOString();
-const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', text }] });
+/** A one-paragraph note in the DBQ14 format (`NoteDoc`). */
+const doc = (text: string) => ({
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
 
 describeDb('T-047a · the Notebook API', () => {
   let db: Database;
@@ -255,6 +259,17 @@ describeDb('T-047a · the Notebook API', () => {
       bodyRich: doc('x'),
     });
     expect(half.statusCode).toBe(422);
+    // DBQ14: a body outside the NoteDoc subset is refused, not stored as given.
+    for (const bodyRich of [{}, { type: 'doc', content: [{ type: 'paragraph', text: 'x' }] }]) {
+      const offSubset = await call('PUT', `/v1/notes/${randomUUID()}`, token, {
+        clientUpdatedAt: at(0),
+        baseUpdatedAt: null,
+        bodyRich,
+        bodyPlain: 'x',
+      });
+      expect(offSubset.statusCode, JSON.stringify(bodyRich)).toBe(422);
+      expect(problemCode(offSubset)).toBe('VALIDATION_FAILED');
+    }
     const badId = await call('GET', '/v1/notes/not-a-uuid', token);
     expect(badId.statusCode).toBe(422);
     const badCursor = await call('GET', '/v1/notes?cursor=nope', token);

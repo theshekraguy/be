@@ -24,7 +24,7 @@ export default defineConfig({
        *   nothing.
        *
        * What actually verifies this app: the font-manifest and HarfBuzz shaping
-       * tests here, the pure lesson/exercise/home/account/path/mistakes/onboarding/placement/forest/settings/report modules (held at 70% below), `pnpm
+       * tests here, the pure lesson/exercise/home/account/path/mistakes/onboarding/placement/forest/settings/report/notebook modules (held at 70% below), `pnpm
        * --filter @boro/mobile build` (a real Metro bundle plus
        * `scripts/check-bundle.mjs`), and a physical Android phone. The global
        * floor stays 0: screens and Expo adapters still cannot run in Node, and
@@ -66,6 +66,10 @@ export default defineConfig({
         'src/platform/sfx.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/offline/packSync.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/api/request.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/notebook/editor.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/notebook/store.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/notebook/sync.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/notebook/view.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
       },
       exclude: [
         'src/**/__tests__/**',
