@@ -40,10 +40,14 @@ export function nextLessonVersion(
   return floor + 1;
 }
 
-/** Freezes the lesson as it will be served, and points the lesson at the new version. */
+/**
+ * Freezes the lesson as it will be served, and points the lesson at the new version.
+ * `actorId` is null only for a development fixture, which has no human publisher
+ * (`published_by` is nullable).
+ */
 export async function publishLessonVersion(
   tx: Tx,
-  a: { readonly lessonId: string; readonly actorId: string },
+  a: { readonly lessonId: string; readonly actorId: string | null },
 ): Promise<number> {
   const [lesson] = await tx
     .select({
