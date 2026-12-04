@@ -32,6 +32,7 @@ import { createTokenIssuer } from '../modules/auth/tokens.js';
 import { LearnController } from '../modules/learn/learn.controller.js';
 import { LearnService } from '../modules/learn/learn.service.js';
 import { LEARN_SERVICE } from '../modules/learn/learn.tokens.js';
+import { MyWordsService } from '../modules/my-words/my-words.service.js';
 import { NotebookService } from '../modules/notebook/notebook.service.js';
 import { QuestsService } from '../modules/quests/quests.service.js';
 import { GradeService } from '../modules/review/grade.service.js';
@@ -93,6 +94,7 @@ async function buildApp(db: Database): Promise<NestFastifyApplication> {
             new GradeService(db, clock),
             new QuestsService(db, clock),
             new NotebookService(db, clock),
+            new MyWordsService(db, clock),
             auth,
             clock,
           ),
@@ -308,6 +310,8 @@ describeDb('T-032a · POST /v1/sync/batch', () => {
 
   it('rejects, with a code, what it cannot replay — and carries on with the rest', async () => {
     const [complete, answer] = await offlineLesson();
+    // Every operation is replayable since T-046, so the first probe is a payload that
+    // does not match its operation's schema.
     const unsupported = entry('word.capture', ago(90_000), { lemma: 'bazaar' });
     const malformed = entry('review.grade', ago(80_000), { cardId: 'not-a-uuid', body: {} });
     const unknown = entry('session.complete', ago(70_000), {
@@ -317,7 +321,7 @@ describeDb('T-032a · POST /v1/sync/batch', () => {
 
     const res = await sync([complete!, answer!, unsupported, malformed, unknown]);
     expect(res.results).toEqual([
-      { key: unsupported.key, status: 'rejected', code: 'SYNC_OPERATION_UNSUPPORTED' },
+      { key: unsupported.key, status: 'rejected', code: 'VALIDATION_FAILED' },
       { key: malformed.key, status: 'rejected', code: 'VALIDATION_FAILED' },
       { key: unknown.key, status: 'rejected', code: 'SESSION_NOT_FOUND' },
       expect.objectContaining({ key: answer!.key, status: 'applied' }),

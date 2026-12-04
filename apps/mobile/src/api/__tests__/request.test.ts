@@ -64,4 +64,37 @@ describe('buildLearnerRequest', () => {
       headers: { authorization: 'Bearer tok' },
     });
   });
+
+  it('sends a PUT as JSON with the idempotency header (My Words capture)', () => {
+    expect(
+      buildLearnerRequest({
+        method: 'PUT',
+        body: { text: 'bazaar', source: 'typed' },
+        accessToken: 'tok',
+        idempotencyKey: 'key-1',
+      }),
+    ).toEqual({
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        authorization: 'Bearer tok',
+        'idempotency-key': 'key-1',
+      },
+      body: '{"text":"bazaar","source":"typed"}',
+    });
+  });
+
+  it('sends a DELETE with no body and no content-type, keeping the idempotency header', () => {
+    expect(
+      buildLearnerRequest({
+        method: 'DELETE',
+        body: { ignored: true },
+        accessToken: 'tok',
+        idempotencyKey: 'key-2',
+      }),
+    ).toEqual({
+      method: 'DELETE',
+      headers: { authorization: 'Bearer tok', 'idempotency-key': 'key-2' },
+    });
+  });
 });

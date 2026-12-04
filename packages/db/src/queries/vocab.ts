@@ -271,6 +271,52 @@ export async function listPackWords(
     .limit(args.limit);
   if (page.length === 0) return [];
 
+  const content = await hydrateWords(db, page);
+  const out: VocabPackWordRow[] = [];
+  for (const w of page) {
+    const row = content.get(w.wordId);
+    if (row !== undefined) out.push({ ...row, ordinal: w.ordinal });
+  }
+  return out;
+}
+
+/** A live word with its first live sense's content: a pack word row without its place. */
+export type LiveWordContentRow = Omit<VocabPackWordRow, 'ordinal'>;
+
+/**
+ * Live words by id, each with the content the pack word list shows (first live sense,
+ * its `bn-BD` gloss, first live example, live mnemonic). A word that is not live or
+ * has no live sense is absent. Batched like `listPackWords` (My Words, T-046).
+ */
+export async function listLiveWordContent(
+  db: Database,
+  wordIds: readonly string[],
+): Promise<Map<string, LiveWordContentRow>> {
+  if (wordIds.length === 0) return new Map();
+  const rows = await db
+    .select({
+      wordId: words.id,
+      lemma: words.lemma,
+      pos: words.pos,
+      cefr: words.cefr,
+      ipaGb: words.ipaGb,
+    })
+    .from(words)
+    .where(and(inArray(words.id, [...wordIds]), eq(words.status, 'live')));
+  return hydrateWords(db, rows);
+}
+
+/** The first-sense content for a page of words: one senses read, then three batched reads. */
+async function hydrateWords(
+  db: Database,
+  page: readonly {
+    readonly wordId: string;
+    readonly lemma: string;
+    readonly pos: string[];
+    readonly cefr: VocabPackWordRow['cefr'];
+    readonly ipaGb: string | null;
+  }[],
+): Promise<Map<string, LiveWordContentRow>> {
   const wordIds = page.map((w) => w.wordId);
   const senses = await db
     .select({
@@ -348,13 +394,12 @@ export async function listPackWords(
     }
   }
 
-  const out: VocabPackWordRow[] = [];
+  const out = new Map<string, LiveWordContentRow>();
   for (const w of page) {
     const sense = firstSense.get(w.wordId);
     if (sense === undefined) continue;
-    out.push({
+    out.set(w.wordId, {
       wordId: w.wordId,
-      ordinal: w.ordinal,
       lemma: w.lemma,
       pos: w.pos,
       cefr: w.cefr,

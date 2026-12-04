@@ -26,6 +26,7 @@ import {
   SyncSessionAnswerPayload,
   SyncSessionCompletePayload,
   SyncSessionCreatePayload,
+  SyncWordCapturePayload,
   type SyncBatchRequest,
   type SyncBatchResponse,
 } from '@boro/schemas';
@@ -35,9 +36,9 @@ import { ApiError } from '../api/errors';
 import type { OutboxRow, OutboxStore } from './outboxStore';
 
 /**
- * The operations the server replays (`05 §16` AQ31), each with its payload schema.
- * `word.capture` and `note.upsert` are absent on purpose: the server answers them
- * `SYNC_OPERATION_UNSUPPORTED`, so queueing one would only fill the quarantine.
+ * The operations this app queues (`05 §16` AQ31), each with its payload schema. The
+ * Notebook's operations are replayable on the server but have no screen yet (T-047b),
+ * so nothing here queues them.
  */
 const PAYLOADS = {
   'session.create': SyncSessionCreatePayload,
@@ -45,6 +46,8 @@ const PAYLOADS = {
   'session.complete': SyncSessionCompletePayload,
   'review.grade': SyncReviewGradePayload,
   'quest.claim': SyncQuestClaimPayload,
+  // T-046: a My Words capture made offline (`05 §8.1`).
+  'word.capture': SyncWordCapturePayload,
 } as const satisfies Record<string, z.ZodType>;
 
 export type QueueableOperation = keyof typeof PAYLOADS;

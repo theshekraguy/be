@@ -64,6 +64,10 @@ export const ProblemCode = z.enum([
   'NOTE_NOT_FOUND',
   /** No such folder for THIS learner (T-047a). */
   'NOTE_FOLDER_NOT_FOUND',
+  /** My Words: the text is not one English word or short phrase (T-046, P121). */
+  'MY_WORD_INVALID',
+  /** My Words: no such capture for THIS learner — missing, removed, or another's (T-046). */
+  'MY_WORD_NOT_FOUND',
 
   // placement
   'PLACEMENT_ALREADY_COMPLETE',
@@ -178,6 +182,8 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
   MISTAKE_NOT_FOUND: 404,
   NOTE_NOT_FOUND: 404,
   NOTE_FOLDER_NOT_FOUND: 404,
+  MY_WORD_INVALID: 422,
+  MY_WORD_NOT_FOUND: 404,
 
   PLACEMENT_ALREADY_COMPLETE: 409,
   PLACEMENT_NOT_STARTED: 409,

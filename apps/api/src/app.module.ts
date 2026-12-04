@@ -38,6 +38,9 @@ import { QUESTS_SERVICE } from './modules/quests/quests.tokens.js';
 import { ShopController } from './modules/shop/shop.controller.js';
 import { ShopService } from './modules/shop/shop.service.js';
 import { SHOP_SERVICE } from './modules/shop/shop.tokens.js';
+import { MyWordsController } from './modules/my-words/my-words.controller.js';
+import { MyWordsService } from './modules/my-words/my-words.service.js';
+import { MY_WORDS_SERVICE } from './modules/my-words/my-words.tokens.js';
 import { NotebookController } from './modules/notebook/notebook.controller.js';
 import { NotebookService } from './modules/notebook/notebook.service.js';
 import { NOTEBOOK_SERVICE } from './modules/notebook/notebook.tokens.js';
@@ -106,6 +109,7 @@ export class AppModule {
         PackController,
         VocabController,
         NotebookController,
+        MyWordsController,
         AdminAuthController,
         AdminAuditController,
         AdminContentController,
@@ -226,6 +230,15 @@ export class AppModule {
           inject: [DATABASE],
         },
         {
+          provide: MY_WORDS_SERVICE,
+          useFactory: (db: Database): MyWordsService =>
+            new MyWordsService(
+              db,
+              systemClock(() => Date.now()),
+            ),
+          inject: [DATABASE],
+        },
+        {
           provide: PLACEMENT_SERVICE,
           useFactory: (db: Database): PlacementService =>
             new PlacementService(
@@ -321,6 +334,7 @@ export class AppModule {
             grader: GradeService,
             quests: QuestsService,
             notebook: NotebookService,
+            myWords: MyWordsService,
             auth: AuthService,
           ): SyncService =>
             new SyncService(
@@ -330,6 +344,7 @@ export class AppModule {
               grader,
               quests,
               notebook,
+              myWords,
               auth,
               systemClock(() => Date.now()),
             ),
@@ -340,6 +355,7 @@ export class AppModule {
             GRADE_SERVICE,
             QUESTS_SERVICE,
             NOTEBOOK_SERVICE,
+            MY_WORDS_SERVICE,
             AUTH_SERVICE,
           ],
         },

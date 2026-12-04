@@ -49,6 +49,7 @@ export default defineConfig({
         'src/forest/share/capture.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/path/rows.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/mistakes/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
+        'src/myWords/state.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/achievements/order.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/achievements/unlocks.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },
         'src/achievements/art.ts': { lines: 70, functions: 70, branches: 70, statements: 70 },

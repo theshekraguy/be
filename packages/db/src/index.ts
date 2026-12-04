@@ -169,10 +169,12 @@ export {
   findLivePackBySlug,
   listLivePacks,
   listLiveSenseIdsForWords,
+  listLiveWordContent,
   listPackWords,
   listSenseCards,
 } from './queries/vocab.js';
 export type {
+  LiveWordContentRow,
   PackWordCursor,
   SenseCardRow,
   VocabPackRow,
@@ -376,6 +378,22 @@ export {
   upsertNoteFolder,
   writeNote,
 } from './queries/notebook.js';
+export {
+  captureMyWord,
+  findCapturedAmong,
+  findLiveWordsByLemmas,
+  findMyWord,
+  listCapturedWordIds,
+  listMyWords,
+  removeMyWord,
+} from './queries/myWords.js';
+export type {
+  CaptureArgs,
+  CaptureCursor,
+  CaptureOutcome,
+  CaptureRow,
+  CaptureStatusValue,
+} from './queries/myWords.js';
 export type {
   NoteCursor,
   NoteFolderRow,

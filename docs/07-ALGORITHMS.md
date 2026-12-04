@@ -1556,6 +1556,7 @@ export const C = {
   gp: { dailyCap: 110, subCaps: { review: 30, speaking: 5, writing: 2 } },
   checkpoint: { passRatio: 0.7, repairLessons: 3 },  // GQ25 — CHECKPOINT in code
   offline: { packPruneAfterDays: 30 },               // 03 PA-6, 24 §5 P97 — idle days
+  myWords: { maxPhraseWords: 4, minStemChars: 3 },   // 02 §6.6, 24 §5 P121 — phrase vs sentence; lemma guess
   sync: { batchSize: 50, backoffBaseMs: 1_000, backoffMaxMs: 300_000, intervalMs: 60_000 }, // 05 §8.2 — outbox batch, backoff, loop timer
   forest: { stageThresholds: [0, 60, 200, 600, 1400, 2600], vigourFloor: 40, recoverPerDay: 10,
             vigourThrivingAt: 80,    // display word only: thriving / resting (I4)

@@ -43,7 +43,13 @@ import {
   UserSettings,
   VocabDeckResponse,
   VocabPacksResponse,
+  CaptureMyWordResponse,
+  MyWordListResponse,
+  MyWordLookupResponse,
+  MyWordsDeckResponse,
+  RemoveMyWordResponse,
   VocabPackWordsResponse,
+  type CaptureMyWordRequest,
   type ClaimChestRequest,
   type CompleteSessionRequest,
   type CreateSessionRequest,
@@ -60,7 +66,7 @@ import {
 } from '@boro/schemas';
 import { deleteAlreadyGone } from '../account/state';
 import { ApiError, isAuthRejection } from './errors';
-import { buildLearnerRequest, pathOf } from './request';
+import { buildLearnerRequest, pathOf, type HttpMethod } from './request';
 import type { AuthTransport } from '../auth/session';
 
 export { ApiError };
@@ -79,8 +85,8 @@ export interface ApiConfig {
 
 interface Call<T> {
   readonly path: string;
-  /** Absent means POST. GET is a read: no JSON body and no content-type. */
-  readonly method?: 'GET' | 'POST' | 'PATCH';
+  /** Absent means POST. GET and DELETE send no JSON body and no content-type. */
+  readonly method?: HttpMethod;
   readonly body?: unknown;
   readonly parse: (value: unknown) => T;
   readonly idempotencyKey?: string;
@@ -304,6 +310,74 @@ export function getVocabDeck(cfg: ApiConfig, slug: string): Promise<VocabDeckRes
     method: 'GET',
     path: `/v1/vocab/packs/${encodeURIComponent(slug)}/deck`,
     parse: (value) => VocabDeckResponse.parse(value),
+  });
+}
+
+/**
+ * `PUT /v1/my-words/{captureId}` (T-046). The device names the capture, and the key is
+ * the caller's, held across retries; a network failure is queued as `word.capture`
+ * under the same id, so the capture lands once either way.
+ */
+export function captureMyWord(
+  cfg: ApiConfig,
+  captureId: string,
+  body: CaptureMyWordRequest,
+  idempotencyKey: string,
+): Promise<CaptureMyWordResponse> {
+  return asLearner(cfg, {
+    method: 'PUT',
+    path: `/v1/my-words/${encodeURIComponent(captureId)}`,
+    body,
+    parse: (value) => CaptureMyWordResponse.parse(value),
+    idempotencyKey,
+  });
+}
+
+/** `GET /v1/my-words`. Newest first; the cursor is the previous page's `nextCursor`. */
+export function getMyWords(cfg: ApiConfig, cursor?: string): Promise<MyWordListResponse> {
+  const path =
+    cursor === undefined
+      ? '/v1/my-words'
+      : `/v1/my-words?${new URLSearchParams({ cursor }).toString()}`;
+  return asLearner(cfg, {
+    method: 'GET',
+    path,
+    parse: (value) => MyWordListResponse.parse(value),
+  });
+}
+
+/** `DELETE /v1/my-words/{captureId}`. Online only (P122); the word's card stays. */
+export function removeMyWord(
+  cfg: ApiConfig,
+  captureId: string,
+  idempotencyKey: string,
+): Promise<RemoveMyWordResponse> {
+  return asLearner(cfg, {
+    method: 'DELETE',
+    path: `/v1/my-words/${encodeURIComponent(captureId)}`,
+    parse: (value) => RemoveMyWordResponse.parse(value),
+    idempotencyKey,
+  });
+}
+
+/**
+ * `POST /v1/my-words/lookup` — a read. The text goes in the body so a pasted sentence
+ * stays out of URLs.
+ */
+export function lookupMyWords(cfg: ApiConfig, text: string): Promise<MyWordLookupResponse> {
+  return asLearner(cfg, {
+    path: '/v1/my-words/lookup',
+    body: { text },
+    parse: (value) => MyWordLookupResponse.parse(value),
+  });
+}
+
+/** `GET /v1/my-words/deck` (P123). Answers go through `gradeCard` and `gradeNewSense`. */
+export function getMyWordsDeck(cfg: ApiConfig): Promise<MyWordsDeckResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: '/v1/my-words/deck',
+    parse: (value) => MyWordsDeckResponse.parse(value),
   });
 }
 
