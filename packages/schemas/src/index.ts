@@ -22,6 +22,7 @@ export * from './content/vocab.js';
 export * from './learn/explanation.js';
 export * from './learn/myWords.js';
 export * from './learn/notebook.js';
+export * from './learn/noteDoc.js';
 export * from './learn/path.js';
 export * from './learn/session.js';
 export * from './learn/review.js';

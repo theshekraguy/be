@@ -24,6 +24,12 @@ export const layout = {
    * Fits about fourteen Latin letters at `body-l`. `24 §5` P112.
    */
   typedGapWidth: 160,
+  /**
+   * The Notebook editor's writing area before anything is typed: about seven lines of
+   * `body-l` Bangla, so the field reads as a page to write on, not a one-line box. It
+   * grows with the text. `24 §5` P125.
+   */
+  noteEditorMinHeight: 200,
 } as const;
 
 /** Continuous curvature. Never mix more than two radii on one card. */

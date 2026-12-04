@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IsoDateTime, Uuid, paginated } from '../common/primitives.js';
+import { NOTE_DOC_LIMITS, NoteDoc } from './noteDoc.js';
 
 /**
  * The Notebook (খাতা) — `03 RV-7`, `06 §7.6`, `05 §8.3`, T-047a (AQ36, `24 §5` P115).
@@ -17,7 +18,7 @@ export const NOTE_LIMITS = {
   titleChars: 200,
   bodyPlainChars: 20_000,
   /** The serialised `bodyRich` document, in UTF-16 code units. */
-  bodyRichChars: 100_000,
+  bodyRichChars: NOTE_DOC_LIMITS.serialisedChars,
   linksPerNote: 20,
   folderNameChars: 80,
   searchQueryChars: 200,
@@ -52,16 +53,12 @@ export const NoteLink = z.object({ entityType: NoteLinkEntityType, entityId: Uui
 export type NoteLink = z.infer<typeof NoteLink>;
 
 /**
- * `06 §7.6` `body_rich`: "portable rich-text doc model". The model itself is NOT fixed
- * by the docs (`06 §17` DBQ14, open), so the server stores the object as given and
- * reads nothing inside it. `bodyPlain` is the client's plain-text rendering of it,
- * which full-text search indexes.
+ * `06 §7.6` `body_rich`: the Notebook's document format (`noteDoc.ts`, DBQ14 decided
+ * 2026-12-05) — a strict subset of ProseMirror's document JSON. A write must be one;
+ * the server still reads nothing inside it. `bodyPlain` is the client's plain-text
+ * rendering of it (`noteDocPlainText`), which full-text search indexes.
  */
-export const NoteBodyRich = z
-  .record(z.string(), z.unknown())
-  .refine((doc) => JSON.stringify(doc).length <= NOTE_LIMITS.bodyRichChars, {
-    message: `bodyRich is larger than ${NOTE_LIMITS.bodyRichChars} characters`,
-  });
+export const NoteBodyRich = NoteDoc;
 export type NoteBodyRich = z.infer<typeof NoteBodyRich>;
 
 /**
@@ -102,6 +99,8 @@ export const Note = z.object({
   id: Uuid,
   folderId: Uuid.nullable(),
   title: z.string().nullable(),
+  /** A `NoteDoc` for every body written since DBQ14; `{}` (the column default) for a
+   *  note never given one. Read it with `parseNoteDoc`, which says which. */
   bodyRich: z.record(z.string(), z.unknown()),
   bodyPlain: z.string(),
   pinned: z.boolean(),

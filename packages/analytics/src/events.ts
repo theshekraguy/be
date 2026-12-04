@@ -230,6 +230,18 @@ export const EVENTS = {
     newWords: z.number().int().min(0),
   }),
 
+  // ── Notebook (`03 RV-7`, T-047b) ───────────────────────────────────────────
+  // Nothing a learner wrote travels in an event: no title, no text, no query (I10).
+  /** A new note's first save, on the device (it reaches the server at the next sync). */
+  'notebook.note_created': z.object({ inFolder: z.boolean() }),
+  'notebook.note_deleted': z.object({}),
+  'notebook.folder_created': z.object({}),
+  /** A search ran: how many notes it found, and whether the server's search was in it. */
+  'notebook.search_completed': z.object({
+    resultCount: z.number().int().min(0),
+    source: z.enum(['server', 'device']),
+  }),
+
   // ── monetisation (`20 §2`: ads only at launch) ──────────────────────────────
   'ads.rewarded_offered': z.object({ placement: z.enum(['hearts', 'pearls', 'tournament_host']) }),
   'ads.rewarded_completed': z.object({

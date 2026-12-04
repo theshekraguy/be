@@ -175,6 +175,7 @@ export class MyWordsService {
       dueTotal: deck.dueTotal,
       newAvailable: deck.newAvailable,
       newCardsAllowedToday: deck.newCardsAllowedToday,
+      nextDueAt: deck.nextDueAt,
     });
   }
 

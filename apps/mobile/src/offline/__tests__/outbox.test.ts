@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { C } from '@boro/learning-engine';
-import type { SyncBatchRequest, SyncBatchResponse } from '@boro/schemas';
+import { EMPTY_NOTE_DOC, type SyncBatchRequest, type SyncBatchResponse } from '@boro/schemas';
 import { ApiError } from '../../api/errors';
 import { backoffMs, drain, enqueue, flush, singleFlight, type OutboxDeps } from '../outbox';
 import { memoryOutboxStore, type OutboxStore } from '../outboxStore';
@@ -82,9 +82,25 @@ describe('enqueue', () => {
     expect(await h.store.pendingCount()).toBe(0);
   });
 
-  it('refuses an operation the server does not replay', async () => {
+  it('refuses an operation it does not know', async () => {
     const h = harness(allApplied);
-    await expect(enqueue(h.deps, 'note.upsert' as never, {} as never, 0)).rejects.toThrow();
+    await expect(enqueue(h.deps, 'note.archive' as never, {} as never, 0)).rejects.toThrow();
+  });
+
+  it('queues a Notebook write only in the NoteDoc format (T-047b, DBQ14)', async () => {
+    const h = harness(allApplied);
+    const noteId = '01932000-0000-7000-8000-0000000000a1';
+    const body = {
+      clientUpdatedAt: '2026-12-05T09:00:00.000Z',
+      baseUpdatedAt: null,
+      bodyRich: EMPTY_NOTE_DOC,
+      bodyPlain: '',
+    };
+    await enqueue(h.deps, 'note.upsert', { noteId, body }, 360);
+    await expect(
+      enqueue(h.deps, 'note.upsert', { noteId, body: { ...body, bodyRich: {} as never } }, 360),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(await h.store.pendingCount()).toBe(1);
   });
 });
 
