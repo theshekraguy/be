@@ -387,6 +387,9 @@ describeDb('T-030a · GET /v1/review/queue', () => {
     expect(body.cards).toHaveLength(1);
     expect(body.cards[0]?.card.id).toBe(id);
     expect(body.cards[0]?.exercise.type).toBe('fill_blank');
+    // A typed gap carries its answer's length (P112), never the answer.
+    expect(body.cards[0]?.exercise).toMatchObject({ gapLength: ANSWER.correct.length });
+    expect(res.body).not.toContain(ANSWER.correct);
     expect(body.cards[0]?.itemId).toBe(matureExercise);
     expect(body.cards[0]?.card.maturedAt).toBe(at(-DAY));
   });

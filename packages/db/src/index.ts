@@ -53,6 +53,22 @@ export { seedDemoExplanations, DEMO_EXPLAIN_IDS } from './seed/demoExplanations.
 export type { DemoExplanationSeedResult } from './seed/demoExplanations.js';
 export type { CheckpointFixture } from './seed/checkpoint.js';
 export {
+  SHOWCASE_IDS,
+  SHOWCASE_SKIPPED_TYPES,
+  SHOWCASE_TYPES,
+  makeCardsDue,
+  recentLearners,
+  seedShowcase,
+  showcasePlan,
+} from './seed/showcase.js';
+export type {
+  LearnerWithCards,
+  ShowcaseAnswer,
+  ShowcaseLesson,
+  ShowcasePlan,
+  ShowcaseResult,
+} from './seed/showcase.js';
+export {
   bumpSessionCounters,
   cardTargets,
   ensureHeartsState,
@@ -141,7 +157,12 @@ export type {
   RewardTotals,
   StreakRow,
 } from './queries/completion.js';
-export { findLearnerCard, findLiveExercise, loadCardReviewLog } from './queries/grade.js';
+export {
+  findLearnerCard,
+  findLiveExercise,
+  findSenseCard,
+  loadCardReviewLog,
+} from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
 export {
@@ -345,3 +366,25 @@ export type {
   ShopWallet,
 } from './queries/shop.js';
 export type { SettingsColumns, SettingsPatch, SettingsRow } from './queries/settings.js';
+export {
+  deleteNoteFolder,
+  findNote,
+  listNoteFolders,
+  listNoteRevisions,
+  listNotes,
+  searchNotes,
+  upsertNoteFolder,
+  writeNote,
+} from './queries/notebook.js';
+export type {
+  NoteCursor,
+  NoteFolderRow,
+  NoteLinkRow,
+  NoteRecord,
+  NoteRevisionCursor,
+  NoteRevisionRow,
+  NoteSummaryRow,
+  NoteWrite,
+  WriteNoteArgs,
+  WriteNoteOutcome,
+} from './queries/notebook.js';

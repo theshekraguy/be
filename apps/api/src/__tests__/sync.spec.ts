@@ -32,6 +32,7 @@ import { createTokenIssuer } from '../modules/auth/tokens.js';
 import { LearnController } from '../modules/learn/learn.controller.js';
 import { LearnService } from '../modules/learn/learn.service.js';
 import { LEARN_SERVICE } from '../modules/learn/learn.tokens.js';
+import { NotebookService } from '../modules/notebook/notebook.service.js';
 import { QuestsService } from '../modules/quests/quests.service.js';
 import { GradeService } from '../modules/review/grade.service.js';
 import { SyncController } from '../modules/sync/sync.controller.js';
@@ -91,6 +92,7 @@ async function buildApp(db: Database): Promise<NestFastifyApplication> {
             learn,
             new GradeService(db, clock),
             new QuestsService(db, clock),
+            new NotebookService(db, clock),
             auth,
             clock,
           ),

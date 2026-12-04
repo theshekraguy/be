@@ -38,6 +38,9 @@ import { QUESTS_SERVICE } from './modules/quests/quests.tokens.js';
 import { ShopController } from './modules/shop/shop.controller.js';
 import { ShopService } from './modules/shop/shop.service.js';
 import { SHOP_SERVICE } from './modules/shop/shop.tokens.js';
+import { NotebookController } from './modules/notebook/notebook.controller.js';
+import { NotebookService } from './modules/notebook/notebook.service.js';
+import { NOTEBOOK_SERVICE } from './modules/notebook/notebook.tokens.js';
 import { SyncController } from './modules/sync/sync.controller.js';
 import { SyncService } from './modules/sync/sync.service.js';
 import { SYNC_SERVICE } from './modules/sync/sync.tokens.js';
@@ -102,6 +105,7 @@ export class AppModule {
         PathController,
         PackController,
         VocabController,
+        NotebookController,
         AdminAuthController,
         AdminAuditController,
         AdminContentController,
@@ -205,7 +209,20 @@ export class AppModule {
         },
         {
           provide: VOCAB_SERVICE,
-          useFactory: (db: Database): VocabService => new VocabService(db),
+          useFactory: (db: Database): VocabService =>
+            new VocabService(
+              db,
+              systemClock(() => Date.now()),
+            ),
+          inject: [DATABASE],
+        },
+        {
+          provide: NOTEBOOK_SERVICE,
+          useFactory: (db: Database): NotebookService =>
+            new NotebookService(
+              db,
+              systemClock(() => Date.now()),
+            ),
           inject: [DATABASE],
         },
         {
@@ -303,6 +320,7 @@ export class AppModule {
             learn: LearnService,
             grader: GradeService,
             quests: QuestsService,
+            notebook: NotebookService,
             auth: AuthService,
           ): SyncService =>
             new SyncService(
@@ -311,6 +329,7 @@ export class AppModule {
               learn,
               grader,
               quests,
+              notebook,
               auth,
               systemClock(() => Date.now()),
             ),
@@ -320,6 +339,7 @@ export class AppModule {
             LEARN_SERVICE,
             GRADE_SERVICE,
             QUESTS_SERVICE,
+            NOTEBOOK_SERVICE,
             AUTH_SERVICE,
           ],
         },

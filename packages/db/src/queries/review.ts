@@ -29,6 +29,7 @@ import {
 } from '../schema/curriculum.js';
 import { userProfiles, users } from '../schema/identity.js';
 import { srsCards } from '../schema/learning.js';
+import { answerLengthColumn } from './gapLength.js';
 
 export interface ReviewLearner {
   readonly timezone: string;
@@ -185,6 +186,8 @@ export interface ReviewExerciseRow {
   readonly irtDifficulty: number | null;
   readonly irtDiscrimination: number | null;
   readonly medianElapsedMs: number | null;
+  /** Characters in a single-string answer, for sizing a typed gap (P112). Not the answer. */
+  readonly answerLength: number | null;
 }
 
 /**
@@ -214,6 +217,7 @@ export async function listReviewExercises(
       irtDifficulty: exercises.irtDifficulty,
       irtDiscrimination: exercises.irtDiscrimination,
       medianElapsedMs: exercises.medianElapsedMs,
+      answerLength: answerLengthColumn,
     })
     .from(exercises)
     .where(

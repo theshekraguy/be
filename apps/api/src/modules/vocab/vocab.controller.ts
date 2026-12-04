@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Param, Query, UseGuards } from '@nestjs/common
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   VocabPackWordsQuery,
+  type VocabDeckResponse,
   type VocabPacksResponse,
   type VocabPackWordsResponse,
 } from '@boro/schemas';
@@ -11,7 +12,7 @@ import type { AuthenticatedLearner } from '../auth/auth.service.js';
 import type { VocabService } from './vocab.service.js';
 import { VOCAB_SERVICE } from './vocab.tokens.js';
 
-/** `03 LB-3`, AQ29: pack browser and pack words. Read-only. */
+/** `03 LB-3`, AQ29: pack browser and pack words; P114: the pack as a deck. Read-only. */
 @ApiTags('vocab')
 @ApiBearerAuth()
 @UseGuards(AuthGuard)
@@ -33,5 +34,19 @@ export class VocabController {
     @Query(new ZodValidationPipe(VocabPackWordsQuery)) query: VocabPackWordsQuery,
   ): Promise<VocabPackWordsResponse> {
     return this.vocab.packWords(learner.userId, slug, query);
+  }
+
+  /**
+   * P114: the pack as a study deck — due cards, then unstarted words. Read-only;
+   * answers go to `POST /v1/review/cards/{id}/grade` and
+   * `POST /v1/review/senses/{senseId}/grade`.
+   */
+  @Get('packs/:slug/deck')
+  @ApiOperation({ summary: "This pack's due cards and next new words, each with an exercise" })
+  async deck(
+    @CurrentLearner() learner: AuthenticatedLearner,
+    @Param('slug') slug: string,
+  ): Promise<VocabDeckResponse> {
+    return this.vocab.deck(learner.userId, slug);
   }
 }

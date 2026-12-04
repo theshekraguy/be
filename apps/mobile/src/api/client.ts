@@ -41,6 +41,7 @@ import {
   SyncBatchResponse,
   TokenPair,
   UserSettings,
+  VocabDeckResponse,
   VocabPacksResponse,
   VocabPackWordsResponse,
   type ClaimChestRequest,
@@ -295,6 +296,18 @@ export function getVocabPackWords(
 }
 
 /**
+ * `GET /v1/vocab/packs/{slug}/deck` (P114). The pack's due cards, then its next
+ * unstarted words. A read: answers go through `gradeCard` and `gradeNewSense`.
+ */
+export function getVocabDeck(cfg: ApiConfig, slug: string): Promise<VocabDeckResponse> {
+  return asLearner(cfg, {
+    method: 'GET',
+    path: `/v1/vocab/packs/${encodeURIComponent(slug)}/deck`,
+    parse: (value) => VocabDeckResponse.parse(value),
+  });
+}
+
+/**
  * `GET /v1/forest/trees/{id}/journal`. Newest first. The cursor is the previous
  * page's `nextCursor`; the first page omits it and takes the server's page size.
  */
@@ -370,6 +383,25 @@ export function gradeCard(
 ): Promise<GradeCardResponse> {
   return asLearner(cfg, {
     path: `/v1/review/cards/${encodeURIComponent(cardId)}/grade`,
+    body,
+    parse: (value) => GradeCardResponse.parse(value),
+    idempotencyKey,
+  });
+}
+
+/**
+ * `POST /v1/review/senses/{senseId}/grade` (P114): a first answer to a word, which
+ * creates its card on the server. Same key rule as `gradeCard`: the caller's, held
+ * across retries. Online only — no outbox entry (the deck is fetched online).
+ */
+export function gradeNewSense(
+  cfg: ApiConfig,
+  senseId: string,
+  body: GradeCardRequest,
+  idempotencyKey: string,
+): Promise<GradeCardResponse> {
+  return asLearner(cfg, {
+    path: `/v1/review/senses/${encodeURIComponent(senseId)}/grade`,
     body,
     parse: (value) => GradeCardResponse.parse(value),
     idempotencyKey,

@@ -365,6 +365,14 @@ export const REVIEW_TYPES_YOUNG_EXTRA = [
   'word_form',
 ] as const;
 
+/**
+ * `07 §2.3`: a word sense's first card is `recognition` (EN→meaning), introduced on
+ * first encounter with these types, in this order. A first sight outside a lesson
+ * (the Vocabulary Lab deck, P114) shows only these — never a production item on a
+ * word the learner has not met.
+ */
+export const INTRO_TYPES_RECOGNITION = ['mcq_text', 'mcq_image', 'match_pairs'] as const;
+
 /** English-only. `fill_blank` is repeated from the learning set on purpose (`02 §6.4`). */
 export const REVIEW_TYPES_MATURE = [
   'fill_blank',

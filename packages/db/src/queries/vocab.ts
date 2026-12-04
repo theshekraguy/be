@@ -229,8 +229,14 @@ export async function listPackWords(
     readonly packId: string;
     readonly limit: number;
     readonly after: PackWordCursor | null;
+    /**
+     * Only these words, still in pack order (deck study, P114). Absent means the
+     * whole pack. An empty list is no words, not every word.
+     */
+    readonly wordIds?: readonly string[];
   },
 ): Promise<VocabPackWordRow[]> {
+  if (args.wordIds !== undefined && args.wordIds.length === 0) return [];
   const page = await db
     .select({
       wordId: words.id,
@@ -249,6 +255,7 @@ export async function listPackWords(
           SELECT 1 FROM word_senses ws
           WHERE ws.word_id = ${words.id} AND ws.status = 'live'
         )`,
+        args.wordIds === undefined ? sql`true` : inArray(wordPackItems.wordId, [...args.wordIds]),
         args.after === null
           ? sql`true`
           : or(

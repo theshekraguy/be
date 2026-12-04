@@ -25,6 +25,7 @@ import { getReviewQueue, gradeCard, newIdempotencyKey } from '../../src/api/clie
 import type { ApiError } from '../../src/api/client';
 import { ExerciseBody } from '../../src/exercise/ExerciseBody';
 import { answerRequest, elapsedMs, revealedAnswerLabel } from '../../src/exercise/answer';
+import { useGradeCue } from '../../src/exercise/useGradeCue';
 import { AnswerProblem } from '../../src/flow/AnswerProblem';
 import { QuitSheet, useQuitConfirmation } from '../../src/flow/quit';
 import { sectionPending, sectionView } from '../../src/home/state';
@@ -102,6 +103,7 @@ export default function ReviewScreen(): React.ReactElement {
     },
   });
   const { mutate, reset, isPending, isError, data, error } = grade;
+  useGradeCue(data);
 
   const onAnswer = useCallback((next: SubmittedAnswer | null) => {
     setDraft(next);

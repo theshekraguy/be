@@ -82,6 +82,20 @@ export const en: Record<BnKey, string> = {
   'vocab.example': 'Example',
   /** TODO(copy) */
   'vocab.mnemonic': 'Mnemonic',
+  /** TODO(copy): deck study (P114) — the button on a pack's word list. */
+  'vocab.study': 'Study this pack',
+  /** TODO(copy): the label over a word the learner meets for the first time. */
+  'vocab.deck.newWord': 'New word',
+  /** TODO(copy): from the new-word card to its exercise. */
+  'vocab.deck.practise': 'Practise it',
+  /** TODO(copy) */
+  'vocab.deck.done': 'Pack practice done',
+  /** TODO(copy): nothing due and nothing new left in this pack. */
+  'vocab.deck.empty': 'Nothing to study in this pack today. Come back tomorrow',
+  /** TODO(copy): new words are left, but today's allowance (`07 §2.3`) is spent. */
+  'vocab.deck.limitReached': "That's all the new words for today. More tomorrow",
+  /** TODO(copy) */
+  'vocab.deck.backToPack': 'Back to the pack',
 
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'Start',
@@ -353,6 +367,8 @@ export const en: Record<BnKey, string> = {
   'error.sessionIncomplete': 'Some questions in this lesson are still left. Finish them first',
   'error.outOfHearts': 'Out of hearts. Wait, or do some reviews to get one back',
   'error.mistakeNotFound': 'That mistake is not open in your ledger. Choose another',
+  /** TODO(copy): `NEW_CARD_LIMIT_REACHED` (P114). */
+  'error.newCardLimit': "That's all the new words for today. Try again tomorrow",
   'error.insufficientPearls': 'You need more pearls for this. Finish a lesson to earn some',
   'error.cosmeticAlreadyOwned': 'You already have this. No pearls were taken',
   'error.credentialsInvalid': 'That email and password do not match',

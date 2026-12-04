@@ -19,6 +19,8 @@ import { OutboxEntry, SyncBatchRequest } from '../learn/sync.js';
 import { ForestResponse, Tree } from '../forest/forest.js';
 import {
   VOCAB_PACK_TYPE_ORDER,
+  VocabDeckItem,
+  VocabDeckResponse,
   VocabPack,
   VocabPacksResponse,
   VocabPackWordsQuery,
@@ -454,5 +456,72 @@ describe('vocabulary packs (AQ29)', () => {
         nextCursor: null,
       }).data[0]?.mnemonic,
     ).toBeNull();
+  });
+
+  describe('the pack deck (P114)', () => {
+    const exercise = {
+      id: UUID,
+      type: 'mcq_text',
+      skillKey: 'vocabulary',
+      prompt: { bn: 'অর্থ বেছে নাও', en: 'Choose the meaning' },
+      options: [
+        { id: 'a', text: 'bargain' },
+        { id: 'b', text: 'borrow' },
+        { id: 'c', text: 'burden' },
+      ],
+    };
+    const word = {
+      wordId: UUID,
+      lemma: 'bargain',
+      pos: ['verb'],
+      cefr: 'A2',
+      ipaGb: null,
+      senseId: UUID,
+      definitionEn: 'To try to pay less.',
+      glossBn: 'দর কষাকষি করা',
+      example: null,
+      mnemonic: null,
+      status: 'new',
+    };
+    const card = {
+      id: UUID,
+      wordSenseId: UUID,
+      skillId: null,
+      direction: 'recognition',
+      state: 'review',
+      stability: 4,
+      difficulty: 5,
+      due: NOW,
+      lastReviewedAt: NOW,
+      reps: 2,
+      lapses: 0,
+      scheduledDays: 3,
+      maturedAt: null,
+      suspended: false,
+    };
+
+    it('narrows an item on kind: a due card, or a new word with its intro', () => {
+      const review = VocabDeckItem.parse({ kind: 'review', card, exercise, itemId: UUID });
+      expect(review.kind === 'review' && review.card.id).toBe(UUID);
+      const fresh = VocabDeckItem.parse({ kind: 'new', word, exercise, itemId: UUID });
+      expect(fresh.kind === 'new' && fresh.word.lemma).toBe('bargain');
+      expect(VocabDeckItem.safeParse({ kind: 'new', card, exercise, itemId: UUID }).success).toBe(
+        false,
+      );
+    });
+
+    it('parses a deck with its counts', () => {
+      const deck = VocabDeckResponse.parse({
+        pack,
+        items: [{ kind: 'new', word, exercise, itemId: UUID }],
+        dueTotal: 0,
+        newAvailable: 3,
+        newCardsAllowedToday: 10,
+      });
+      expect(deck.items).toHaveLength(1);
+      expect(VocabDeckResponse.safeParse({ ...deck, newCardsAllowedToday: -1 }).success).toBe(
+        false,
+      );
+    });
   });
 });
