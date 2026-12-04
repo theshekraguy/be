@@ -34,8 +34,9 @@ export const Shell: Story = {
                   icon="pearl"
                   iconColor="reward/text"
                   value="12"
-                  accessibilityLabel="১২টা মুক্তা"
+                  accessibilityLabel="১২টা মুক্তা, সিঙ্ক বাকি"
                   onPress={noop}
+                  syncing
                 />
               </>
             }

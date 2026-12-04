@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  */
 const { createAudioPlayer } = vi.hoisted(() => ({ createAudioPlayer: vi.fn() }));
 vi.mock('expo-audio', () => ({ createAudioPlayer }));
+// The haptic half of `playFeedback` has its own tests (`haptics.test.ts`).
+vi.mock('../haptics', () => ({ playHaptic: vi.fn() }));
 
 import { SFX_FOR_HAPTIC, playFeedback, playSfx, setSfxEnabled } from '../sfx';
 
