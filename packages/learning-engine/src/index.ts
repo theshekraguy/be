@@ -334,7 +334,7 @@ export type {
 export { cardTargetOf } from './content/cardTarget.js';
 export type { CardTargetRef } from './content/cardTarget.js';
 export { packProgressCounts, packWordStatus } from './content/packWordStatus.js';
-export { planVocabDeck } from './content/vocabDeck.js';
+export { nextDeckReviewAt, planVocabDeck } from './content/vocabDeck.js';
 export type { VocabDeck, VocabDeckInput } from './content/vocabDeck.js';
 export {
   classifyCaptureInput,

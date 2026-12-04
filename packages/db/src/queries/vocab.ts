@@ -60,6 +60,8 @@ export interface VocabPackWordRow {
 export interface SenseCardRow {
   readonly wordSenseId: string;
   readonly scheduledDays: number | null;
+  /** When the card next falls due (a deck with nothing to study shows it, P130). */
+  readonly dueAt: string;
 }
 
 function isPackType(value: string): value is VocabPackType {
@@ -426,6 +428,7 @@ export async function listSenseCards(
     .select({
       wordSenseId: srsCards.wordSenseId,
       scheduledDays: srsCards.scheduledDays,
+      dueAt: srsCards.dueAt,
     })
     .from(srsCards)
     .where(
@@ -437,9 +440,10 @@ export async function listSenseCards(
     );
   return rows
     .filter(
-      (r): r is { wordSenseId: string; scheduledDays: number | null } => r.wordSenseId !== null,
+      (r): r is { wordSenseId: string; scheduledDays: number | null; dueAt: string } =>
+        r.wordSenseId !== null,
     )
-    .map((r) => ({ wordSenseId: r.wordSenseId, scheduledDays: r.scheduledDays }));
+    .map((r) => ({ wordSenseId: r.wordSenseId, scheduledDays: r.scheduledDays, dueAt: r.dueAt }));
 }
 
 /**

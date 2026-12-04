@@ -2,6 +2,7 @@ import {
   addDays,
   localDate,
   newCardsRemaining,
+  nextDeckReviewAt,
   packProgressCounts,
   packWordStatus,
   pickIntroExercise,
@@ -122,6 +123,7 @@ export class VocabService {
       dueTotal: deck.dueTotal,
       newAvailable: deck.newAvailable,
       newCardsAllowedToday: deck.newCardsAllowedToday,
+      nextDueAt: deck.nextDueAt,
     });
   }
 
@@ -165,6 +167,7 @@ export async function studyDeck(
   dueTotal: number;
   newAvailable: number;
   newCardsAllowedToday: number;
+  nextDueAt: string | null;
   senseByWord: Map<string, string[]>;
   cardsBySense: Map<string, { scheduledDays: number | null }[]>;
 }> {
@@ -226,9 +229,18 @@ export async function studyDeck(
     dueTotal: plan.dueTotal,
     newAvailable: newWords.length,
     newCardsAllowedToday,
+    nextDueAt: nextDueIso(cards, now),
     senseByWord,
     cardsBySense,
   };
+}
+
+function nextDueIso(cards: readonly { readonly dueAt: string }[], now: number): string | null {
+  const next = nextDeckReviewAt(
+    cards.map((c) => Date.parse(c.dueAt)),
+    now,
+  );
+  return next === null ? null : new Date(next).toISOString();
 }
 
 /**
