@@ -147,7 +147,12 @@ export type {
   RewardTotals,
   StreakRow,
 } from './queries/completion.js';
-export { findLearnerCard, findLiveExercise, loadCardReviewLog } from './queries/grade.js';
+export {
+  findLearnerCard,
+  findLiveExercise,
+  findSenseCard,
+  loadCardReviewLog,
+} from './queries/grade.js';
 export { exportLearnerData } from './queries/export.js';
 export { listJournal, loadForest } from './queries/forest.js';
 export {

@@ -1,9 +1,13 @@
 import {
   DEFAULT_SRS,
+  addDays,
   dailyGoalXp,
   deriveRating,
+  isIntroExerciseType,
   localDate,
+  newCardsRemaining,
   reviewReward,
+  startOfLocalDayUtc,
   scheduleCard,
   slotLateReview,
   speciesForOrdinal,
@@ -17,14 +21,20 @@ import {
 } from '@boro/learning-engine';
 import { GradeCardResponse, type GradeCardRequest } from '@boro/schemas';
 import {
+  countIntroducedBetween,
   findLearnerCard,
   findLiveExercise,
+  findOrCreateCard,
+  findReviewLearner,
+  findSenseCard,
   gradeReviewCard,
   loadCardReviewLog,
   type Database,
+  type GradableCard,
+  type GradableExercise,
   type RewardWrites,
 } from '@boro/db';
-import { AppError, NotFoundError } from '../../common/errors/app-error.js';
+import { AppError, NotFoundError, UnauthenticatedError } from '../../common/errors/app-error.js';
 import {
   MAX_TRUSTED_ELAPSED_MS,
   assertServerGraded,
@@ -38,6 +48,7 @@ import {
 } from '../learn/learn.service.js';
 import type { AchievementsService } from '../achievements/achievements.service.js';
 import { unlockAfterReward } from '../achievements/unlock.js';
+import { tzOffsetMinutes } from './review.service.js';
 
 /**
  * `POST /v1/review/cards/{id}/grade` — ring 2.
@@ -63,6 +74,100 @@ export class GradeService {
   ): Promise<GradeCardResponse> {
     const card = await findLearnerCard(this.db, userId, cardId);
     if (card === null) throw new NotFoundError('SRS_CARD_NOT_FOUND', { meta: { cardId } });
+    return this.gradeLoaded(userId, card, req, idempotencyKey, null);
+  }
+
+  /**
+   * `POST /v1/review/senses/{senseId}/grade` — a first answer to a word sense the
+   * learner has no card for (Vocabulary Lab deck study, P114).
+   *
+   * The item must be a live recognition exercise for this sense (`07 §2.3`). With no
+   * card yet, today's new-card allowance is checked on the server (I8: the client
+   * cannot grant itself one), the `recognition` card is created (I3), and the answer
+   * is graded on it exactly as a review is — same rating, same transaction, same
+   * reward. A sense that already has a card is graded as that card, so a second
+   * device or a lesson that got there first cannot fork it.
+   */
+  async gradeNew(
+    userId: string,
+    senseId: string,
+    req: GradeCardRequest,
+    idempotencyKey: string,
+  ): Promise<GradeCardResponse> {
+    const exercise = await findLiveExercise(this.db, req.itemId);
+    if (exercise === null || exercise.senseId !== senseId || !isIntroExerciseType(exercise.type)) {
+      throw new AppError('VALIDATION_FAILED', {
+        detail: 'itemId is not a live recognition exercise for this sense',
+        meta: { senseId, itemId: req.itemId },
+      });
+    }
+    assertServerGraded(exercise.type, req.itemId);
+
+    const existing = await findSenseCard(this.db, userId, senseId, 'recognition');
+    if (existing !== null && existing.state !== 'new') {
+      return this.gradeLoaded(userId, existing, req, idempotencyKey, exercise);
+    }
+
+    let card = existing;
+    if (card === null) {
+      // A `new` card was already counted when it was created, so only a sense with
+      // no card spends today's allowance.
+      await this.assertNewCardAllowed(userId);
+      const created = await findOrCreateCard(
+        this.db,
+        {
+          userId,
+          targetType: 'word_sense',
+          wordSenseId: senseId,
+          skillId: null,
+          direction: 'recognition',
+        },
+        new Date(this.clock.now()).toISOString(),
+      );
+      card = await findLearnerCard(this.db, userId, created.id);
+      if (card === null) throw new AppError('INTERNAL', { detail: 'created card was not found' });
+    }
+    return this.gradeLoaded(userId, card, req, idempotencyKey, exercise);
+  }
+
+  /**
+   * `07 §2.3`: `maxNewCardsPerDay` across the whole app, counted on the learner's
+   * local day from `users.timezone` — the same reading as the review queue's
+   * `newCardsAllowedToday`, so what the deck offers is what this accepts.
+   */
+  private async assertNewCardAllowed(userId: string): Promise<void> {
+    const learner = await findReviewLearner(this.db, userId);
+    if (learner === null) throw new UnauthenticatedError('UNAUTHENTICATED');
+    if (learner.dailyGoalXp === null) {
+      throw new AppError('INTERNAL', { detail: 'learner has no profile' });
+    }
+    const now = this.clock.now();
+    const offset = tzOffsetMinutes(learner.timezone, now);
+    const today = localDate(now, offset);
+    const introduced = await countIntroducedBetween(
+      this.db,
+      userId,
+      new Date(startOfLocalDayUtc(today, offset)).toISOString(),
+      new Date(startOfLocalDayUtc(addDays(today, 1), offset)).toISOString(),
+    );
+    if (newCardsRemaining(learner.dailyGoalXp, introduced) === 0) {
+      throw new AppError('NEW_CARD_LIMIT_REACHED', { meta: { introduced } });
+    }
+  }
+
+  /**
+   * Grades an answer on a loaded card. `exercise` is the item `gradeNew` already
+   * checked; null makes this read and check it. A `new` card is gradable only when
+   * `gradeNew` brought it here — the review route never introduces a card.
+   */
+  private async gradeLoaded(
+    userId: string,
+    card: GradableCard,
+    req: GradeCardRequest,
+    idempotencyKey: string,
+    introduced: GradableExercise | null,
+  ): Promise<GradeCardResponse> {
+    const cardId = card.id;
     if (card.state === 'suspended') {
       throw new AppError('SRS_CARD_SUSPENDED', { meta: { cardId } });
     }
@@ -75,14 +180,16 @@ export class GradeService {
       card.lastReviewAt !== null && atMs < Date.parse(card.lastReviewAt)
         ? await this.replayableLog(userId, cardId, card.reps)
         : null;
+    const firstSight = card.state === 'new' && introduced !== null;
     if (
       late === null &&
+      !firstSight &&
       (card.state === 'new' || card.dueAt === null || Date.parse(card.dueAt) > atMs)
     ) {
       throw new AppError('SRS_CARD_NOT_DUE', { meta: { cardId } });
     }
 
-    const exercise = await findLiveExercise(this.db, req.itemId);
+    const exercise = introduced ?? (await findLiveExercise(this.db, req.itemId));
     const targetsCard =
       exercise !== null &&
       (card.wordSenseId !== null

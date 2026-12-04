@@ -115,6 +115,7 @@ export default function VocabPackWordsScreen(): React.ReactElement {
         )
       ) : (
         <WordList
+          slug={slug}
           pages={query.data.pages}
           hasNextPage={query.hasNextPage}
           isFetchingNextPage={query.isFetchingNextPage}
@@ -128,6 +129,7 @@ export default function VocabPackWordsScreen(): React.ReactElement {
 }
 
 function WordList({
+  slug,
   pages,
   hasNextPage,
   isFetchingNextPage,
@@ -135,6 +137,7 @@ function WordList({
   error,
   fetchNextPage,
 }: {
+  readonly slug: string;
   readonly pages: readonly { readonly data: readonly VocabPackWord[] }[];
   readonly hasNextPage: boolean;
   readonly isFetchingNextPage: boolean;
@@ -165,6 +168,7 @@ function WordList({
           />
         )}
         keyExtractor={(item) => item.wordId}
+        ListHeaderComponent={<StudyButton slug={slug} />}
         ListFooterComponent={
           isFetchingNextPage ? (
             <Box padding={4}>
@@ -187,6 +191,26 @@ function WordList({
       />
       <MnemonicSheet word={open} onClose={() => setOpen(null)} />
     </>
+  );
+}
+
+/**
+ * P114: deck study starts from the pack it studies. Above the list, so it is there
+ * before the first scroll; the deck itself decides whether there is anything to do.
+ */
+function StudyButton({ slug }: { readonly slug: string }): React.ReactElement {
+  const { t } = useLocale();
+  const router = useRouter();
+  return (
+    <View style={{ paddingTop: spaceAt(4), paddingBottom: spaceAt(4) }}>
+      <Button
+        variant="slab"
+        size="lg"
+        label={t('vocab.study')}
+        onPress={() => router.push(`/vocab-deck/${encodeURIComponent(slug)}`)}
+        testID="vocab-study"
+      />
+    </View>
   );
 }
 

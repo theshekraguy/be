@@ -22,6 +22,7 @@ export {
   COSMETIC_KINDS,
   FOREST_SCORE,
   GP_WEIGHTS,
+  INTRO_TYPES_RECOGNITION,
   MISTAKE_LEDGER,
   PEARL_COSTS,
   PEARLS,
@@ -149,7 +150,12 @@ export {
 export type { Interleavable, InterleaveViolation } from './selection/interleave.js';
 export { buildLessonQueue, reviewSlotCount } from './selection/lessonQueue.js';
 export { pathStatuses, type PathNodeStatus } from './selection/path.js';
-export { allowedReviewExerciseTypes, pickReviewExercise } from './selection/reviewExercise.js';
+export {
+  allowedReviewExerciseTypes,
+  isIntroExerciseType,
+  pickIntroExercise,
+  pickReviewExercise,
+} from './selection/reviewExercise.js';
 export type { ReviewExerciseCandidate } from './selection/reviewExercise.js';
 
 // gamification
@@ -305,6 +311,8 @@ export type {
 export { cardTargetOf } from './content/cardTarget.js';
 export type { CardTargetRef } from './content/cardTarget.js';
 export { packProgressCounts, packWordStatus } from './content/packWordStatus.js';
+export { planVocabDeck } from './content/vocabDeck.js';
+export type { VocabDeck, VocabDeckInput } from './content/vocabDeck.js';
 export type {
   PackProgressCounts,
   PackWordCardInput,

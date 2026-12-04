@@ -4,11 +4,17 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   C,
+  INTRO_TYPES_RECOGNITION,
   REVIEW_TYPES_LEARNING,
   REVIEW_TYPES_MATURE,
   REVIEW_TYPES_YOUNG_EXTRA,
 } from '../../constants.js';
-import { allowedReviewExerciseTypes, pickReviewExercise } from '../reviewExercise.js';
+import {
+  allowedReviewExerciseTypes,
+  isIntroExerciseType,
+  pickIntroExercise,
+  pickReviewExercise,
+} from '../reviewExercise.js';
 
 /** `02 §6.4`, locked as text so a quiet edit of the constant fails here. */
 const LEARNING = [
@@ -121,5 +127,33 @@ describe('pickReviewExercise', () => {
   it('treats two identical candidates as equal', () => {
     const same = candidate('00000000-0000-4000-8000-00000000000a', 'fill_blank');
     expect(pickReviewExercise([same, { ...same }], learning, 0)?.id).toBe(same.id);
+  });
+});
+
+describe('pickIntroExercise — 07 §2.3, P114', () => {
+  it('picks recognition types only, in the documented order, then by id', () => {
+    const candidates = [
+      candidate('00000000-0000-4000-8000-000000000003', 'match_pairs'),
+      candidate('00000000-0000-4000-8000-000000000002', 'mcq_text'),
+      candidate('00000000-0000-4000-8000-000000000001', 'fill_blank'),
+    ];
+    expect(pickIntroExercise(candidates)?.type).toBe('mcq_text');
+    expect(pickIntroExercise(candidates.slice(0, 1))?.type).toBe('match_pairs');
+  });
+
+  it('never falls back to a production item on a word the learner has not met', () => {
+    const candidates = [
+      candidate('00000000-0000-4000-8000-000000000001', 'type_translate_en'),
+      candidate('00000000-0000-4000-8000-000000000002', 'fill_blank'),
+    ];
+    expect(pickIntroExercise(candidates)).toBeNull();
+    expect(pickIntroExercise([])).toBeNull();
+  });
+
+  it('names exactly the recognition types as intro types', () => {
+    for (const type of INTRO_TYPES_RECOGNITION) expect(isIntroExerciseType(type)).toBe(true);
+    for (const type of ['fill_blank', 'type_translate_en', 'dictation', 'write_sentence']) {
+      expect(isIntroExerciseType(type)).toBe(false);
+    }
   });
 });
