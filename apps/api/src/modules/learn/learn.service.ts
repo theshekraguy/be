@@ -98,6 +98,7 @@ import { loadServableDue } from '../review/servable-due.js';
 import type { AchievementsService } from '../achievements/achievements.service.js';
 import { unlockAfterReward } from '../achievements/unlock.js';
 import { CLIENT_RENDERED_TYPES } from './clientTypes.js';
+import { withGapLength } from './gapLength.js';
 
 /**
  * Exercise types a lesson may serve: graded by the engine AND rendered by the app. A
@@ -638,14 +639,17 @@ export class LearnService {
     srsCardId: string | null,
   ): QueueItem {
     const payload = row.payload as Record<string, unknown>;
-    const exercise = {
-      ...payload,
-      id: row.id,
-      type: row.type,
-      ...(row.irtDifficulty !== null ? { irtDifficulty: row.irtDifficulty } : {}),
-      ...(row.irtDiscrimination !== null ? { irtDiscrimination: row.irtDiscrimination } : {}),
-      ...(row.medianElapsedMs !== null ? { medianElapsedMs: row.medianElapsedMs } : {}),
-    } as Exercise;
+    const exercise = withGapLength(
+      {
+        ...payload,
+        id: row.id,
+        type: row.type,
+        ...(row.irtDifficulty !== null ? { irtDifficulty: row.irtDifficulty } : {}),
+        ...(row.irtDiscrimination !== null ? { irtDiscrimination: row.irtDiscrimination } : {}),
+        ...(row.medianElapsedMs !== null ? { medianElapsedMs: row.medianElapsedMs } : {}),
+      },
+      row.answerLength,
+    ) as Exercise;
 
     return {
       itemId: row.id,
@@ -661,6 +665,7 @@ interface QueueExercise {
   readonly id: string;
   readonly type: string;
   readonly payload: unknown;
+  readonly answerLength: number | null;
   readonly skillId: string | null;
   readonly irtDifficulty: number | null;
   readonly irtDiscrimination: number | null;

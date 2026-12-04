@@ -47,12 +47,14 @@ import {
   FETCH_REPORT,
   FINAL_BASE,
   GENERATE_REPORT,
+  VALIDATE_REPORT,
   JOIN_REPORT,
   RAW,
   SELECT_REPORT,
   STAGE_BASE,
 } from './sources.js';
 import type { StageReport } from './report.js';
+import { validateContent, type ValidateInput, type ValidateReport } from './validate.js';
 import { buildWordRecords, type BuildRecordsReport } from './word.js';
 
 export async function runNormalise(
@@ -295,6 +297,48 @@ export async function runGenerate(
   log(
     `generate-ex: words=${report.words} senses=${report.senses} items=${report.items} ` +
       `notEnriched=${recordsReport.notEnriched} spotCheck=${report.spotCheck}`,
+  );
+  return stageReport;
+}
+
+export interface ValidateStageReport {
+  /** How many selected words have a record at all — a word never enriched is not checked. */
+  readonly records: BuildRecordsReport;
+  readonly validate: ValidateReport;
+}
+
+/**
+ * Stage 8 (`21 §9`): validates the word records and `finalDir/exercises.jsonl` and writes
+ * `stageDir/validate.report.json`. The caller fails the build when `validate.passed` is
+ * false. A missing `exercises.jsonl` throws: stage 7 has not run.
+ */
+export async function runValidate(
+  stageDir: string,
+  draftDir: string,
+  finalDir: string,
+  options: Partial<Pick<ValidateInput, 'audioFor' | 'forbiddenTerms'>> = {},
+  log: (message: string) => void = console.log,
+): Promise<ValidateStageReport> {
+  const selected = selectedWordSchema
+    .array()
+    .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`)));
+  const enriched = enrichedRowSchema
+    .array()
+    .parse(await readIfExists(join(draftDir, `${DRAFT_BASE.enriched}.jsonl`)));
+  const exercises = generatedExerciseSchema
+    .array()
+    .parse(await readJsonlFile(join(finalDir, `${FINAL_BASE.exercises}.jsonl`)));
+  const { records, report: recordsReport } = buildWordRecords(selected, enriched);
+  const { report } = validateContent({ words: records, exercises, ...options });
+  const stageReport: ValidateStageReport = { records: recordsReport, validate: report };
+  await writeJsonFile(join(stageDir, VALIDATE_REPORT), stageReport);
+  const failing = Object.entries(report.rules)
+    .filter(([, r]) => r.failures > 0)
+    .map(([id, r]) => `${id}=${r.failures}`);
+  log(
+    `validate: ${report.passed ? 'PASS' : 'FAIL'} words=${report.words} exercises=${report.exercises} ` +
+      `notEnriched=${recordsReport.notEnriched}` +
+      (failing.length > 0 ? ` ${failing.join(' ')}` : ''),
   );
   return stageReport;
 }

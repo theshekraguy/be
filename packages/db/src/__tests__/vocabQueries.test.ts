@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Database } from '../client.js';
 import { seedLearner, seedMvp } from '../seed/mvp.js';
 import { seedVocabCard, seedVocabPack } from '../seed/vocab.js';
+import { findSenseCard } from '../queries/grade.js';
 import {
   findLivePackBySlug,
   listLivePacks,
@@ -98,5 +99,47 @@ describeDb('vocab pack queries', () => {
     await seedVocabCard(db, { userId, senseId, scheduledDays: 5 });
     const cards = await listSenseCards(db, userId, [senseId]);
     expect(cards).toEqual([{ wordSenseId: senseId, scheduledDays: 5 }]);
+  });
+
+  it('limits a words read to the given ids, keeping pack order (deck study, P114)', async () => {
+    const pack = await seedVocabPack(db, {
+      slug: `subset-${suffix}`,
+      packType: 'frequency',
+      words: [
+        { lemma: `s1-${suffix}`, ordinal: 3 },
+        { lemma: `s2-${suffix}`, ordinal: 1 },
+        { lemma: `s3-${suffix}`, ordinal: 2 },
+      ],
+    });
+    const [w1, , w3] = pack.wordIds;
+    if (w1 === undefined || w3 === undefined) throw new Error('words');
+    const rows = await listPackWords(db, {
+      packId: pack.packId,
+      limit: 10,
+      after: null,
+      wordIds: [w1, w3],
+    });
+    expect(rows.map((r) => r.lemma)).toEqual([`s3-${suffix}`, `s1-${suffix}`]);
+    expect(
+      await listPackWords(db, { packId: pack.packId, limit: 10, after: null, wordIds: [] }),
+    ).toEqual([]);
+  });
+
+  it("finds a learner's card for a sense and direction, and nobody else's", async () => {
+    const userId = await seedLearner(db, randomUUID());
+    const other = await seedLearner(db, randomUUID());
+    const pack = await seedVocabPack(db, {
+      slug: `sense-card-${suffix}`,
+      packType: 'exam',
+      words: [{ lemma: `sc-${suffix}`, ordinal: 1 }],
+    });
+    const senseId = pack.senseIds[0];
+    if (senseId === undefined) throw new Error('no sense');
+    expect(await findSenseCard(db, userId, senseId, 'recognition')).toBeNull();
+    const cardId = await seedVocabCard(db, { userId, senseId, scheduledDays: 2 });
+    const found = await findSenseCard(db, userId, senseId, 'recognition');
+    expect(found).toMatchObject({ id: cardId, wordSenseId: senseId, direction: 'recognition' });
+    expect(await findSenseCard(db, userId, senseId, 'production')).toBeNull();
+    expect(await findSenseCard(db, other, senseId, 'recognition')).toBeNull();
   });
 });

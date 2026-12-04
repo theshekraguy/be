@@ -179,7 +179,11 @@ export class AppModule {
         },
         {
           provide: VOCAB_SERVICE,
-          useFactory: (db: Database): VocabService => new VocabService(db),
+          useFactory: (db: Database): VocabService =>
+            new VocabService(
+              db,
+              systemClock(() => Date.now()),
+            ),
           inject: [DATABASE],
         },
         {

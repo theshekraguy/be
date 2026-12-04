@@ -46,7 +46,14 @@ describeDb('vocabulary packs', () => {
               { refreshTtlSeconds: 90 * 24 * 3600 },
             ),
         },
-        { provide: VOCAB_SERVICE, useFactory: (): VocabService => new VocabService(db) },
+        {
+          provide: VOCAB_SERVICE,
+          useFactory: (): VocabService =>
+            new VocabService(
+              db,
+              systemClock(() => Date.now()),
+            ),
+        },
         AuthGuard,
         OptionalAuthGuard,
       ],

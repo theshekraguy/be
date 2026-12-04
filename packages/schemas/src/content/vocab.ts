@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { Band, Cefr, LocalisedText, Uuid } from '../common/primitives.js';
+import { SrsCard } from '../learn/review.js';
+import { Exercise } from './exercise.js';
 
 /**
  * Vocabulary Lab packs — `03 LB-3`, AQ29. Read-only browser shapes.
@@ -101,3 +103,43 @@ export const VocabPackWordsResponse = z.object({
   nextCursor: z.string().nullable(),
 });
 export type VocabPackWordsResponse = z.infer<typeof VocabPackWordsResponse>;
+
+/**
+ * `GET /v1/vocab/packs/{slug}/deck` — the pack studied as a deck (`03 LB-3`, P114).
+ *
+ * `review` items are the learner's due cards for this pack's senses, graded through
+ * `POST /v1/review/cards/{id}/grade`. `new` items are unstarted words, shown once as
+ * `word` and then as `exercise`, graded through `POST /v1/review/senses/{senseId}/grade`,
+ * which creates the card (I3). Due first, then new, in the order served.
+ */
+export const VocabDeckReviewItem = z.object({
+  kind: z.literal('review'),
+  card: SrsCard,
+  exercise: Exercise,
+  itemId: z.string().min(1),
+});
+export type VocabDeckReviewItem = z.infer<typeof VocabDeckReviewItem>;
+
+export const VocabDeckNewItem = z.object({
+  kind: z.literal('new'),
+  /** The pack word list's own row, `status: 'new'`: what the intro step shows. */
+  word: VocabPackWord,
+  exercise: Exercise,
+  itemId: z.string().min(1),
+});
+export type VocabDeckNewItem = z.infer<typeof VocabDeckNewItem>;
+
+export const VocabDeckItem = z.discriminatedUnion('kind', [VocabDeckReviewItem, VocabDeckNewItem]);
+export type VocabDeckItem = z.infer<typeof VocabDeckItem>;
+
+export const VocabDeckResponse = z.object({
+  pack: VocabPack,
+  items: z.array(VocabDeckItem),
+  /** Due cards in this pack that can be shown, before the session cap. */
+  dueTotal: z.number().int().min(0),
+  /** Unstarted words in this pack that have an intro exercise, before the throttle. */
+  newAvailable: z.number().int().min(0),
+  /** `07 §2.3`: what is left of today's new-card allowance, across the whole app. */
+  newCardsAllowedToday: z.number().int().min(0),
+});
+export type VocabDeckResponse = z.infer<typeof VocabDeckResponse>;

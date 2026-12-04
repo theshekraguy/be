@@ -81,3 +81,4 @@ export const ENRICH_REPORT = 'enrich.report.json';
  */
 export const FINAL_BASE = { exercises: 'exercises' } as const;
 export const GENERATE_REPORT = 'generate-ex.report.json';
+export const VALIDATE_REPORT = 'validate.report.json';

@@ -29,6 +29,7 @@ import {
 } from '@boro/db';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
 import { CLIENT_RENDERED_TYPES } from '../learn/clientTypes.js';
+import { withGapLength } from '../learn/gapLength.js';
 import {
   MAX_TRUSTED_ELAPSED_MS,
   assertServerGraded,
@@ -274,14 +275,18 @@ function toClientExercise(row: {
   readonly irtDifficulty: number | null;
   readonly irtDiscrimination: number | null;
   readonly medianElapsedMs: number | null;
+  readonly answerLength: number | null;
 }): Exercise {
   const payload = row.payload as Record<string, unknown>;
-  return {
-    ...payload,
-    id: row.exerciseId,
-    type: row.type,
-    ...(row.irtDifficulty !== null ? { irtDifficulty: row.irtDifficulty } : {}),
-    ...(row.irtDiscrimination !== null ? { irtDiscrimination: row.irtDiscrimination } : {}),
-    ...(row.medianElapsedMs !== null ? { medianElapsedMs: row.medianElapsedMs } : {}),
-  } as Exercise;
+  return withGapLength(
+    {
+      ...payload,
+      id: row.exerciseId,
+      type: row.type,
+      ...(row.irtDifficulty !== null ? { irtDifficulty: row.irtDifficulty } : {}),
+      ...(row.irtDiscrimination !== null ? { irtDiscrimination: row.irtDiscrimination } : {}),
+      ...(row.medianElapsedMs !== null ? { medianElapsedMs: row.medianElapsedMs } : {}),
+    },
+    row.answerLength,
+  ) as Exercise;
 }

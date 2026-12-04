@@ -18,6 +18,7 @@ import {
 import { ZodError, type ZodType } from 'zod';
 import { AppError, UnauthenticatedError } from '../../common/errors/app-error.js';
 import { loadServableDue } from './servable-due.js';
+import { withGapLength } from '../learn/gapLength.js';
 
 /**
  * Today's review queue — ring 2.
@@ -100,7 +101,7 @@ export class ReviewService {
  * Hour 24 is left alone: `Date.UTC` rolls it into the next day, which is what
  * 24:00 means. Clamping it to 0 without rolling the date would be a day early.
  */
-function tzOffsetMinutes(timeZone: string, utcMs: number): number {
+export function tzOffsetMinutes(timeZone: string, utcMs: number): number {
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat('en-US', {
@@ -143,7 +144,7 @@ function tzOffsetMinutes(timeZone: string, utcMs: number): number {
   return Math.round((asUtc - utcMs) / 60_000);
 }
 
-function toSrsCard(row: ReviewCardRow): unknown {
+export function toSrsCard(row: ReviewCardRow): unknown {
   return {
     id: row.id,
     wordSenseId: row.wordSenseId,
@@ -166,16 +167,19 @@ function toSrsCard(row: ReviewCardRow): unknown {
 }
 
 /** The learner's copy of an item. The answer key is not selected, so it cannot leak. */
-function toExercise(row: ReviewExerciseRow): Exercise {
+export function toExercise(row: ReviewExerciseRow): Exercise {
   const payload = row.payload as Record<string, unknown>;
-  return {
-    ...payload,
-    id: row.id,
-    type: row.type,
-    ...(row.irtDifficulty !== null ? { irtDifficulty: row.irtDifficulty } : {}),
-    ...(row.irtDiscrimination !== null ? { irtDiscrimination: row.irtDiscrimination } : {}),
-    ...(row.medianElapsedMs !== null ? { medianElapsedMs: row.medianElapsedMs } : {}),
-  } as Exercise;
+  return withGapLength(
+    {
+      ...payload,
+      id: row.id,
+      type: row.type,
+      ...(row.irtDifficulty !== null ? { irtDifficulty: row.irtDifficulty } : {}),
+      ...(row.irtDiscrimination !== null ? { irtDiscrimination: row.irtDiscrimination } : {}),
+      ...(row.medianElapsedMs !== null ? { medianElapsedMs: row.medianElapsedMs } : {}),
+    },
+    row.answerLength,
+  ) as Exercise;
 }
 
 /**
