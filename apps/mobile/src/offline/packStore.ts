@@ -19,6 +19,10 @@ export interface StoredPack {
   /** Epoch milliseconds. */
   readonly downloadedAt: number;
   readonly lastOpenedAt: number | null;
+  /**
+   * Unused since P109: the learner can no longer pin a pack against the idle prune.
+   * The device column stays, because dropping it needs a migration for no gain.
+   */
   readonly pinned: boolean;
 }
 
@@ -32,7 +36,6 @@ export interface PackStore {
   remove(unitId: string): Promise<void>;
   list(): Promise<StoredPackMeta[]>;
   markOpened(unitId: string, atMs: number): Promise<void>;
-  setPinned(unitId: string, pinned: boolean): Promise<void>;
 }
 
 const meta = {
@@ -91,14 +94,6 @@ export function sqlitePackStore(db: () => Promise<OfflineDb>): PackStore {
         .set({ lastOpenedAt: atMs })
         .where(eq(offlinePacks.unitId, unitId));
     },
-    async setPinned(unitId, pinned) {
-      await (
-        await db()
-      )
-        .update(offlinePacks)
-        .set({ pinned })
-        .where(eq(offlinePacks.unitId, unitId));
-    },
   };
 }
 
@@ -128,6 +123,5 @@ export function memoryPackStore(): PackStore {
         pinned: p.pinned,
       })),
     markOpened: async (unitId, atMs) => update(unitId, { lastOpenedAt: atMs }),
-    setPinned: async (unitId, pinned) => update(unitId, { pinned }),
   };
 }

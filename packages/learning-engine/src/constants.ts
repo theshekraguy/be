@@ -172,8 +172,8 @@ export const C = {
   offline: {
     /**
      * `03 PA-6`: a downloaded unit pack not opened for this many days is pruned
-     * from the device unless pinned. Counted from the last time it was opened,
-     * falling back to its download (`24 §5` P97), so a unit still in use stays.
+     * from the device. Counted from the last time it was opened, falling back to
+     * its download (`24 §5` P97), so a unit still in use stays. No pinning (P109).
      */
     packPruneAfterDays: 30,
   },

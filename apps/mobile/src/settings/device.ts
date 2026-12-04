@@ -14,6 +14,8 @@ export const DEFAULT_THEME = 'system' satisfies UserSettings['theme'];
 export const DEFAULT_LITE = 'auto' satisfies UserSettings['liteMode'];
 /** `03 §14`: sound effects default on. */
 export const DEFAULT_SOUND_EFFECTS = true satisfies UserSettings['soundEffects'];
+/** `03 §14`: haptics default on. */
+export const DEFAULT_HAPTICS = true satisfies UserSettings['haptics'];
 
 /** Until `GET /v1/me/settings` resolves, the app follows the phone. */
 export function themeChoice(settings: UserSettings | undefined): UserSettings['theme'] {
@@ -28,6 +30,11 @@ export function liteChoice(settings: UserSettings | undefined): UserSettings['li
 /** Until the read resolves, sound effects follow the default. */
 export function soundEffectsChoice(settings: UserSettings | undefined): boolean {
   return settings?.soundEffects ?? DEFAULT_SOUND_EFFECTS;
+}
+
+/** Until the read resolves, haptics follow the default. */
+export function hapticsChoice(settings: UserSettings | undefined): boolean {
+  return settings?.haptics ?? DEFAULT_HAPTICS;
 }
 
 export interface ReadableDevice {

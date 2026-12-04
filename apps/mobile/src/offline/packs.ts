@@ -12,6 +12,7 @@ import { sqlitePackStore, type StoredPackMeta } from './packStore';
 import {
   openUnitPack,
   prunePacks,
+  removePack,
   syncUnitPack,
   type PackDeps,
   type PackSyncResult,
@@ -48,6 +49,11 @@ export function pruneIdlePacks(): Promise<string[]> {
   return prunePacks(deps());
 }
 
+/** The learner's "remove download" (P109). */
+export function removeUnitPack(unitId: string): Promise<void> {
+  return removePack(unitId, deps());
+}
+
 /** The manifest alone: what the size-before-download step shows (`03 PA-6`). */
 export function fetchPackManifest(unitId: string): Promise<LessonPackManifest> {
   return deps().fetchManifest(unitId);
@@ -56,11 +62,6 @@ export function fetchPackManifest(unitId: string): Promise<LessonPackManifest> {
 /** Every pack on the device, without bodies: the unit banners' "available offline". */
 export function listStoredPacks(): Promise<StoredPackMeta[]> {
   return deps().store.list();
-}
-
-/** `03 PA-6`: a pinned pack is never auto-pruned. */
-export function setPackPinned(unitId: string, pinned: boolean): Promise<void> {
-  return deps().store.setPinned(unitId, pinned);
 }
 
 /**

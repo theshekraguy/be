@@ -35,7 +35,7 @@ on. **Agents: implement against the acceptance criteria, not against your own id
 | `PA-3` | **Checkpoint quiz** | P0 | 15 items, 70% to pass, repair-set offer on fail, never a hard block. |
 | `PA-4` | **Legendary / perfect-lesson re-run** | P1 | A completed lesson can be re-run at higher difficulty for bonus XP and a gold ring on the node. |
 | `PA-5` | **Jump-ahead test** | P1 | "I already know this unit" → 10-item test, pass = unit marked complete without grinding. |
-| `PA-6` | **Offline lesson packs** | P0 | Download a whole unit (lessons + audio) over Wi-Fi. Size shown before download. Auto-prune packs older than 30 days unless pinned. |
+| `PA-6` | **Offline lesson packs** | P0 | Download a whole unit (lessons + audio) over Wi-Fi. Size shown before download. Auto-prune packs not opened for 30 days. The learner can remove a downloaded unit to free space; there is no pin (founder, 2026-12-04, `24` P109). |
 | `PA-7` | Section completion celebration | P0 | One screen with: unit badge, words learned, tree growth delta, share card offer. ≤ 3 s, skippable. |
 
 ---

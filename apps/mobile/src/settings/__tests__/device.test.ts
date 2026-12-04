@@ -4,6 +4,7 @@ import type { UserSettings } from '@boro/schemas';
 import {
   androidApiLevel,
   deviceInfo,
+  hapticsChoice,
   liteChoice,
   soundEffectsChoice,
   themeChoice,
@@ -36,6 +37,14 @@ describe('sound effects default', () => {
     expect(soundEffectsChoice(undefined)).toBe(true);
     expect(soundEffectsChoice(stored)).toBe(true);
     expect(soundEffectsChoice({ ...stored, soundEffects: false })).toBe(false);
+  });
+});
+
+describe('haptics default', () => {
+  it('is on until a settings object exists, then follows it', () => {
+    expect(hapticsChoice(undefined)).toBe(true);
+    expect(hapticsChoice(stored)).toBe(true);
+    expect(hapticsChoice({ ...stored, haptics: false })).toBe(false);
   });
 });
 
