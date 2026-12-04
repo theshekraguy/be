@@ -78,6 +78,7 @@ import {
   checkpointView,
   feedbackKey,
   heartRowCount,
+  leaveFinishedLesson,
   nextStep,
   type CheckpointView,
 } from '../../src/lesson/results';
@@ -571,7 +572,7 @@ function Results({ data }: { readonly data: CompleteSessionResponse }): React.Re
       }
       extra={view !== null ? <CheckpointBlock view={view} /> : null}
       action={
-        <Link href={step.href as Href} asChild>
+        <Link href={step.href as Href} {...leaveFinishedLesson(step.href)} asChild>
           <Button variant="slab" size="lg" label={t(step.labelKey)} testID="results-next" />
         </Link>
       }
@@ -597,7 +598,12 @@ function CheckpointBlock({ view }: { readonly view: CheckpointView }): React.Rea
       <Text token="body-l">{view.scoreLabel}</Text>
       <Text token="body-l">{view.outcome}</Text>
       {view.repairs.map((item) => (
-        <Link key={item.lessonId} href={item.href as Href} asChild>
+        <Link
+          key={item.lessonId}
+          href={item.href as Href}
+          {...leaveFinishedLesson(item.href)}
+          asChild
+        >
           <Button variant="secondary" size="lg" label={item.label} />
         </Link>
       ))}
@@ -640,7 +646,7 @@ function OfflineDone(): React.ReactElement {
 function HomeButton(): React.ReactElement {
   const { t } = useLocale();
   return (
-    <Link href="/" asChild>
+    <Link href="/" {...leaveFinishedLesson('/')} asChild>
       <Button variant="slab" size="lg" label={t('lesson.goHome')} />
     </Link>
   );
