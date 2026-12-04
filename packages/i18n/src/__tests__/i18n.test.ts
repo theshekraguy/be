@@ -420,3 +420,39 @@ describe('durations — for "next heart at …"', () => {
     expect(formatDuration(-5000, { locale: 'en' })).toBe('0 min');
   });
 });
+
+describe('push copy — 03 NT-1–NT-5, T-055a', () => {
+  it('has a title and body for every template, and every drafted practice variant', () => {
+    for (const key of [
+      'notify.practice.title',
+      'notify.practice.body.1',
+      'notify.practice.body.2',
+      'notify.practice.body.3',
+      'notify.streakRisk.title',
+      'notify.streakRisk.body',
+      'notify.reviewsDue.title',
+      'notify.reviewsDue.body',
+      'notify.treeStage.title',
+      'notify.treeStage.body',
+    ] as const) {
+      expect(bn[key].length, key).toBeGreaterThan(0);
+      expect(en[key].length, key).toBeGreaterThan(0);
+    }
+  });
+
+  it('never frames a streak push as loss (03 NT-2, I4)', () => {
+    for (const key of ['notify.streakRisk.title', 'notify.streakRisk.body'] as const) {
+      expect(bn[key]).not.toMatch(/হারিয়ে|মুছে|শেষ হয়ে/);
+      expect(en[key].toLowerCase()).not.toMatch(/lose|lost|losing/);
+    }
+  });
+
+  it('renders the streak warning in Bangla numerals when the learner asks for them', () => {
+    expect(translate('notify.streakRisk.body', {}, { locale: 'bn', banglaNumerals: true })).toBe(
+      '৫ মিনিট পেলে স্ট্রিক বাঁচে।',
+    );
+    expect(
+      translate('notify.streakRisk.title', { count: 12 }, { locale: 'bn', banglaNumerals: true }),
+    ).toBe('১২ দিনের স্ট্রিক');
+  });
+});
