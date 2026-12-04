@@ -35,7 +35,7 @@ import type { NotebookService } from './notebook.service.js';
 import { NOTEBOOK_SERVICE } from './notebook.tokens.js';
 
 /**
- * The Notebook (খাতা) — `03 RV-7`, `06 §7.6`, T-047a (AQ35).
+ * The Notebook (খাতা) — `03 RV-7`, `06 §7.6`, T-047a (AQ36).
  *
  * The device names every note and folder, so a create and an edit are the same `PUT`,
  * and the same request can be replayed from the offline outbox (`05 §8.2`). Every

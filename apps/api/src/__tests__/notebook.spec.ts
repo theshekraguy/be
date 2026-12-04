@@ -40,7 +40,7 @@ import { SYNC_SERVICE } from '../modules/sync/sync.tokens.js';
 import { TEST_PRIVATE_KEY_PEM } from './keys.js';
 
 /**
- * T-047a against a real Postgres: every Notebook endpoint (`03 RV-7`, `06 §7.6`, AQ35),
+ * T-047a against a real Postgres: every Notebook endpoint (`03 RV-7`, `06 §7.6`, AQ36),
  * owner scoping (another learner's note is a 404, never a 403), field-level
  * last-writer-wins with the loser kept (`05 §8.3`), and the four offline operations
  * through `POST /v1/sync/batch`, replayed without a second write.

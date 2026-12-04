@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { IsoDateTime, Uuid, paginated } from '../common/primitives.js';
 
 /**
- * The Notebook (খাতা) — `03 RV-7`, `06 §7.6`, `05 §8.3`, T-047a (AQ35, `24 §5` P115).
+ * The Notebook (খাতা) — `03 RV-7`, `06 §7.6`, `05 §8.3`, T-047a (AQ36, `24 §5` P115).
  *
  * A learner's private notes (CLAUDE.md §10). Offline-first (I2): the DEVICE names every
  * note and folder (a UUID), so it can create, edit and delete with the radio off and

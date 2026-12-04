@@ -114,7 +114,7 @@ export class SyncService {
         () => '/v1/quests/chest/claim',
         (l, p, key) => quests.claimChest(l.userId, p.body, key),
       ),
-      // T-047a (AQ35): the Notebook, under its online routes' methods.
+      // T-047a (AQ36): the Notebook, under its online routes' methods.
       'note.upsert': route(
         SyncNoteUpsertPayload,
         (p) => `/v1/notes/${p.noteId}`,

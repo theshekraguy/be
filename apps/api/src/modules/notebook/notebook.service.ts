@@ -48,7 +48,7 @@ import { AppError, NotFoundError } from '../../common/errors/app-error.js';
 import { parseOwnResponse } from '../learn/learn.service.js';
 
 /**
- * The Notebook (খাতা) — ring 2. `03 RV-7`, `06 §7.6`, `05 §8.3`, T-047a (AQ35, P115).
+ * The Notebook (খাতা) — ring 2. `03 RV-7`, `06 §7.6`, `05 §8.3`, T-047a (AQ36, P115).
  *
  * Loads the note under the learner lock, hands it and the edit to the engine's
  * `mergeNoteEdit` (field-level last-writer-wins), and writes what the engine decided.

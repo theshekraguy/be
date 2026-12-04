@@ -21,7 +21,7 @@ export const OutboxOperation = z.enum([
   'word.capture',
   'note.upsert',
   'quest.claim',
-  // T-047a (AQ35): the Notebook works offline (`05 §8.1`).
+  // T-047a (AQ36): the Notebook works offline (`05 §8.1`).
   'note.delete',
   'note_folder.upsert',
   'note_folder.delete',
@@ -57,7 +57,7 @@ export const SyncReviewGradePayload = z.object({ cardId: Uuid, body: GradeCardRe
 export const SyncQuestClaimPayload = z.object({ body: ClaimChestRequest });
 
 /**
- * The Notebook's offline operations (T-047a, AQ35). Each is its online endpoint's path
+ * The Notebook's offline operations (T-047a, AQ36). Each is its online endpoint's path
  * parameter and body, unchanged, as AQ31 (1) has it; the device names the note or
  * folder, so later entries can refer to one the server has not seen yet. A folder
  * delete has no body.

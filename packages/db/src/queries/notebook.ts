@@ -1,5 +1,5 @@
 /**
- * The Notebook (খাতা) — ring 3. `03 RV-7`, `06 §7.6`, `05 §8.3`, T-047a (AQ35, P115).
+ * The Notebook (খাতা) — ring 3. `03 RV-7`, `06 §7.6`, `05 §8.3`, T-047a (AQ36, P115).
  *
  * Notes are private (CLAUDE.md §10): every read and write here is scoped by `user_id`,
  * and a note or folder that is another learner's is indistinguishable from one that
