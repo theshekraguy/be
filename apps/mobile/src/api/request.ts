@@ -6,25 +6,29 @@
  * header when the caller kept one. PATCH is the same shape — settings sends one
  * (`05` AQ26) and usually has no idempotency key, because nothing is awarded.
  * GET adds nothing else — a body on a read would be a different request than the
- * one the server implemented.
+ * one the server implemented. PUT is POST's shape (My Words names its captures, T-046);
+ * DELETE carries no body, so it sends no `content-type` either — the server refuses an
+ * empty JSON body.
  */
 
+export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+
 export interface LearnerRequest {
-  readonly method?: 'GET' | 'POST' | 'PATCH';
+  readonly method?: HttpMethod;
   readonly body?: unknown;
   readonly idempotencyKey?: string;
   readonly accessToken?: string;
 }
 
 export interface BuiltRequest {
-  readonly method: 'GET' | 'POST' | 'PATCH';
+  readonly method: HttpMethod;
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string;
 }
 
 export function buildLearnerRequest(call: LearnerRequest): BuiltRequest {
   const method = call.method ?? 'POST';
-  const sendsJson = method === 'POST' || method === 'PATCH';
+  const sendsJson = method === 'POST' || method === 'PATCH' || method === 'PUT';
   const payload = sendsJson ? JSON.stringify(call.body) : undefined;
   return {
     method,

@@ -12,6 +12,7 @@ import {
   SyncSessionCreatePayload,
   SyncSessionAnswerPayload,
   SyncSessionCompletePayload,
+  SyncWordCapturePayload,
   type OutboxEntry,
   type ProblemCode,
 } from '@boro/schemas';
@@ -22,6 +23,7 @@ import type { IdempotencyStore } from '../../common/interceptors/idempotency.typ
 import type { AuthenticatedLearner, AuthService } from '../auth/auth.service.js';
 import type { LearnService } from '../learn/learn.service.js';
 import { parseOwnResponse } from '../learn/learn.service.js';
+import type { MyWordsService } from '../my-words/my-words.service.js';
 import type { NotebookService } from '../notebook/notebook.service.js';
 import type { QuestsService } from '../quests/quests.service.js';
 import type { GradeService } from '../review/grade.service.js';
@@ -83,10 +85,10 @@ export class SyncService {
     grader: GradeService,
     quests: QuestsService,
     notebook: NotebookService,
+    myWords: MyWordsService,
     private readonly auth: AuthService,
     private readonly clock: Clock,
   ) {
-    // `word.capture` is not replayable yet (AQ31).
     this.routes = {
       // T-032c: no online twin, so its idempotency scope is a sync-only path.
       'session.create': route(
@@ -138,6 +140,13 @@ export class SyncService {
         (p) => `/v1/notes/folders/${p.folderId}`,
         (l, p) => notebook.deleteFolder(l.userId, p.folderId),
         'DELETE',
+      ),
+      // T-046: My Words capture works offline (`05 §8.1`); removing one does not (P122).
+      'word.capture': route(
+        SyncWordCapturePayload,
+        (p) => `/v1/my-words/${p.captureId}`,
+        (l, p) => myWords.capture(l.userId, p.captureId, p.body),
+        'PUT',
       ),
     };
   }

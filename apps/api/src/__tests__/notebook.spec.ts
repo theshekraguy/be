@@ -29,6 +29,7 @@ import { AuthService } from '../modules/auth/auth.service.js';
 import { AUTH_SERVICE } from '../modules/auth/auth.tokens.js';
 import { createTokenIssuer } from '../modules/auth/tokens.js';
 import { LearnService } from '../modules/learn/learn.service.js';
+import { MyWordsService } from '../modules/my-words/my-words.service.js';
 import { NotebookController } from '../modules/notebook/notebook.controller.js';
 import { NotebookService } from '../modules/notebook/notebook.service.js';
 import { NOTEBOOK_SERVICE } from '../modules/notebook/notebook.tokens.js';
@@ -96,6 +97,7 @@ describeDb('T-047a · the Notebook API', () => {
               new GradeService(db, clock),
               new QuestsService(db, clock),
               notebook,
+              new MyWordsService(db, clock),
               auth,
               clock,
             ),

@@ -6,6 +6,7 @@ import { AppError } from '../common/errors/app-error.js';
 import { MemoryIdempotencyStore } from '../common/interceptors/memory-idempotency.store.js';
 import type { AuthenticatedLearner, AuthService } from '../modules/auth/auth.service.js';
 import type { LearnService } from '../modules/learn/learn.service.js';
+import type { MyWordsService } from '../modules/my-words/my-words.service.js';
 import type { NotebookService } from '../modules/notebook/notebook.service.js';
 import type { QuestsService } from '../modules/quests/quests.service.js';
 import type { GradeService } from '../modules/review/grade.service.js';
@@ -73,6 +74,7 @@ function service(gradeImpl: (key: string) => Promise<unknown>): {
     grader,
     {} as QuestsService,
     {} as NotebookService,
+    {} as MyWordsService,
     auth,
     fixedClock(Date.parse('2026-12-03T12:00:00.000Z')),
   );

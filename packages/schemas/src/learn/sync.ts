@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { IdempotencyKey, IsoDateTime, TzOffsetMinutes, Uuid } from '../common/primitives.js';
 import { ClaimChestRequest } from '../gamify/progress.js';
+import { CaptureMyWordRequest } from './myWords.js';
 import { DeleteNoteRequest, UpsertNoteFolderRequest, UpsertNoteRequest } from './notebook.js';
 import { GradeCardRequest } from './review.js';
 import { CompleteSessionRequest, SubmitAnswerRequest } from './session.js';
@@ -69,6 +70,13 @@ export const SyncNoteFolderUpsertPayload = z.object({
   body: UpsertNoteFolderRequest,
 });
 export const SyncNoteFolderDeletePayload = z.object({ folderId: Uuid });
+
+/**
+ * My Words capture (T-046, `05 §8.1` "My Words capture (queued for enrichment)"): the
+ * online `PUT /v1/my-words/{captureId}`'s path parameter and body, unchanged. Removing
+ * a word is online only (P122).
+ */
+export const SyncWordCapturePayload = z.object({ captureId: Uuid, body: CaptureMyWordRequest });
 
 /**
  * A lesson session the device started offline from a downloaded pack (T-032c, AQ31

@@ -177,6 +177,18 @@ export const C = {
      */
     packPruneAfterDays: 30,
   },
+  myWords: {
+    /**
+     * `02 §6.6` My Words capture (T-046, P121). Text of more words than this is a
+     * pasted sentence, not one word or phrase: the app offers its words one by one.
+     */
+    maxPhraseWords: 4,
+    /**
+     * The lemma guesser never strips an ending to leave a stem shorter than this, so
+     * "uses" can reach "use" but "bed" is never read as "b" + "-ed".
+     */
+    minStemChars: 3,
+  },
   sync: {
     /** `05 §8.2`: the device sends at most this many outbox entries per batch. */
     batchSize: 50,

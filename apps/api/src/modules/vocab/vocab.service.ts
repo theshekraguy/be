@@ -29,10 +29,10 @@ import {
   listReviewExercises,
   listSenseCards,
   type Database,
+  type LiveWordContentRow,
   type PackWordCursor,
   type ReviewExerciseRow,
   type VocabPackRow,
-  type VocabPackWordRow,
 } from '@boro/db';
 import { AppError, NotFoundError, UnauthenticatedError } from '../../common/errors/app-error.js';
 import { parseOwnResponse } from '../learn/learn.service.js';
@@ -113,64 +113,15 @@ export class VocabService {
     const pack = await findLivePackBySlug(this.db, slug);
     if (pack === null) throw new NotFoundError('VOCAB_PACK_NOT_FOUND', { meta: { slug } });
 
-    const learner = await findReviewLearner(this.db, userId);
-    if (learner === null) throw new UnauthenticatedError('UNAUTHENTICATED');
-    if (learner.dailyGoalXp === null) {
-      throw new AppError('INTERNAL', { detail: 'learner has no profile' });
-    }
-
-    const now = this.clock.now();
-    const offset = tzOffsetMinutes(learner.timezone, now);
-    const today = localDate(now, offset);
-
-    const senseByWord = await listLiveSenseIdsForWords(this.db, pack.wordIds);
-    const packSenses = new Set([...senseByWord.values()].flat());
-    const [cards, servable, introducedToday] = await Promise.all([
-      listSenseCards(this.db, userId, [...packSenses]),
-      loadServableDue(this.db, userId, new Date(now).toISOString()),
-      countIntroducedBetween(
-        this.db,
-        userId,
-        new Date(startOfLocalDayUtc(today, offset)).toISOString(),
-        new Date(startOfLocalDayUtc(addDays(today, 1), offset)).toISOString(),
-      ),
-    ]);
-    const cardsBySense = groupCards(cards);
-
-    const unstarted = pack.wordIds.filter((wordId) => {
-      const senses = senseByWord.get(wordId) ?? [];
-      return packWordStatus(senses.flatMap((id) => cardsBySense.get(id) ?? [])) === 'new';
-    });
-    const newWords = await this.introducible(pack.id, unstarted);
-
-    const plan = planVocabDeck({
-      due: servable
-        .filter((s) => s.row.wordSenseId !== null && packSenses.has(s.row.wordSenseId))
-        .map((s) => ({ ...s.due, item: s })),
-      newWords,
-      newAllowedToday: newCardsRemaining(learner.dailyGoalXp, introducedToday),
-      now,
-    });
-
+    const deck = await studyDeck(this.db, this.clock, userId, pack.wordIds, (unstarted) =>
+      this.introducible(pack.id, unstarted),
+    );
     return parseOwnResponse(VocabDeckResponse, {
-      pack: toPackDto(pack, senseByWord, cardsBySense),
-      items: [
-        ...plan.due.map(({ item }) => ({
-          kind: 'review' as const,
-          card: toSrsCard(item.row),
-          exercise: toExercise(item.exercise),
-          itemId: item.exercise.id,
-        })),
-        ...plan.newWords.map(({ word, exercise }) => ({
-          kind: 'new' as const,
-          word,
-          exercise: toExercise(exercise),
-          itemId: exercise.id,
-        })),
-      ],
-      dueTotal: plan.dueTotal,
-      newAvailable: newWords.length,
-      newCardsAllowedToday: newCardsRemaining(learner.dailyGoalXp, introducedToday),
+      pack: toPackDto(pack, deck.senseByWord, deck.cardsBySense),
+      items: deck.items,
+      dueTotal: deck.dueTotal,
+      newAvailable: deck.newAvailable,
+      newCardsAllowedToday: deck.newCardsAllowedToday,
     });
   }
 
@@ -179,34 +130,132 @@ export class VocabService {
    * shows — has a recognition exercise (`pickIntroExercise`). A word without one is
    * not offered: it is met in a lesson instead.
    */
-  private async introducible(
-    packId: string,
-    wordIds: readonly string[],
-  ): Promise<{ word: VocabPackWord; exercise: ReviewExerciseRow }[]> {
+  private async introducible(packId: string, wordIds: readonly string[]): Promise<NewDeckWord[]> {
     const rows = await listPackWords(this.db, {
       packId,
       limit: Math.max(1, wordIds.length),
       after: null,
       wordIds,
     });
-    const exercises = await listReviewExercises(
-      this.db,
-      rows.map((r) => r.senseId),
-      [],
-    );
-    const out: { word: VocabPackWord; exercise: ReviewExerciseRow }[] = [];
-    for (const row of rows) {
-      const exercise = pickIntroExercise(exercises.filter((e) => e.senseId === row.senseId));
-      if (exercise === null) continue;
-      out.push({ word: toPackWord(row, []), exercise });
-    }
-    return out;
+    return withIntroExercises(this.db, rows);
   }
 }
 
+/** A new word for a deck: its word-list row and the recognition item that introduces it. */
+export interface NewDeckWord {
+  readonly word: VocabPackWord;
+  readonly exercise: ReviewExerciseRow;
+}
+
+/**
+ * A deck over a set of words, in their order (P114; My Words reuses it, P123): the
+ * learner's due cards on those words' senses — the review queue's servable set,
+ * narrowed — then the words with no card yet that `introducible` can introduce, as
+ * many as today's new-card allowance (`07 §2.3`) and the session cap leave room for
+ * (`planVocabDeck`). Nothing is written: a new word's card is created when answered.
+ */
+export async function studyDeck(
+  db: Database,
+  clock: Clock,
+  userId: string,
+  wordIds: readonly string[],
+  introducible: (unstarted: readonly string[]) => Promise<NewDeckWord[]>,
+): Promise<{
+  items: unknown[];
+  dueTotal: number;
+  newAvailable: number;
+  newCardsAllowedToday: number;
+  senseByWord: Map<string, string[]>;
+  cardsBySense: Map<string, { scheduledDays: number | null }[]>;
+}> {
+  const learner = await findReviewLearner(db, userId);
+  if (learner === null) throw new UnauthenticatedError('UNAUTHENTICATED');
+  if (learner.dailyGoalXp === null) {
+    throw new AppError('INTERNAL', { detail: 'learner has no profile' });
+  }
+
+  const now = clock.now();
+  const offset = tzOffsetMinutes(learner.timezone, now);
+  const today = localDate(now, offset);
+
+  const senseByWord = await listLiveSenseIdsForWords(db, wordIds);
+  const deckSenses = new Set([...senseByWord.values()].flat());
+  const [cards, servable, introducedToday] = await Promise.all([
+    listSenseCards(db, userId, [...deckSenses]),
+    loadServableDue(db, userId, new Date(now).toISOString()),
+    countIntroducedBetween(
+      db,
+      userId,
+      new Date(startOfLocalDayUtc(today, offset)).toISOString(),
+      new Date(startOfLocalDayUtc(addDays(today, 1), offset)).toISOString(),
+    ),
+  ]);
+  const cardsBySense = groupCards(cards);
+
+  const unstarted = wordIds.filter((wordId) => {
+    const senses = senseByWord.get(wordId) ?? [];
+    return packWordStatus(senses.flatMap((id) => cardsBySense.get(id) ?? [])) === 'new';
+  });
+  const newWords = await introducible(unstarted);
+  const newCardsAllowedToday = newCardsRemaining(learner.dailyGoalXp, introducedToday);
+
+  const plan = planVocabDeck({
+    due: servable
+      .filter((s) => s.row.wordSenseId !== null && deckSenses.has(s.row.wordSenseId))
+      .map((s) => ({ ...s.due, item: s })),
+    newWords,
+    newAllowedToday: newCardsAllowedToday,
+    now,
+  });
+
+  return {
+    items: [
+      ...plan.due.map(({ item }) => ({
+        kind: 'review' as const,
+        card: toSrsCard(item.row),
+        exercise: toExercise(item.exercise),
+        itemId: item.exercise.id,
+      })),
+      ...plan.newWords.map(({ word, exercise }) => ({
+        kind: 'new' as const,
+        word,
+        exercise: toExercise(exercise),
+        itemId: exercise.id,
+      })),
+    ],
+    dueTotal: plan.dueTotal,
+    newAvailable: newWords.length,
+    newCardsAllowedToday,
+    senseByWord,
+    cardsBySense,
+  };
+}
+
+/**
+ * Keeps the words, in order, whose first live sense has a recognition exercise
+ * (`pickIntroExercise`); each comes with that exercise. One exercises read.
+ */
+export async function withIntroExercises(
+  db: Database,
+  rows: readonly LiveWordContentRow[],
+): Promise<NewDeckWord[]> {
+  const exercises = await listReviewExercises(
+    db,
+    rows.map((r) => r.senseId),
+    [],
+  );
+  const out: NewDeckWord[] = [];
+  for (const row of rows) {
+    const exercise = pickIntroExercise(exercises.filter((e) => e.senseId === row.senseId));
+    if (exercise === null) continue;
+    out.push({ word: toPackWord(row, []), exercise });
+  }
+  return out;
+}
+
 /** One word-list row on the wire. `cards` are the learner's cards on any of its senses. */
-function toPackWord(
-  r: VocabPackWordRow,
+export function toPackWord(
+  r: LiveWordContentRow,
   cards: readonly { readonly scheduledDays: number | null }[],
 ): VocabPackWord {
   // DB `cefr_level` includes `pre_A1`; the wire Cefr enum does not (AQ29 / schemas).
@@ -232,7 +281,7 @@ function toPackWord(
   };
 }
 
-function groupCards(
+export function groupCards(
   cards: readonly { readonly wordSenseId: string; readonly scheduledDays: number | null }[],
 ): Map<string, { scheduledDays: number | null }[]> {
   const map = new Map<string, { scheduledDays: number | null }[]>();

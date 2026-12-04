@@ -336,6 +336,14 @@ export type { CardTargetRef } from './content/cardTarget.js';
 export { packProgressCounts, packWordStatus } from './content/packWordStatus.js';
 export { planVocabDeck } from './content/vocabDeck.js';
 export type { VocabDeck, VocabDeckInput } from './content/vocabDeck.js';
+export {
+  classifyCaptureInput,
+  extractCaptureTokens,
+  lemmaCandidates,
+  myWordState,
+  normaliseCapture,
+} from './content/myWords.js';
+export type { CaptureInput, CaptureStatus, MyWordState } from './content/myWords.js';
 export type {
   PackProgressCounts,
   PackWordCardInput,

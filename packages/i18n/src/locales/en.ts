@@ -97,6 +97,31 @@ export const en: Record<BnKey, string> = {
   /** TODO(copy) */
   'vocab.deck.backToPack': 'Back to the pack',
 
+  // ── My Words (`02 §6.6`, T-046). TODO(copy) ────────────────────────────────────
+  'review.hubMyWords': 'My Words',
+  'review.hubMyWordsDetail': 'Keep the new words you meet outside the app',
+  'myWords.title': 'My Words',
+  'myWords.inputLabel': 'Type an English word, or paste a sentence',
+  'myWords.placeholder': 'For example: bazaar',
+  'myWords.add': 'Add',
+  'myWords.pickTitle': 'Which words do you want to keep?',
+  'myWords.pickDone': 'Done',
+  'myWords.pickAllKnown': 'You already know or have kept every word in this sentence',
+  'myWords.noWord': 'There is no English word here',
+  'myWords.added': 'Added "{{word}}"',
+  'myWords.already': '"{{word}}" is already in My Words',
+  'myWords.queued': 'Saved "{{word}}" on your phone. It will be added when you are online',
+  'myWords.state.pending': 'Not in our list yet',
+  'myWords.state.aiDraft': 'AI draft — we are checking it',
+  'myWords.state.unavailable': 'We cannot add this word',
+  'myWords.remove': 'Remove',
+  'myWords.removeLabel': 'Remove "{{word}}"',
+  'myWords.study': 'Practise My Words',
+  'myWords.empty': 'No words yet. When you meet a new word, add it here',
+  'myWords.deck.done': 'Practice done',
+  'myWords.deck.empty': 'Nothing to practise today. Add new words, or come back tomorrow',
+  'myWords.deck.back': 'Back to My Words',
+
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'Start',
   'lesson.continue': 'Continue',
@@ -369,6 +394,7 @@ export const en: Record<BnKey, string> = {
   'error.mistakeNotFound': 'That mistake is not open in your ledger. Choose another',
   /** TODO(copy): `NEW_CARD_LIMIT_REACHED` (P114). */
   'error.newCardLimit': "That's all the new words for today. Try again tomorrow",
+  'error.myWordInvalid': 'Type one English word or a short phrase',
   'error.insufficientPearls': 'You need more pearls for this. Finish a lesson to earn some',
   'error.cosmeticAlreadyOwned': 'You already have this. No pearls were taken',
   'error.credentialsInvalid': 'That email and password do not match',

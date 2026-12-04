@@ -104,6 +104,38 @@ export const bn = {
   /** TODO(copy) */
   'vocab.deck.backToPack': 'প্যাকে ফিরে যাও',
 
+  // ── My Words (নিজের শব্দ, `02 §6.6`, T-046). TODO(copy): drafts, founder to review ──
+  /** TODO(copy): Review hub entry (P124). */
+  'review.hubMyWords': 'নিজের শব্দ',
+  'review.hubMyWordsDetail': 'বাইরে পাওয়া নতুন শব্দ জমিয়ে রাখো',
+  'myWords.title': 'নিজের শব্দ',
+  /** TODO(copy): the add field's label and hint. */
+  'myWords.inputLabel': 'ইংরেজি শব্দ লেখো, বা একটা বাক্য পেস্ট করো',
+  'myWords.placeholder': 'যেমন: bazaar',
+  'myWords.add': 'যোগ করো',
+  /** TODO(copy): a pasted sentence — the learner picks the words to keep. */
+  'myWords.pickTitle': 'কোন শব্দগুলো রাখবে?',
+  'myWords.pickDone': 'হয়ে গেছে',
+  'myWords.pickAllKnown': 'এই বাক্যের সব শব্দ তোমার জানা বা আগেই রাখা আছে',
+  'myWords.noWord': 'এখানে কোনো ইংরেজি শব্দ পাইনি',
+  'myWords.added': '"{{word}}" যোগ হয়েছে',
+  'myWords.already': '"{{word}}" আগেই রাখা আছে',
+  /** TODO(copy): queued in the outbox; it syncs on its own (`05 §8.1`). */
+  'myWords.queued': '"{{word}}" ফোনে রাখা হলো। নেট এলে যোগ হবে',
+  /** TODO(copy): a word we do not have yet (P121). */
+  'myWords.state.pending': 'এখনো আমাদের তালিকায় নেই',
+  /** `02 §6.6` names this badge: "AI draft — আমরা যাচাই করছি". */
+  'myWords.state.aiDraft': 'AI খসড়া — আমরা যাচাই করছি',
+  'myWords.state.unavailable': 'এই শব্দটা যোগ করা যাবে না',
+  'myWords.remove': 'সরাও',
+  'myWords.removeLabel': '"{{word}}" সরাও',
+  'myWords.study': 'নিজের শব্দ অনুশীলন করো',
+  'myWords.empty': 'এখনো কোনো শব্দ নেই। বাইরে নতুন শব্দ পেলে এখানে লিখে রাখো',
+  /** TODO(copy): the My Words deck (P123). */
+  'myWords.deck.done': 'অনুশীলন শেষ',
+  'myWords.deck.empty': 'আজ অনুশীলনের কিছু নেই। নতুন শব্দ যোগ করো, বা কাল এসো',
+  'myWords.deck.back': 'নিজের শব্দে ফিরে যাও',
+
   // ── the lesson loop ─────────────────────────────────────────────────────────
   'lesson.start': 'শুরু করো',
   'lesson.continue': 'চালিয়ে যাও',
@@ -434,6 +466,8 @@ export const bn = {
   'error.mistakeNotFound': 'এই ভুলটা খাতায় খোলা নেই। অন্য একটা বেছে নাও',
   /** TODO(copy): `NEW_CARD_LIMIT_REACHED` (P114). */
   'error.newCardLimit': 'আজকের নতুন শব্দের সীমা শেষ। কাল আবার চেষ্টা করো',
+  /** TODO(copy): `MY_WORD_INVALID` (T-046). */
+  'error.myWordInvalid': 'একটা ইংরেজি শব্দ বা ছোট শব্দগুচ্ছ লেখো',
   /** TODO(copy): the shop (T-037) — founder to review. Nothing was charged. */
   'error.insufficientPearls': 'এটা কিনতে আরও মুক্তা লাগবে। পাঠ শেষ করে মুক্তা জমাও',
   /** TODO(copy) */

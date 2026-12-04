@@ -69,10 +69,12 @@ export function deckProgress(index: number, total: number, answered: boolean): n
 /**
  * Why there is nothing to study. New words are waiting but today's allowance is
  * spent (`07 §2.3`): say so, so the learner knows it is the day, not the pack.
+ * Otherwise the deck's own empty sentence (a pack's, or My Words').
  */
 export function deckEmptyKey(
   deck: Pick<VocabDeckResponse, 'newAvailable' | 'newCardsAllowedToday'>,
+  empty: BnKey = 'vocab.deck.empty',
 ): BnKey {
   if (deck.newAvailable > 0 && deck.newCardsAllowedToday === 0) return 'vocab.deck.limitReached';
-  return 'vocab.deck.empty';
+  return empty;
 }

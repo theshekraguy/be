@@ -23,7 +23,7 @@ import { progressQueryKey } from '../../src/report/view';
 
 /**
  * রিভিউ — a tab root (`04 §6.6`). What is due, with the one primary action to
- * start it, and the Mistake Ledger. The review session itself is a full-screen
+ * start it, then the Mistake Ledger, word packs and My Words. The review session itself is a full-screen
  * flow at `/review/session`.
  */
 export default function ReviewHub(): React.ReactElement {
@@ -89,7 +89,16 @@ export default function ReviewHub(): React.ReactElement {
             label={t('review.hubPacks')}
             detail={t('review.hubPacksDetail')}
             onPress={() => router.push('/vocab')}
+            divider
             testID="review-packs"
+          />
+          {/* TODO(copy): My Words entry (T-046, P124). */}
+          <ListRow
+            icon="star"
+            label={t('review.hubMyWords')}
+            detail={t('review.hubMyWordsDetail')}
+            onPress={() => router.push('/my-words')}
+            testID="review-my-words"
           />
         </Card>
       </ScrollView>
