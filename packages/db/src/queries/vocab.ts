@@ -61,7 +61,7 @@ export interface SenseCardRow {
   readonly wordSenseId: string;
   readonly scheduledDays: number | null;
   /** When the card next falls due (a deck with nothing to study shows it, P130). */
-  readonly dueAt: string;
+  readonly dueAt: string | null;
 }
 
 function isPackType(value: string): value is VocabPackType {
@@ -440,7 +440,7 @@ export async function listSenseCards(
     );
   return rows
     .filter(
-      (r): r is { wordSenseId: string; scheduledDays: number | null; dueAt: string } =>
+      (r): r is { wordSenseId: string; scheduledDays: number | null; dueAt: string | null } =>
         r.wordSenseId !== null,
     )
     .map((r) => ({ wordSenseId: r.wordSenseId, scheduledDays: r.scheduledDays, dueAt: r.dueAt }));

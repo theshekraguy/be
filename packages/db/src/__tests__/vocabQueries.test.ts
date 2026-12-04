@@ -98,7 +98,9 @@ describeDb('vocab pack queries', () => {
     if (senseId === undefined) throw new Error('no sense');
     await seedVocabCard(db, { userId, senseId, scheduledDays: 5 });
     const cards = await listSenseCards(db, userId, [senseId]);
-    expect(cards).toEqual([{ wordSenseId: senseId, scheduledDays: 5 }]);
+    // A seeded card has no due time; a scheduled one carries it (an empty deck says
+    // when it comes back, P130).
+    expect(cards).toEqual([{ wordSenseId: senseId, scheduledDays: 5, dueAt: null }]);
   });
 
   it('limits a words read to the given ids, keeping pack order (deck study, P114)', async () => {
