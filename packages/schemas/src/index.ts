@@ -20,6 +20,7 @@ export * from './content/vocab.js';
 
 // learning
 export * from './learn/explanation.js';
+export * from './learn/notebook.js';
 export * from './learn/path.js';
 export * from './learn/session.js';
 export * from './learn/review.js';

@@ -56,6 +56,29 @@ export {
 } from './timing/localDay.js';
 export type { LocalDate, OffsetJump } from './timing/localDay.js';
 
+// notebook
+export {
+  EMPTY_NOTE,
+  NOTE_CLOCK_FIELDS,
+  NOTE_CONTENT_FIELDS,
+  canonical,
+  mergeNoteEdit,
+  normaliseLinks,
+  noteDeleted,
+  noteVersion,
+} from './notebook/noteMerge.js';
+export type {
+  NoteBody,
+  NoteClockField,
+  NoteClocks,
+  NoteContentField,
+  NoteEdit,
+  NoteLinkRef,
+  NoteMerge,
+  NoteState,
+  NoteValues,
+} from './notebook/noteMerge.js';
+
 // srs
 export { DEFAULT_SRS, newCard, replayReviews, scheduleCard } from './srs/fsrs.js';
 export { slotLateReview, type LateReview, type LoggedReview } from './srs/late.js';
