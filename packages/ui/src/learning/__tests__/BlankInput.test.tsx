@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import { bn } from '@boro/i18n';
-import { fontFace, fontFamily, space, typography } from '@boro/tokens';
+import { fontFace, fontFamily, layout, space, typography } from '@boro/tokens';
 import { renderWithTheme } from '../../__tests__/helpers.js';
 import { BlankInput, type BlankAnswer } from '../BlankInput.js';
 
@@ -114,6 +114,18 @@ describe('BlankInput', () => {
     const inline = gap.getByTestId('blank-input') as HTMLElement;
     expect(inline.style.minWidth).toBe(`${space[10]}px`);
     expect(inline.style.width).not.toBe('100%');
+  });
+
+  it('keeps an inline typed gap at one width however long the word gets', () => {
+    function Gap() {
+      const [value, setValue] = useState<BlankAnswer | null>(null);
+      return <BlankInput template="I ___ fish" chips={[]} value={value} onChange={setValue} />;
+    }
+    const gap = renderWithTheme(<Gap />);
+    const width = `${layout.typedGapWidth}px`;
+    expect((gap.getByTestId('blank-input') as HTMLElement).style.width).toBe(width);
+    fireEvent.change(gap.getByTestId('blank-input'), { target: { value: 'vegetablesvegetables' } });
+    expect((gap.getByTestId('blank-input') as HTMLElement).style.width).toBe(width);
   });
 
   it('keeps a controlled value the parent owns', () => {

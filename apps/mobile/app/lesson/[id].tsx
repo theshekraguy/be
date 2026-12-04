@@ -535,7 +535,9 @@ function AnswerFeedback({
       <PopIn kind="rise" testID="lesson-wrong-chingri">
         <Mascot art={MASCOTS.chingri} size="sm" />
       </PopIn>
-      <Stack gap={0} grow>
+      {/* `flex: 1` lets the column shrink to the space beside Chingri, so a long
+          answer wraps instead of running off the screen. */}
+      <Stack gap={0} style={{ flex: 1 }}>
         {body}
       </Stack>
     </HStack>

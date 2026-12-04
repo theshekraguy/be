@@ -140,7 +140,9 @@ export function BlankInput({
               borderBottomColor: theme.colors['border/strong'],
               ...metrics,
             }
-          : { ...gapStyle, ...metrics }
+          : // A fixed width: a gap that grew with each letter re-wrapped the sentence
+            // and redrew the word on every keystroke (`24 §5` P112).
+            { ...gapStyle, width: layout.typedGapWidth, ...metrics }
       }
     />
   );
