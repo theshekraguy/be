@@ -360,3 +360,18 @@ export function completionBody(
   }
   return { clientCompletedAt, tzOffsetMinutes, answers };
 }
+
+/** The right/wrong cue a screen plays once per graded answer (`useGradeCue`, `24 §5` P113). */
+export type GradeCue = 'correct' | 'wrong';
+
+/**
+ * The cue for `graded`, or null when there is nothing new to announce: no grade yet,
+ * or the same response object that was already announced (a re-render).
+ */
+export function gradeCue(
+  graded: { readonly correct: boolean } | undefined,
+  announced: object | undefined,
+): GradeCue | null {
+  if (graded === undefined || graded === announced) return null;
+  return graded.correct ? 'correct' : 'wrong';
+}

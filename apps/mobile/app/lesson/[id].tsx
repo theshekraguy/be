@@ -60,6 +60,7 @@ import {
   type SolvedAttempt,
 } from '../../src/exercise/answer';
 import { isServerGraded } from '../../src/exercise/types';
+import { useGradeCue } from '../../src/exercise/useGradeCue';
 import {
   ExplainButton,
   LessonExplainSheet,
@@ -199,6 +200,7 @@ export default function LessonScreen(): React.ReactElement {
     data: graded,
     error: answerErr,
   } = answer;
+  useGradeCue(graded);
 
   // `null` is an offline completion: queued, and rewarded when it syncs (P105).
   const complete = useMutation<CompleteSessionResponse | null, ApiError, void>({
