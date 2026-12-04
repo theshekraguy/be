@@ -104,6 +104,18 @@ describe('TileTray', () => {
   });
 });
 
+describe('TileTray answer line', () => {
+  it('lays out every word in an unseen sizer, so the line is tall enough from the start', () => {
+    const { getByTestId } = renderWithTheme(
+      <TileTray tiles={TILES} answer={[]} onChange={() => undefined} />,
+    );
+    const sizer = getByTestId('tile-answer-sizer');
+    expect(sizer.textContent).toBe('Ilikefish');
+    expect(sizer.getAttribute('aria-hidden')).toBe('true');
+    expect(sizer.querySelector('[role="button"]')).toBeNull();
+  });
+});
+
 describe('flightOffset', () => {
   it('is the translation that puts a tile drawn at the destination back at the source', () => {
     expect(flightOffset({ x: 10, y: 120 }, { x: 40, y: 20 })).toEqual({ x: -30, y: 100 });

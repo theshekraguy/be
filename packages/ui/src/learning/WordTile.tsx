@@ -29,6 +29,38 @@ export interface WordTileProps {
   readonly testID?: string;
 }
 
+/** A tile's look, without the press: shared by the tile and the answer line's sizer. */
+function TileFace({
+  text,
+  placed,
+  disabled,
+}: {
+  readonly text: string;
+  readonly placed: boolean;
+  readonly disabled: boolean;
+}): ReactNode {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        minHeight: layout.minTouchTarget,
+        paddingHorizontal: spaceAt(3),
+        borderRadius: radius.pill,
+        borderWidth: 1,
+        borderColor: theme.colors[placed ? 'brand/text' : 'border/strong'],
+        backgroundColor: theme.colors[placed ? 'brand/tint' : 'bg/surface'],
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: disabled ? opacity.disabled : 1,
+      }}
+    >
+      <Text token="label-l" color={placed ? 'brand/text' : 'text/primary'}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 export function WordTile({
   id,
   text,
@@ -37,8 +69,6 @@ export function WordTile({
   onPress,
   testID,
 }: WordTileProps): ReactNode {
-  const theme = useTheme();
-
   return (
     <Pressable
       accessibilityLabel={text}
@@ -49,23 +79,7 @@ export function WordTile({
       {...(testID !== undefined ? { testID } : {})}
       style={{ alignSelf: 'flex-start' }}
     >
-      <View
-        style={{
-          minHeight: layout.minTouchTarget,
-          paddingHorizontal: spaceAt(3),
-          borderRadius: radius.pill,
-          borderWidth: 1,
-          borderColor: theme.colors[placed ? 'brand/text' : 'border/strong'],
-          backgroundColor: theme.colors[placed ? 'brand/tint' : 'bg/surface'],
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: disabled ? opacity.disabled : 1,
-        }}
-      >
-        <Text token="label-l" color={placed ? 'brand/text' : 'text/primary'}>
-          {text}
-        </Text>
-      </View>
+      <TileFace text={text} placed={placed} disabled={disabled} />
     </Pressable>
   );
 }
@@ -301,6 +315,11 @@ export function TileTray({
   }).current;
   // The side a word is flying to draws on top, so neither background hides it.
   const [lift, setLift] = useState<'answer' | 'bank'>('answer');
+  // The height every word needs once placed, measured by an unseen copy of them
+  // all, so the line is that tall from the start and never grows a row mid-answer
+  // (P112). A different order can pack into one row more in a rare case; then the
+  // line grows as before.
+  const [reserve, setReserve] = useState(0);
 
   const [helpers] = useState(() => ({
     takeOrigin: (id: string): TrayPoint | null => {
@@ -352,7 +371,7 @@ export function TileTray({
         }}
         style={{
           zIndex: lift === 'answer' ? 1 : 0,
-          minHeight: layout.minTouchTarget,
+          minHeight: Math.max(layout.minTouchTarget, reserve),
           padding: spaceAt(3),
           borderRadius: radius.md,
           backgroundColor: theme.colors['bg/surface-sunken'],
@@ -362,6 +381,27 @@ export function TileTray({
           gap: spaceAt(2),
         }}
       >
+        <View
+          aria-hidden
+          pointerEvents="none"
+          testID="tile-answer-sizer"
+          onLayout={(event) => setReserve(event.nativeEvent.layout.height)}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            opacity: 0,
+            padding: spaceAt(3),
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: spaceAt(2),
+          }}
+        >
+          {tiles.map((tile) => (
+            <TileFace key={tile.id} text={tile.text} placed disabled={false} />
+          ))}
+        </View>
         {answer.map((id) => (
           <AnswerSlot
             key={id}

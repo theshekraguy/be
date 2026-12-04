@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { TextInput, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Text as NativeText, TextInput, View } from 'react-native';
 import { layout, opacity, textStyle } from '@boro/tokens';
 import { useLocale } from '../i18n/LocaleProvider.js';
 import { spaceAt } from '../primitives/Box.js';
@@ -42,6 +42,13 @@ export interface BlankInputProps {
   readonly fullWidth?: boolean;
   /** Replaces `lesson.typeHere` on the text field. The chip gap does not use it. */
   readonly placeholder?: string;
+  /**
+   * Characters in the expected answer (the exercise's `gapLength`, P112). A typed
+   * inline gap is drawn that wide, so the sentence keeps its shape as the learner
+   * types; a longer entry scrolls inside the gap. Without it the gap is
+   * `layout.typedGapWidth`.
+   */
+  readonly gapLength?: number;
   readonly testID?: string;
 }
 
@@ -58,13 +65,20 @@ function splitTemplate(template: string): { readonly before: string; readonly af
   return { before: template.slice(0, at), after: template.slice(at + GAP.length) };
 }
 
-function Part({ text, testID }: { readonly text: string; readonly testID: string }): ReactNode {
+/**
+ * A sentence part as separate words, so the words after the gap wrap one at a time
+ * like running text. A single text block cannot flow around the gap: it drops to
+ * the next line whole as soon as it does not fit beside it. Spaces stay attached to
+ * the word before them, so "___." keeps its full stop against the gap.
+ */
+function Words({ text, testID }: { readonly text: string; readonly testID: string }): ReactNode {
   if (text.length === 0) return null;
-  return (
-    <Text token="body-l" testID={testID}>
-      {text}
+  const words = text.match(/\s+|\S+\s*/g) ?? [];
+  return words.map((word, at) => (
+    <Text key={at} token="body-l" testID={`${testID}-${at}`}>
+      {word}
     </Text>
-  );
+  ));
 }
 
 /**
@@ -80,6 +94,7 @@ export function BlankInput({
   disabled = false,
   fullWidth = false,
   placeholder,
+  gapLength,
   testID,
 }: BlankInputProps): ReactNode {
   const theme = useTheme();
@@ -96,6 +111,11 @@ export function BlankInput({
   const hint = placeholder ?? t('lesson.typeHere');
   // Chips stay an inline gap. `fullWidth` is the typed-answer field only.
   const block = fullWidth && chipList === null;
+  // The answer's width, measured in the field's own font from a run of zeros (the
+  // CSS `ch` convention: a zero is a little wider than an average letter, which
+  // leaves the caret room). Until it is measured, the fixed width stands in.
+  const [answerWidth, setAnswerWidth] = useState<number | null>(null);
+  const sample = gapLength !== undefined && gapLength > 0 ? '0'.repeat(gapLength) : null;
 
   const gapStyle = {
     minWidth: spaceAt(10),
@@ -140,9 +160,17 @@ export function BlankInput({
               borderBottomColor: theme.colors['border/strong'],
               ...metrics,
             }
-          : // A fixed width: a gap that grew with each letter re-wrapped the sentence
-            // and redrew the word on every keystroke (`24 §5` P112).
-            { ...gapStyle, width: layout.typedGapWidth, ...metrics }
+          : // A width that does not follow the text: a gap that grew with each letter
+            // re-wrapped the sentence and redrew the word on every keystroke (P112).
+            {
+              ...gapStyle,
+              width:
+                sample !== null && answerWidth !== null
+                  ? answerWidth + 2 * spaceAt(2)
+                  : layout.typedGapWidth,
+              maxWidth: '100%',
+              ...metrics,
+            }
       }
     />
   );
@@ -164,7 +192,17 @@ export function BlankInput({
             opacity: disabled ? opacity.disabled : 1,
           }}
         >
-          <Part text={before} testID="blank-before" />
+          {sample !== null && chipList === null ? (
+            <NativeText
+              testID="blank-measure"
+              aria-hidden
+              onLayout={(event) => setAnswerWidth(event.nativeEvent.layout.width)}
+              style={{ ...metrics, position: 'absolute', opacity: 0 }}
+            >
+              {sample}
+            </NativeText>
+          ) : null}
+          <Words text={before} testID="blank-before" />
           {chipList !== null ? (
             <View
               testID="blank-slot"
@@ -180,7 +218,7 @@ export function BlankInput({
           ) : (
             input
           )}
-          <Part text={after} testID="blank-after" />
+          <Words text={after} testID="blank-after" />
         </View>
       )}
       {chipList !== null ? (

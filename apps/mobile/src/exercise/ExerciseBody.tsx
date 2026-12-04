@@ -151,6 +151,7 @@ export function ExerciseBody({
       <BlankInput
         template={exercise.template}
         {...(exercise.chips !== undefined ? { chips: exercise.chips } : {})}
+        {...(exercise.gapLength !== undefined ? { gapLength: exercise.gapLength } : {})}
         value={value}
         disabled={disabled}
         onChange={(next) => publish({ type: 'fill_blank', value: next })}
@@ -179,6 +180,7 @@ export function ExerciseBody({
       <BlankInput
         template={wordFormTemplate(exercise.template, exercise.lemma)}
         chips={[]}
+        {...(exercise.gapLength !== undefined ? { gapLength: exercise.gapLength } : {})}
         value={draft.text.length === 0 ? null : { kind: 'text', text: draft.text }}
         disabled={disabled}
         onChange={(next) => {
