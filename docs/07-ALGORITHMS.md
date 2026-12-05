@@ -853,6 +853,11 @@ the device clock, because the server recomputes the local date from the event's 
 rejects offsets that jump more than ±6 h between events less than 2 h apart (logged, not punished — it's
 usually real travel).
 
+**A clock set back or forward (AQ30, `24 §5` P131):** an event's client time is clamped to
+`[serverNow − C.time.maxClientLagDays, serverNow]` before its local day is taken (`boundClientTime`, `timing/clientTime.ts`).
+A future time earns nothing early; a time more than 7 days old is kept, never refused, but lands on the window's first day,
+so it cannot fill a streak gap older than the window.
+
 **Repair (`03 GM-4`):** within 48 h of a break, completing a 15-item repair session restores
 `previousLengthForRepair + 1`. Free once per rolling 30 days; after that it costs 100 pearls. **Never money.**
 
@@ -1557,6 +1562,7 @@ export const C = {
   checkpoint: { passRatio: 0.7, repairLessons: 3 },  // GQ25 — CHECKPOINT in code
   offline: { packPruneAfterDays: 30 },               // 03 PA-6, 24 §5 P97 — idle days
   myWords: { maxPhraseWords: 4, minStemChars: 3 },   // 02 §6.6, 24 §5 P121 — phrase vs sentence; lemma guess
+  time: { maxClientLagDays: 7 },                     // 05 §16 AQ30, 24 §5 P131 — client times clamped to [now − 7 d, now]
   sync: { batchSize: 50, backoffBaseMs: 1_000, backoffMaxMs: 300_000, intervalMs: 60_000 }, // 05 §8.2 — outbox batch, backoff, loop timer
   notebook: { autosaveDebounceMs: 1_500, searchDebounceMs: 300, pullPageSize: 100,
               pullMaxPages: 20, bodyFetchMax: 30 },  // 03 RV-7, 24 §5 P126 — editor autosave, search, catch-up

@@ -4,9 +4,10 @@ import { Module, VersioningType } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import fc from 'fast-check';
-import { systemClock } from '@boro/learning-engine';
+import { MAX_CLIENT_LAG_MS, localDate, systemClock } from '@boro/learning-engine';
 import {
   AuthResponse,
+  CompleteSessionResponse,
   CreateSessionResponse,
   SyncBatchResponse,
   type OutboxEntry,
@@ -18,6 +19,7 @@ import {
   loadUnitPack,
   publishLessonVersion,
   seedMvp,
+  seedStreak,
   type Database,
 } from '@boro/db';
 import { randomUUID } from 'node:crypto';
@@ -383,6 +385,38 @@ describeDb('T-032a · POST /v1/sync/batch', () => {
 
     const again = await sync([create!, answer!, complete!]);
     expect(again.results.map((r) => r.status)).toEqual(['replayed', 'replayed', 'replayed']);
+  });
+
+  it('applies a lesson from a clock set back past the window, on its first day (AQ30, P131)', async () => {
+    const DAY = 86_400_000;
+    const v = await publishedVersion();
+    const before = Date.now();
+    // Last active 9 days ago, so an 8-day-old completion would extend the streak.
+    await seedStreak(db, LEARNER, {
+      currentLength: 5,
+      longestLength: 5,
+      lastActiveDate: localDate(before - 9 * DAY, TZ),
+    });
+    const [create, answer, complete] = offlineFromPack(v).map((e) => {
+      const shifted = (iso: string) => new Date(Date.parse(iso) - 8 * DAY).toISOString();
+      const body = (e.payload as { body: Record<string, unknown> }).body;
+      for (const field of ['clientStartedAt', 'clientTs', 'clientCompletedAt']) {
+        if (typeof body[field] === 'string') body[field] = shifted(body[field]);
+      }
+      return { ...e, clientTs: shifted(e.clientTs) };
+    });
+    const res = await sync([create!, answer!, complete!]);
+    const after = Date.now();
+
+    // Clamped, never refused: the offline lesson and everything it earned are kept.
+    expect(res.results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
+    const done = CompleteSessionResponse.parse(res.results[2]?.result);
+    expect(done.xp.total).toBeGreaterThan(0);
+    expect([
+      localDate(before - MAX_CLIENT_LAG_MS, TZ),
+      localDate(after - MAX_CLIENT_LAG_MS, TZ),
+    ]).toContain(done.streak.lastActiveDate);
+    expect(done.streak.currentLength).toBe(1);
   });
 
   it('accepts the version the device played after the lesson was republished (05 §8.3)', async () => {

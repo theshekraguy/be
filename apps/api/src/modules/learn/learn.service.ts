@@ -99,6 +99,7 @@ import type { AchievementsService } from '../achievements/achievements.service.j
 import { unlockAfterReward } from '../achievements/unlock.js';
 import { CLIENT_RENDERED_TYPES } from './clientTypes.js';
 import { withGapLength } from './gapLength.js';
+import { clientInstant, clientInstantIso } from '../../common/time/client-time.js';
 
 /**
  * Exercise types a lesson may serve: graded by the engine AND rendered by the app. A
@@ -164,7 +165,8 @@ export class LearnService {
       itemCount: placed.length,
       srsInjected,
       itemIds: placed.map((item) => item.itemId),
-      startedAt: req.clientStartedAt,
+      // AQ30 (P131): stored bounded, like every client time; it earns nothing itself.
+      startedAt: clientInstantIso(req.clientStartedAt, this.clock, 'session.start'),
       clientTzOffsetMinutes: req.tzOffsetMinutes,
       ...(idempotencyKey !== null ? { idempotencyKey } : {}),
     });
@@ -227,7 +229,7 @@ export class LearnService {
       // Offline, the device plays the pack alone: no due reviews are mixed in.
       srsInjected: 0,
       itemIds: snapshotIds,
-      startedAt: req.clientStartedAt,
+      startedAt: clientInstantIso(req.clientStartedAt, this.clock, 'session.start'),
       clientTzOffsetMinutes: req.tzOffsetMinutes,
       idempotencyKey,
     });
@@ -434,10 +436,11 @@ export class LearnService {
     req: CompleteSessionRequest,
     idempotencyKey: string,
   ): Promise<CompleteSessionResponse> {
-    const nowMs = this.clock.now();
-    // A completion cannot be in the future. An offline one arriving late keeps the
-    // moment the learner finished, so it lands on the day they earned it.
-    const completedAtMs = Math.min(Date.parse(req.clientCompletedAt), nowMs);
+    // A completion cannot be in the future (P39), nor more than
+    // `C.time.maxClientLagDays` in the past (AQ30, P131): it is clamped into that
+    // window, never refused. An offline one arriving late keeps the moment the
+    // learner finished, so it lands on the day they earned it.
+    const completedAtMs = clientInstant(req.clientCompletedAt, this.clock, 'session.complete');
     const today = localDate(completedAtMs, req.tzOffsetMinutes);
 
     let decided: Decided | null = null;

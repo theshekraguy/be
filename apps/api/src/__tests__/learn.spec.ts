@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Module, VersioningType } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { systemClock, C } from '@boro/learning-engine';
+import { MAX_CLIENT_LAG_MS, localDate, systemClock, C } from '@boro/learning-engine';
 import {
   AuthResponse,
   CompleteSessionResponse,
@@ -758,6 +758,61 @@ describeDb('T-008 · one exercise end to end', () => {
       expect(res.statusCode, res.body).toBe(200);
       const body = CompleteSessionResponse.parse(res.json());
       expect(body.streak).toMatchObject({ currentLength: 10, freezesHeld: 1 });
+    });
+
+    describe('AQ30 (P131): the day a completion earns is inside [now − 7 days, now]', () => {
+      const DAY = 86_400_000;
+      const at = (ms: number) => ({
+        ...completeBody(),
+        clientCompletedAt: new Date(ms).toISOString(),
+      });
+      /** Local days (UTC+6) the window's first instant can fall on while the test runs. */
+      const windowStart = (before: number, after: number) =>
+        new Set([
+          localDate(before - MAX_CLIENT_LAG_MS, 360),
+          localDate(after - MAX_CLIENT_LAG_MS, 360),
+        ]);
+
+      it('keeps a completion from inside the window on the day it happened (P39)', async () => {
+        const threeDaysAgo = Date.now() - 3 * DAY;
+        const res = await complete(await answeredSession(), randomUUID(), at(threeDaysAgo));
+        expect(res.statusCode, res.body).toBe(200);
+        const body = CompleteSessionResponse.parse(res.json());
+        expect(body.streak.lastActiveDate).toBe(localDate(threeDaysAgo, 360));
+        expect(body.streak.extendedToday).toBe(true);
+      });
+
+      it('lands a completion from a clock set forward on today, not tomorrow', async () => {
+        const before = Date.now();
+        const res = await complete(await answeredSession(), randomUUID(), at(before + 2 * DAY));
+        const after = Date.now();
+        expect(res.statusCode, res.body).toBe(200);
+        const body = CompleteSessionResponse.parse(res.json());
+        expect([localDate(before, 360), localDate(after, 360)]).toContain(
+          body.streak.lastActiveDate,
+        );
+      });
+
+      it('cannot fill a missed day older than the window: it is clamped, and still earns', async () => {
+        // Last active 9 days ago; a clock set back 8 days would extend the streak to 6.
+        const before = Date.now();
+        await seedStreak(db, LEARNER, {
+          currentLength: 5,
+          longestLength: 5,
+          lastActiveDate: localDate(before - 9 * DAY, 360),
+        });
+        const res = await complete(await answeredSession(), randomUUID(), at(before - 8 * DAY));
+        const after = Date.now();
+        expect(res.statusCode, res.body).toBe(200);
+        const body = CompleteSessionResponse.parse(res.json());
+        // The lesson is not refused: its XP stands (I4), on the window's first day.
+        expect(body.xp.total).toBeGreaterThan(0);
+        expect(windowStart(before, after)).toContain(body.streak.lastActiveDate);
+        // That day is two after the last active one: no extension, and nothing lost.
+        expect(body.streak.currentLength).toBe(1);
+        expect(body.streak.longestLength).toBe(5);
+        expect(body.streak.previousLengthForRepair).toBe(5);
+      });
     });
 
     it('keeps every ledger equal to its rollup (11 §8.2)', async () => {

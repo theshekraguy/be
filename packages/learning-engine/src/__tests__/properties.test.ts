@@ -13,6 +13,8 @@ import { EMPTY_STREAK, qualifies, resolveStreak, type StreakState } from '../gam
 import { clampTheta, updateTheta } from '../ability/irt.js';
 import { hilshaRank } from '../ability/level.js';
 import { addDays, daysBetween, localDate } from '../timing/localDay.js';
+import { MAX_CLIENT_LAG_MS, boundClientTime } from '../timing/clientTime.js';
+import { fixedClock } from '../clock.js';
 import {
   breakTypeRuns,
   checkInterleaving,
@@ -391,6 +393,117 @@ describe('Streak: a timezone change can neither mint nor destroy a day', () => {
       fc.property(fc.integer({ min: -400, max: 400 }), (delta) => {
         const from = '2026-03-29'; // European DST transition
         expect(daysBetween(from, addDays(from, delta))).toBe(delta);
+      }),
+    );
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe('Client clock: no value can earn a day outside [now − 7 d, now] (AQ30, P131)', () => {
+  // `TzOffsetMinutes`' whole range, not only the common offsets: the bound must hold for
+  // whatever offset the event recorded.
+  const OFFSET = fc.integer({ min: -720, max: 840 });
+  const SERVER_NOW = fc.integer({ min: T0, max: T0 + 3_650 * DAY_MS });
+  // Any instant a modified client can send, from far in the past to far in the
+  // future, times just around the window, and the non-times a bad parse could produce.
+  const CLIENT = fc.oneof(
+    fc.integer({ min: -8_640_000_000_000_000, max: 8_640_000_000_000_000 }),
+    fc.integer({ min: -30 * DAY_MS, max: 30 * DAY_MS }).map((d) => T0 + 1_800 * DAY_MS + d),
+    fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY),
+  );
+
+  it('keeps every effective time inside the window', () => {
+    fc.assert(
+      fc.property(CLIENT, SERVER_NOW, (client, now) => {
+        const { atMs } = boundClientTime(client, fixedClock(now));
+        expect(atMs).toBeGreaterThanOrEqual(now - MAX_CLIENT_LAG_MS);
+        expect(atMs).toBeLessThanOrEqual(now);
+      }),
+    );
+  });
+
+  it("lands every earned day in the window, in the event's own recorded offset", () => {
+    fc.assert(
+      fc.property(CLIENT, SERVER_NOW, OFFSET, (client, now, tz) => {
+        const day = localDate(boundClientTime(client, fixedClock(now)).atMs, tz);
+        const first = localDate(now - MAX_CLIENT_LAG_MS, tz);
+        const last = localDate(now, tz);
+        expect(daysBetween(first, day)).toBeGreaterThanOrEqual(0);
+        expect(daysBetween(day, last)).toBeGreaterThanOrEqual(0);
+        expect(daysBetween(first, last)).toBe(C.time.maxClientLagDays);
+      }),
+    );
+  });
+
+  it('cannot move the streak to a day outside the window, from any prior streak', () => {
+    fc.assert(
+      fc.property(
+        CLIENT,
+        SERVER_NOW,
+        OFFSET,
+        fc.integer({ min: -400, max: 400 }),
+        fc.integer({ min: 0, max: 400 }),
+        (client, now, tz, lastOffsetDays, len) => {
+          const { atMs } = boundClientTime(client, fixedClock(now));
+          const prev: StreakState = {
+            ...EMPTY_STREAK,
+            currentLength: len,
+            longestLength: len,
+            lastActiveDate: len === 0 ? null : addDays(localDate(now, tz), lastOffsetDays),
+          };
+          const next = resolveStreak(prev, localDate(atMs, tz), true, atMs);
+          if (next.lastActiveDate !== prev.lastActiveDate) {
+            // The streak moved: it moved to a day inside the window, nowhere else.
+            expect(next.lastActiveDate).not.toBeNull();
+            const moved = next.lastActiveDate ?? '';
+            expect(
+              daysBetween(localDate(now - MAX_CLIENT_LAG_MS, tz), moved),
+            ).toBeGreaterThanOrEqual(0);
+            expect(daysBetween(moved, localDate(now, tz))).toBeGreaterThanOrEqual(0);
+          }
+        },
+      ),
+    );
+  });
+
+  it('a clock set forward then back earns nothing ahead of the server: the day is today', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 400 * DAY_MS }),
+        SERVER_NOW,
+        OFFSET,
+        (ahead, now, tz) => {
+          const b = boundClientTime(now + ahead, fixedClock(now));
+          expect(b.clamped).toBe('ahead');
+          expect(localDate(b.atMs, tz)).toBe(localDate(now, tz));
+        },
+      ),
+    );
+  });
+
+  it('keeps the order of genuine events: a later client time is never an earlier one', () => {
+    fc.assert(
+      fc.property(CLIENT, CLIENT, SERVER_NOW, (a, b, now) => {
+        fc.pre(Number.isFinite(a) && Number.isFinite(b));
+        const clock = fixedClock(now);
+        const [lo, hi] = a <= b ? [a, b] : [b, a];
+        expect(boundClientTime(lo, clock).atMs).toBeLessThanOrEqual(
+          boundClientTime(hi, clock).atMs,
+        );
+      }),
+    );
+  });
+
+  it('is a fixed point: a bounded time is not moved again', () => {
+    fc.assert(
+      fc.property(CLIENT, SERVER_NOW, (client, now) => {
+        const clock = fixedClock(now);
+        const once = boundClientTime(client, clock);
+        expect(boundClientTime(once.atMs, clock)).toEqual({
+          atMs: once.atMs,
+          clamped: 'none',
+          offByMs: 0,
+        });
       }),
     );
   });
