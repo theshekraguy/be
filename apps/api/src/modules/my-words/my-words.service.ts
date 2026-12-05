@@ -80,7 +80,7 @@ export class MyWordsService {
       rawInput: req.text,
       normalised,
       source: req.source,
-      contextSentence: req.contextSentence,
+      // AQ39: `req.contextSentence` is accepted from an old client and dropped here.
       wordId: match === undefined ? null : (found.get(match) ?? null),
       now: new Date(this.clock.now()).toISOString(),
     });

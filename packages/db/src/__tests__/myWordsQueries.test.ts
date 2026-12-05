@@ -68,7 +68,6 @@ describeDb('my words queries', () => {
     rawInput: 'Zarf',
     normalised: 'zarf',
     source: 'typed',
-    contextSentence: null,
     wordId: null,
     now: T(0),
     ...over,

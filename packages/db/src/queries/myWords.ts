@@ -78,7 +78,6 @@ export interface CaptureArgs {
   readonly rawInput: string;
   readonly normalised: string;
   readonly source: string;
-  readonly contextSentence: string | null;
   /** Our live word it matched, or null: stored as pending (`queued`). */
   readonly wordId: string | null;
   readonly now: string;
@@ -136,7 +135,8 @@ export async function captureMyWord(db: Database, args: CaptureArgs): Promise<Ca
         id: args.id,
         userId: args.userId,
         rawInput: args.rawInput,
-        contextSentence: args.contextSentence,
+        // AQ39 (founder, 2026-12-05): the sentence a word was met in is never stored,
+        // so `context_sentence` is not written and stays null.
         lemmaGuess: args.normalised,
         source: args.source,
         status: matched ? 'matched' : 'queued',
@@ -293,4 +293,30 @@ export async function findLiveWordsByLemmas(
     );
   for (const r of rows) out.set(r.lemma, r.wordId);
   return out;
+}
+
+/** Every stored text of one learner's captures — what an integration test checks. */
+export interface StoredCaptureText {
+  readonly id: string;
+  readonly rawInput: string;
+  readonly contextSentence: string | null;
+}
+
+/**
+ * A learner's capture rows as stored, text included. Used by integration tests to
+ * prove AQ39 (nothing but the captured word is kept, and a removed capture's text is
+ * gone); ring 4 does not write SQL (the `learnerCards` precedent).
+ */
+export async function learnerCaptureTexts(
+  db: Database,
+  userId: string,
+): Promise<StoredCaptureText[]> {
+  return db
+    .select({
+      id: wordCaptureRequests.id,
+      rawInput: wordCaptureRequests.rawInput,
+      contextSentence: wordCaptureRequests.contextSentence,
+    })
+    .from(wordCaptureRequests)
+    .where(eq(wordCaptureRequests.userId, userId));
 }

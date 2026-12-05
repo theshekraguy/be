@@ -383,6 +383,7 @@ export {
   findCapturedAmong,
   findLiveWordsByLemmas,
   findMyWord,
+  learnerCaptureTexts,
   listCapturedWordIds,
   listMyWords,
   removeMyWord,
@@ -393,6 +394,7 @@ export type {
   CaptureOutcome,
   CaptureRow,
   CaptureStatusValue,
+  StoredCaptureText,
 } from './queries/myWords.js';
 export type {
   NoteCursor,
