@@ -20,13 +20,18 @@ export function renderAdmin(path: string): RenderResult & {
   return { ...view, router, queryClient };
 }
 
-export function problemResponse(status: number, code: string): Response {
+export function problemResponse(
+  status: number,
+  code: string,
+  fields?: readonly { readonly path: string; readonly code: string }[],
+): Response {
   return new Response(
     JSON.stringify({
       type: 'https://boroeilish.com/problems/test',
       title: code,
       status,
       code,
+      ...(fields === undefined ? {} : { fields }),
       traceId: 'trace-test',
     }),
     { status, headers: { 'content-type': 'application/problem+json' } },

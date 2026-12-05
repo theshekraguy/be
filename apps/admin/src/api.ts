@@ -1,4 +1,4 @@
-import { Problem } from '@boro/schemas';
+import { Problem, type ProblemField } from '@boro/schemas';
 
 /**
  * CSRF header the API requires on every admin call (`05 §16` AQ16). A cross-site
@@ -8,18 +8,21 @@ const ADMIN_CSRF_HEADER = 'x-boro-admin';
 
 /**
  * A failed admin call. `status` is the HTTP status; `code` is the problem+json
- * machine code when the body is one, otherwise `INTERNAL`. Server `detail` is
- * never copied onto this error — it is developer prose (`05 §4.3`).
+ * machine code when the body is one, otherwise `INTERNAL`; `fields` its field-level
+ * codes, if any. Server `detail` is never copied onto this error — it is developer
+ * prose (`05 §4.3`).
  */
 export class AdminApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly fields: readonly ProblemField[];
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, fields: readonly ProblemField[] = []) {
     super(code);
     this.name = 'AdminApiError';
     this.status = status;
     this.code = code;
+    this.fields = fields;
   }
 }
 
@@ -62,7 +65,8 @@ export async function adminFetch(
 
   if (!res.ok) {
     const problem = Problem.safeParse(await readJson(res));
-    throw new AdminApiError(res.status, problem.success ? problem.data.code : 'INTERNAL');
+    if (!problem.success) throw new AdminApiError(res.status, 'INTERNAL');
+    throw new AdminApiError(res.status, problem.data.code, problem.data.fields ?? []);
   }
 
   if (schema === undefined) return undefined;

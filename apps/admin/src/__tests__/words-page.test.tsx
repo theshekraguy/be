@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copy } from '../copy';
+import { copy, wordsGap } from '../copy';
 import { meResponse, problemResponse, renderAdmin, requestUrl } from './render';
 
 const W1 = '01900000-0000-7000-8000-0000000000a1';
@@ -58,6 +58,7 @@ function wordJson(
     syllabification: 're·luc·tant',
     audioGbId: null,
     audioUsId: null,
+    wordFamily: [],
     status: 'in_review',
     updatedAt: AT,
     senses: [
@@ -350,6 +351,62 @@ describe('word editor screen (T-071)', () => {
     expect(
       screen.getByText(`${copy.wordsQueue} 1 / 2 · 0 approved · 0 rejected · 0 skipped`),
     ).toBeTruthy();
+  });
+
+  it('lists what keeps the word from going live when approve is refused (NQ5), and stays on it', async () => {
+    const calls = stubApi((call) =>
+      call.url.endsWith('/approve')
+        ? problemResponse(422, 'WORD_NOT_READY', [
+            { path: 'senses.0.glossBn', code: 'too_few_glosses' },
+            { path: 'senses.0.examples.0.textBn', code: 'example_bn_missing' },
+            { path: 'audio', code: 'word_audio_missing' },
+          ])
+        : undefined,
+    );
+    renderAdmin('/words');
+    await firstWord();
+
+    fireEvent.click(screen.getByRole('button', { name: copy.wordsApprove }));
+    expect(await screen.findByText(copy.wordsNotReady)).toBeTruthy();
+    const list = screen.getByRole('list', { name: copy.wordsNotReady });
+    expect(Array.from(list.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+      `Sense 1 (adj): ${wordsGap.too_few_glosses}`,
+      `Sense 1 (adj), example 1: ${wordsGap.example_bn_missing}`,
+      `Word: ${wordsGap.word_audio_missing}`,
+    ]);
+    expect(screen.getByRole('heading', { name: 'reluctant' })).toBeTruthy();
+    expect(
+      screen.getByText(`${copy.wordsQueue} 1 / 2 · 0 approved · 0 rejected · 0 skipped`),
+    ).toBeTruthy();
+    expect(mutations(calls).map((c) => c.url)).toEqual([`/v1/admin/words/${W1}/approve`]);
+
+    // The next attempt clears the list; skipping moves on.
+    fireEvent.keyDown(document.body, { key: 's' });
+    expect(await screen.findByRole('heading', { name: 'eager' })).toBeTruthy();
+    expect(screen.queryByRole('list', { name: copy.wordsNotReady })).toBeNull();
+  });
+
+  it('shows the word family for review and saves an edit to it as a list (CSQ15)', async () => {
+    const calls = stubApi((call) =>
+      call.url === `/v1/admin/words/${W1}` && call.method === 'GET'
+        ? json(wordJson(W1, 'reluctant', S1, { wordFamily: ['reluctance (n)'] }))
+        : undefined,
+    );
+    renderAdmin('/words');
+    await firstWord();
+
+    const family = screen.getByLabelText(copy.wordsFamily) as HTMLTextAreaElement;
+    expect(family.value).toBe('reluctance (n)');
+    fireEvent.change(family, { target: { value: 'reluctance (n)\nreluctantly (adv)' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.wordsSave }));
+    });
+    await waitFor(() => expect(mutations(calls)).toHaveLength(1));
+    expect(mutations(calls)[0]).toEqual({
+      url: `/v1/admin/words/${W1}`,
+      method: 'PATCH',
+      body: { expectedUpdatedAt: AT, wordFamily: ['reluctance (n)', 'reluctantly (adv)'] },
+    });
   });
 
   it('refuses to save a blanked required field, and Save alone keeps the word on screen', async () => {

@@ -25,6 +25,7 @@ import {
   togglePick,
   wordActionMessage,
   wordEdits,
+  wordGapLines,
   wordKey,
   wordKeyAction,
   wordProgress,
@@ -202,6 +203,8 @@ function WordForm({
   const [picks, setPicks] = useState(() => initialPicks(word));
   const [note, setNote] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  /** What a `WORD_NOT_READY` refusal said is missing (NQ5), shown under the message. */
+  const [gaps, setGaps] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -223,6 +226,7 @@ function WordForm({
     busyRef.current = true;
     setBusy(true);
     setMessage(null);
+    setGaps([]);
     try {
       // Unsaved edits are saved first, so moving on never loses them.
       let version = word.updatedAt;
@@ -250,6 +254,7 @@ function WordForm({
         return;
       }
       setMessage(wordActionMessage(err));
+      setGaps(wordGapLines(word, err));
       if (err instanceof AdminApiError && err.status === 409) await onReload();
     } finally {
       busyRef.current = false;
@@ -376,6 +381,14 @@ function WordForm({
         {copy.wordsAudioUnavailable}
       </Text>
 
+      <TextField
+        id="word-family"
+        label={copy.wordsFamily}
+        value={draft.wordFamily}
+        multiline
+        onChange={(value) => setDraft((d) => ({ ...d, wordFamily: value }))}
+      />
+
       {word.senses.map((sense, senseIndex) => (
         <SenseEditor
           key={sense.id}
@@ -412,6 +425,17 @@ function WordForm({
           <Text token="body-m" color="danger/text">
             {message}
           </Text>
+          {gaps.length > 0 ? (
+            <ul aria-label={copy.wordsNotReady}>
+              {gaps.map((line) => (
+                <li key={line}>
+                  <Text token="body-s" color="danger/text">
+                    {line}
+                  </Text>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 

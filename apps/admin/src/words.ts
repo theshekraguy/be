@@ -1,5 +1,6 @@
 import {
   AdminWordDetail,
+  AdminWordLiveGap,
   AdminWordQueueResponse,
   AdminWordReviewResponse,
   type AdminContentStatus,
@@ -11,7 +12,7 @@ import {
   type UpdateAdminWordRequest,
 } from '@boro/schemas';
 import { AdminApiError, adminFetch } from './api';
-import { copy } from './copy';
+import { copy, wordsGap, wordsSense } from './copy';
 
 /**
  * The word editor (`20 §5.3` screen 1, `21 §7`, T-071, AQ33): one word per screen,
@@ -100,6 +101,8 @@ export interface WordDraft {
   readonly band: Band | '';
   readonly ipaGb: string;
   readonly ipaUs: string;
+  /** One form per line (CSQ15). */
+  readonly wordFamily: string;
   readonly senses: Readonly<
     Record<
       string,
@@ -132,6 +135,7 @@ export function draftFromWord(word: AdminWordDetailType): WordDraft {
     band: word.band ?? '',
     ipaGb: word.ipaGb ?? '',
     ipaUs: word.ipaUs ?? '',
+    wordFamily: word.wordFamily.join('\n'),
     senses,
     examples,
   };
@@ -164,6 +168,7 @@ export function wordEdits(word: AdminWordDetailType, draft: WordDraft): WordEdit
     band?: Band | null;
     ipaGb?: string | null;
     ipaUs?: string | null;
+    wordFamily?: string[];
     senses?: NonNullable<UpdateAdminWordRequest['senses']>;
     examples?: NonNullable<UpdateAdminWordRequest['examples']>;
   } = {};
@@ -177,6 +182,8 @@ export function wordEdits(word: AdminWordDetailType, draft: WordDraft): WordEdit
   if (ipaGb !== word.ipaGb) body.ipaGb = ipaGb;
   const ipaUs = draft.ipaUs.trim() === '' ? null : draft.ipaUs.trim();
   if (ipaUs !== word.ipaUs) body.ipaUs = ipaUs;
+  const family = lines(draft.wordFamily);
+  if (!sameList(family, word.wordFamily)) body.wordFamily = family;
 
   const senses: NonNullable<UpdateAdminWordRequest['senses']> = [];
   const examples: NonNullable<UpdateAdminWordRequest['examples']> = [];
@@ -289,10 +296,37 @@ export function wordKeyAction(press: KeyPress, inTextField: boolean): WordKeyAct
   return null;
 }
 
+/**
+ * The lines of a `WORD_NOT_READY` refusal (NQ5), one per missing item, in the server's
+ * order: where it is (the word, or a sense and example as the screen numbers them) and
+ * what is missing. Empty for any other error.
+ */
+export function wordGapLines(word: AdminWordDetailType, err: unknown): string[] {
+  if (!(err instanceof AdminApiError) || err.code !== 'WORD_NOT_READY') return [];
+  return err.fields.map((field) => {
+    const gap = AdminWordLiveGap.safeParse(field.code);
+    const what = gap.success ? wordsGap[gap.data] : field.code;
+    return `${gapPlace(word, field.path)}: ${what}`;
+  });
+}
+
+/** `senses.0.examples.1.textBn` → `Sense 1 (adj), example 2`; a word field → `Word`. */
+function gapPlace(word: AdminWordDetailType, path: string): string {
+  const [head, senseAt, sub, exampleAt] = path.split('.');
+  const sense =
+    head === 'senses' && senseAt !== undefined ? word.senses[Number(senseAt)] : undefined;
+  if (sense === undefined) return copy.wordsWord;
+  const place = wordsSense(sense.ordinal, sense.pos);
+  const example =
+    sub === 'examples' && exampleAt !== undefined ? sense.examples[Number(exampleAt)] : undefined;
+  return example === undefined ? place : `${place}, ${copy.wordsExample} ${example.ordinal}`;
+}
+
 /** Copy for a failed save, approve or reject. */
 export function wordActionMessage(err: unknown): string {
   if (err instanceof AdminApiError && err.status === 403) return copy.wordsForbidden;
   if (err instanceof AdminApiError && err.status === 409) return copy.wordsConflict;
+  if (err instanceof AdminApiError && err.code === 'WORD_NOT_READY') return copy.wordsNotReady;
   if (err instanceof AdminApiError && err.status === 422) return copy.wordsInvalid;
   return copy.unexpected;
 }

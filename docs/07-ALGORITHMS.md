@@ -1605,6 +1605,11 @@ export const CONTENT_QUALITY = {
   minAttempts: 50, tooEasyAbove: 0.95, tooHardBelow: 0.35, minDiscrimination: 0.3,
 } as const;
 
+/** `09 §4.1` / `21 §9`, NQ5: what every sense needs before the word editor approves. */
+export const WORD_LIVE = {
+  minGlossesPerSense: 2, minExamplesPerSense: 2,
+} as const;
+
 /** `03 AS-6` / `AS-7`, AQ27. Report window, the per-session minute cap, and the
  *  fetch margin. `skillPriorTheta` is `ability_estimates.theta`'s default when a
  *  skill has no row. `fetchMarginHours` is the span from UTC−12 to UTC+14, so a

@@ -272,6 +272,10 @@ export const words = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    // `0015_word_review_record.sql` (DBQ12 (a), P135): the latest approve or reject.
+    reviewedBy: uuid('reviewed_by'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true, mode: 'string' }),
+    reviewerNote: text('reviewer_note'),
   },
   (table) => [
     index('words_band_freq')
@@ -287,6 +291,11 @@ export const words = pgTable(
       'words_source_check',
       sql`source = ANY (ARRAY['curated'::text, 'user_generated'::text, 'imported'::text])`,
     ),
+    foreignKey({
+      columns: [table.reviewedBy],
+      foreignColumns: [users.id],
+      name: 'words_reviewed_by_fkey',
+    }),
   ],
 );
 export const wordSenses = pgTable(

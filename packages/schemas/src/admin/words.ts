@@ -24,6 +24,8 @@ export const ADMIN_WORD_LIMITS = {
   example: 300,
   collocation: 80,
   collocations: 20,
+  familyForm: 80,
+  family: 20,
   note: 1000,
 } as const;
 
@@ -116,8 +118,9 @@ export const AdminWordDecision = z.enum(['approve', 'reject']);
 export type AdminWordDecision = z.infer<typeof AdminWordDecision>;
 
 /**
- * The newest approve or reject of this word, read from its `audit_log` row (P101):
- * `words` has no reviewer, review time or note column (AQ33).
+ * The newest approve or reject of this word, read from its `audit_log` row (P101) —
+ * the only record of the DECISION. `words.reviewed_by` / `reviewed_at` /
+ * `reviewer_note` (DBQ12 (a), `0015`) hold the same who, when and note from then on.
  */
 export const AdminWordReview = z.object({
   decision: AdminWordDecision,
@@ -140,6 +143,11 @@ export const AdminWordDetail = z.object({
   syllabification: z.string().nullable(),
   audioGbId: Uuid.nullable(),
   audioUsId: Uuid.nullable(),
+  /**
+   * Other forms of the word, each `form (pos)` (`02 §6.3`, `21 §6` CSQ11). AI-drafted by
+   * the pipeline, so a reviewer sees and can correct it before approving (CSQ15, I6).
+   */
+  wordFamily: z.array(z.string()),
   status: AdminContentStatus,
   /** The version the editor saw: every change below sends it back (stale → 409). */
   updatedAt: IsoDateTime,
@@ -163,6 +171,11 @@ export const UpdateAdminWordRequest = z
     band: Band.nullable().optional(),
     ipaGb: Ipa.nullable().optional(),
     ipaUs: Ipa.nullable().optional(),
+    /** The whole list, replacing the old one; `[]` empties it. */
+    wordFamily: z
+      .array(z.string().trim().min(1).max(ADMIN_WORD_LIMITS.familyForm))
+      .max(ADMIN_WORD_LIMITS.family)
+      .optional(),
     senses: z
       .array(
         z.object({
@@ -194,6 +207,7 @@ export const UpdateAdminWordRequest = z
       r.band !== undefined ||
       r.ipaGb !== undefined ||
       r.ipaUs !== undefined ||
+      r.wordFamily !== undefined ||
       (r.senses !== undefined && r.senses.length > 0) ||
       (r.examples !== undefined && r.examples.length > 0),
     { message: 'nothing to change' },
@@ -206,7 +220,9 @@ const Note = z.string().trim().min(1).max(ADMIN_WORD_LIMITS.note);
  * `POST /v1/admin/words/{id}/approve` — in_review → live (I6: reviewer, admin or
  * owner). `mnemonicIds` are the picks, at most one per sense; each becomes the sense's
  * live mnemonic and any other live one goes back to draft. A sense with no pick keeps
- * what it has.
+ * what it has. A word that fails `09 §4.1`'s definition of live is refused with
+ * `WORD_NOT_READY` (422) and its `AdminWordLiveGap`s (NQ5); approve and reject both
+ * record the reviewer, time and note on the word (DBQ12 (a)).
  */
 export const ApproveAdminWordRequest = z.object({
   expectedUpdatedAt: IsoDateTime,
@@ -221,6 +237,25 @@ export const RejectAdminWordRequest = z.object({
   note: Note,
 });
 export type RejectAdminWordRequest = z.infer<typeof RejectAdminWordRequest>;
+
+/**
+ * What keeps a word from going live (`09 §4.1`, NQ5) — the `code` of each `fields`
+ * entry of a `WORD_NOT_READY` problem. The engine's `WORD_LIVE_GAP_CODES`, as the
+ * contract.
+ */
+export const AdminWordLiveGap = z.enum([
+  'no_sense',
+  'too_few_glosses',
+  'too_few_examples',
+  'example_bn_missing',
+  'example_audio_missing',
+  'ipa_missing',
+  'word_audio_missing',
+  'cefr_missing',
+  'band_missing',
+  'no_pack',
+]);
+export type AdminWordLiveGap = z.infer<typeof AdminWordLiveGap>;
 
 export const AdminWordReviewResponse = z.object({
   id: Uuid,

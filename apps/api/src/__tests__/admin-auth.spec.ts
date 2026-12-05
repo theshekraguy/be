@@ -23,6 +23,7 @@ import {
   seedLiveLesson,
   seedMvp,
   seedReviewExercise,
+  seedReviewWord,
   setExerciseTelemetry,
   type Database,
 } from '@boro/db';
@@ -440,6 +441,38 @@ describeDb('admin auth — 20 §5.3, AQ16', () => {
       expect(trail.data.every((e) => (e.after as { status?: string }).status !== 'live')).toBe(
         true,
       );
+    });
+  });
+
+  describe('PATCH /v1/admin/content/word/:id/status — NQ5', () => {
+    it('refuses word → live when the word fails 09 §4.1, by the same rule as the editor', async () => {
+      const w = await seedReviewWord(db);
+      const ownerC = cookieOf(await login((await admin('owner')).email));
+      const refused = await app.inject({
+        method: 'PATCH',
+        url: `/v1/admin/content/word/${w.wordId}/status`,
+        remoteAddress: nextIp(),
+        headers: { cookie: ownerC, 'x-boro-admin': '1', 'content-type': 'application/json' },
+        payload: { from: 'in_review', to: 'live' },
+      });
+      expect(refused.statusCode).toBe(422);
+      expect(refused.json()).toMatchObject({
+        code: 'WORD_NOT_READY',
+        fields: expect.arrayContaining([{ path: 'senses.0.glossBn', code: 'too_few_glosses' }]),
+      });
+      const trail = AuditListResponse.parse(
+        (await get(`/v1/admin/audit?entityId=${w.wordId}&action=content.status`, ownerC)).json(),
+      );
+      expect(trail.data).toEqual([]);
+      // Moves that make nothing live are not gated.
+      const back = await app.inject({
+        method: 'PATCH',
+        url: `/v1/admin/content/word/${w.wordId}/status`,
+        remoteAddress: nextIp(),
+        headers: { cookie: ownerC, 'x-boro-admin': '1', 'content-type': 'application/json' },
+        payload: { from: 'in_review', to: 'draft' },
+      });
+      expect(back.statusCode, back.body).toBe(200);
     });
   });
 
