@@ -72,7 +72,7 @@ describe('wordLiveGaps — 09 §4.1, NQ5', () => {
     expect(wordLiveGaps(complete({ audioGbId: AUDIO, audioUsId: null }))).toEqual([]);
   });
 
-  it('needs two glosses per sense: one stored gloss is not enough (DBQ12 (d))', () => {
+  it('needs two glosses per sense: the gloss alone is not enough (DBQ12 (d))', () => {
     expect(wordLiveGaps(complete({ senses: [sense({ glossesBn: ['অনিচ্ছুক'] })] }))).toEqual([
       { path: 'senses.0.glossBn', code: 'too_few_glosses' },
     ]);

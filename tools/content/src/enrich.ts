@@ -5,9 +5,9 @@ import type { SelectedWord } from './schema.js';
  * Stage 4 (`21 §6`): AI enrichment. The only place AI touches content, and nothing it
  * writes reaches a learner without a human review (I6, `21 §7`).
  *
- * The model call is injected (`CompleteFn`): the vendor is an open founder decision
- * (`21 §13` CSQ6), and the batching, validation, retry and quarantine below do not
- * depend on it.
+ * The model call is injected (`CompleteFn`): the batching, validation, retry and
+ * quarantine below do not depend on the vendor. The vendor (`21 §13` CSQ6, decided
+ * 2026-12-05) is Cloudflare Workers AI, in `workersAi.ts`.
  */
 
 /**
@@ -175,6 +175,8 @@ export const enrichedRowSchema = enrichmentSchema.extend({
   lemma: z.string().min(1),
   model: z.string().min(1),
   promptVersion: z.string().min(1),
+  /** Who ran `model` (e.g. `cloudflare-workers-ai`). Rows from before CSQ6 have none. */
+  provider: z.string().min(1).optional(),
   timestamp: z.string().datetime(),
   inputTokens: z.number().int().min(0),
   outputTokens: z.number().int().min(0),
@@ -195,15 +197,61 @@ export type FailedRow = z.infer<typeof failedRowSchema>;
 export interface Completion {
   readonly text: string;
   readonly model: string;
+  /** Recorded on the row beside `model` (`09 §6.3` provenance). */
+  readonly provider?: string;
   readonly inputTokens: number;
   readonly outputTokens: number;
 }
 
-/** The vendor adapter (CSQ6). Must apply its own timeout; a throw counts as a failed try. */
+/**
+ * The vendor adapter (CSQ6). Must apply its own timeout; a throw counts as a failed try,
+ * except an `EnrichStop`, which ends the run and leaves the word for the next one.
+ */
 export type CompleteFn = (
   prompt: string,
   opts: { readonly temperature: number },
 ) => Promise<Completion>;
+
+/**
+ * Why a run stopped early. None of these is the word's fault, so a stopped word is not
+ * quarantined: it is simply not done, and the next run (resume by lemma) sends it.
+ * - `max-requests`: this run's `--max-requests` is spent.
+ * - `daily-limit`: the vendor's free daily allowance is spent.
+ * - `circuit-open`: too many calls in a row failed, so the rest are not sent.
+ * - `vendor-refused`: the vendor rejected the credentials or the account (401/403).
+ */
+export const STOP_REASONS = [
+  'max-requests',
+  'daily-limit',
+  'circuit-open',
+  'vendor-refused',
+] as const;
+export type StopReason = (typeof STOP_REASONS)[number];
+
+export class EnrichStop extends Error {
+  override readonly name = 'EnrichStop';
+  constructor(
+    readonly reason: StopReason,
+    /** For the founder's terminal. Never carries a credential (the adapter redacts). */
+    readonly detail: string = '',
+  ) {
+    super(detail.length > 0 ? `${reason}: ${detail}` : reason);
+  }
+}
+
+/**
+ * At most `max` model calls through `complete` — every call, retries included, since each
+ * one costs the vendor's allowance. The count is taken before the await, so 20 calls
+ * started together still stop at exactly `max`.
+ */
+export function limitRequests(complete: CompleteFn, max: number): CompleteFn {
+  let used = 0;
+  return async (prompt, opts) => {
+    if (used >= max) throw new EnrichStop('max-requests', `${max} requests used`);
+    used += 1;
+    return complete(prompt, opts);
+  };
+}
 
 /**
  * `21 §6`'s placeholders filled from a selected word. A word with no definition cannot
@@ -259,7 +307,11 @@ export async function enrichWord(
   word: SelectedWord,
   complete: CompleteFn,
   nowIso: () => string,
-): Promise<{ row: EnrichedRow } | { failed: FailedRow }> {
+): Promise<
+  | { row: EnrichedRow }
+  | { failed: FailedRow }
+  | { stopped: { lemma: string; reason: StopReason; detail: string } }
+> {
   const prompt = renderPrompt(word);
   let last: { reason: FailedRow['reason']; issues: string[] } = {
     reason: 'call-failed',
@@ -270,6 +322,9 @@ export async function enrichWord(
     try {
       completion = await complete(prompt, { temperature: ENRICH_TEMPERATURE });
     } catch (err) {
+      if (err instanceof EnrichStop) {
+        return { stopped: { lemma: word.lemma, reason: err.reason, detail: err.detail } };
+      }
       last = { reason: 'call-failed', issues: [err instanceof Error ? err.name : 'unknown'] };
       continue;
     }
@@ -281,6 +336,7 @@ export async function enrichWord(
           senses: parsed.value.senses,
           wordFamily: parsed.value.wordFamily,
           model: completion.model,
+          ...(completion.provider === undefined ? {} : { provider: completion.provider }),
           promptVersion: PROMPT_VERSION,
           timestamp: nowIso(),
           inputTokens: completion.inputTokens,

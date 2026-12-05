@@ -183,6 +183,8 @@ describe('admin word editor contract (T-071, AQ33)', () => {
           pos: 'adj',
           defSimpleEn: 'not wanting to do something',
           glossBn: 'অনিচ্ছুক',
+          glossBn2: 'রাজি নয়',
+          bdErrorNote: null,
           register: 'neutral',
           collocations: ['reluctant to admit'],
           synonyms: [],
@@ -237,6 +239,26 @@ describe('admin word editor contract (T-071, AQ33)', () => {
       }).success,
     ).toBe(false);
     expect(UpdateAdminWordRequest.safeParse({ cefr: 'B1' }).success).toBe(false);
+  });
+
+  it('takes a second gloss and a BD-error note per sense, trimmed, never blank (DBQ12 (c), (d))', () => {
+    const req = UpdateAdminWordRequest.parse({
+      expectedUpdatedAt: AT,
+      senses: [{ id: ID, glossBn2: ' রাজি নয় ', bdErrorNote: ' ভুল হয়। ' }],
+    });
+    expect(req.senses?.[0]).toEqual({ id: ID, glossBn2: 'রাজি নয়', bdErrorNote: 'ভুল হয়।' });
+    for (const blank of [{ glossBn2: ' ' }, { bdErrorNote: '' }]) {
+      expect(
+        UpdateAdminWordRequest.safeParse({ expectedUpdatedAt: AT, senses: [{ id: ID, ...blank }] })
+          .success,
+      ).toBe(false);
+    }
+    expect(
+      UpdateAdminWordRequest.safeParse({
+        expectedUpdatedAt: AT,
+        senses: [{ id: ID, bdErrorNote: 'x'.repeat(ADMIN_WORD_LIMITS.bdErrorNote + 1) }],
+      }).success,
+    ).toBe(false);
   });
 
   it('replaces the word family as a trimmed list, and an empty list empties it (CSQ15)', () => {

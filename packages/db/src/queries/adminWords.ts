@@ -27,7 +27,21 @@ import type { Tx } from './completion.js';
 export const UNRANKED_WORD = 2_147_483_647;
 
 const SENSE_GLOSS = { entityType: 'word_sense', field: 'gloss' } as const;
+/** DBQ12 (d): the second gloss is its own row on the sense (`24 §5` P138). */
+const SENSE_GLOSS_2 = { entityType: 'word_sense', field: 'gloss_2' } as const;
+/** DBQ12 (c): the BD-error note, likewise. */
+const SENSE_BD_NOTE = { entityType: 'word_sense', field: 'bd_error_note' } as const;
 const EXAMPLE_TEXT = { entityType: 'word_example', field: 'text' } as const;
+/** Every `bn-BD` text of a sense: read together, made live together on approve. */
+const SENSE_FIELDS = [SENSE_GLOSS.field, SENSE_GLOSS_2.field, SENSE_BD_NOTE.field];
+
+type TextTarget =
+  typeof SENSE_GLOSS | typeof SENSE_GLOSS_2 | typeof SENSE_BD_NOTE | typeof EXAMPLE_TEXT;
+
+/** The key `readBn` files a text under. */
+function textKey(target: TextTarget, id: string): string {
+  return `${target.entityType}:${target.field}:${id}`;
+}
 const REVIEW_ACTIONS = ['word.approve', 'word.reject'] as const;
 
 export interface WordQueueRow {
@@ -122,6 +136,8 @@ export interface AdminWordRow {
     readonly pos: string;
     readonly defSimpleEn: string;
     readonly glossBn: string | null;
+    readonly glossBn2: string | null;
+    readonly bdErrorNote: string | null;
     readonly register: string | null;
     readonly collocations: string[];
     readonly synonyms: string[];
@@ -213,36 +229,11 @@ export async function loadAdminWord(db: Database, wordId: string): Promise<Admin
     lastWordReview(db, wordId),
   ]);
 
-  const exampleIds = examples.map((e) => e.id);
-  const texts = await db
-    .select({
-      entityType: translations.entityType,
-      entityId: translations.entityId,
-      value: translations.value,
-    })
-    .from(translations)
-    .where(
-      and(
-        eq(translations.locale, CONTENT_LOCALE.bn),
-        or(
-          senseIds.length === 0
-            ? sql`false`
-            : and(
-                eq(translations.entityType, SENSE_GLOSS.entityType),
-                eq(translations.field, SENSE_GLOSS.field),
-                inArray(translations.entityId, senseIds),
-              ),
-          exampleIds.length === 0
-            ? sql`false`
-            : and(
-                eq(translations.entityType, EXAMPLE_TEXT.entityType),
-                eq(translations.field, EXAMPLE_TEXT.field),
-                inArray(translations.entityId, exampleIds),
-              ),
-        ),
-      ),
-    );
-  const bn = new Map(texts.map((t) => [`${t.entityType}:${t.entityId}`, t.value]));
+  const bn = await readBn(
+    db,
+    senseIds,
+    examples.map((e) => e.id),
+  );
 
   return {
     id: w.id,
@@ -264,7 +255,9 @@ export async function loadAdminWord(db: Database, wordId: string): Promise<Admin
       ordinal: s.ordinal,
       pos: s.pos,
       defSimpleEn: s.defSimpleEn,
-      glossBn: bn.get(`${SENSE_GLOSS.entityType}:${s.id}`) ?? null,
+      glossBn: bn.get(textKey(SENSE_GLOSS, s.id)) ?? null,
+      glossBn2: bn.get(textKey(SENSE_GLOSS_2, s.id)) ?? null,
+      bdErrorNote: bn.get(textKey(SENSE_BD_NOTE, s.id)) ?? null,
       register: s.register,
       collocations: s.collocations,
       synonyms: s.synonyms,
@@ -276,7 +269,7 @@ export async function loadAdminWord(db: Database, wordId: string): Promise<Admin
           id: e.id,
           ordinal: e.ordinal,
           textEn: e.textEn,
-          textBn: bn.get(`${EXAMPLE_TEXT.entityType}:${e.id}`) ?? null,
+          textBn: bn.get(textKey(EXAMPLE_TEXT, e.id)) ?? null,
           audioId: e.audioId,
           status: e.status,
         })),
@@ -367,6 +360,8 @@ export interface WordEdit {
     readonly id: string;
     readonly defSimpleEn?: string | undefined;
     readonly glossBn?: string | undefined;
+    readonly glossBn2?: string | undefined;
+    readonly bdErrorNote?: string | undefined;
     readonly collocations?: readonly string[] | undefined;
   }[];
   readonly examples: readonly {
@@ -435,7 +430,11 @@ export async function updateAdminWord(
 
     const bnNow = await readBn(
       tx,
-      a.edit.senses.filter((s) => s.glossBn !== undefined).map((s) => s.id),
+      a.edit.senses
+        .filter(
+          (s) => s.glossBn !== undefined || s.glossBn2 !== undefined || s.bdErrorNote !== undefined,
+        )
+        .map((s) => s.id),
       a.edit.examples.filter((e) => e.textBn !== undefined).map((e) => e.id),
     );
 
@@ -458,7 +457,7 @@ export async function updateAdminWord(
 
     const senseBefore: Record<string, Record<string, unknown>> = {};
     const senseAfter: Record<string, Record<string, unknown>> = {};
-    const glossWrites: { id: string; value: string }[] = [];
+    const senseWrites: { target: TextTarget; id: string; value: string }[] = [];
     for (const edit of a.edit.senses) {
       const cur = senseById.get(edit.id);
       if (cur === undefined) continue;
@@ -478,11 +477,18 @@ export async function updateAdminWord(
         n['collocations'] = edit.collocations;
         set.collocations = [...edit.collocations];
       }
-      const gloss = bnNow.get(`${SENSE_GLOSS.entityType}:${edit.id}`) ?? null;
-      if (edit.glossBn !== undefined && edit.glossBn !== gloss) {
-        b['glossBn'] = gloss;
-        n['glossBn'] = edit.glossBn;
-        glossWrites.push({ id: edit.id, value: edit.glossBn });
+      // Each Bangla text of the sense is its own `translations` row (DBQ12 (c), (d)).
+      for (const [key, target] of [
+        ['glossBn', SENSE_GLOSS],
+        ['glossBn2', SENSE_GLOSS_2],
+        ['bdErrorNote', SENSE_BD_NOTE],
+      ] as const) {
+        const next = edit[key];
+        const now = bnNow.get(textKey(target, edit.id)) ?? null;
+        if (next === undefined || next === now) continue;
+        b[key] = now;
+        n[key] = next;
+        senseWrites.push({ target, id: edit.id, value: next });
       }
       if (Object.keys(set).length > 0) {
         await tx.update(wordSenses).set(set).where(eq(wordSenses.id, edit.id));
@@ -495,7 +501,7 @@ export async function updateAdminWord(
 
     const exampleBefore: Record<string, Record<string, unknown>> = {};
     const exampleAfter: Record<string, Record<string, unknown>> = {};
-    const textWrites: { id: string; value: string }[] = [];
+    const textWrites: { target: TextTarget; id: string; value: string }[] = [];
     for (const edit of a.edit.examples) {
       const cur = exampleById.get(edit.id);
       if (cur === undefined) continue;
@@ -509,11 +515,11 @@ export async function updateAdminWord(
           .set({ textEn: edit.textEn })
           .where(eq(wordExamples.id, edit.id));
       }
-      const text = bnNow.get(`${EXAMPLE_TEXT.entityType}:${edit.id}`) ?? null;
+      const text = bnNow.get(textKey(EXAMPLE_TEXT, edit.id)) ?? null;
       if (edit.textBn !== undefined && edit.textBn !== text) {
         b['textBn'] = text;
         n['textBn'] = edit.textBn;
-        textWrites.push({ id: edit.id, value: edit.textBn });
+        textWrites.push({ target: EXAMPLE_TEXT, id: edit.id, value: edit.textBn });
       }
       if (Object.keys(n).length > 0) {
         exampleBefore[edit.id] = b;
@@ -533,32 +539,27 @@ export async function updateAdminWord(
     // A new Bangla text on a live word is live at once (`09 §8`); on any other word it
     // is a draft until the word is approved. An existing row keeps its status.
     const newStatus = w.status === 'live' ? 'live' : 'draft';
-    for (const [target, writes] of [
-      [SENSE_GLOSS, glossWrites],
-      [EXAMPLE_TEXT, textWrites],
-    ] as const) {
-      for (const write of writes) {
-        await tx
-          .insert(translations)
-          .values({
-            entityType: target.entityType,
-            entityId: write.id,
-            locale: CONTENT_LOCALE.bn,
-            field: target.field,
-            value: write.value,
-            status: newStatus,
-            updatedBy: a.actor.actorId,
-          })
-          .onConflictDoUpdate({
-            target: [
-              translations.entityType,
-              translations.entityId,
-              translations.locale,
-              translations.field,
-            ],
-            set: { value: write.value, updatedBy: a.actor.actorId, updatedAt: sql`now()` },
-          });
-      }
+    for (const { target, ...write } of [...senseWrites, ...textWrites]) {
+      await tx
+        .insert(translations)
+        .values({
+          entityType: target.entityType,
+          entityId: write.id,
+          locale: CONTENT_LOCALE.bn,
+          field: target.field,
+          value: write.value,
+          status: newStatus,
+          updatedBy: a.actor.actorId,
+        })
+        .onConflictDoUpdate({
+          target: [
+            translations.entityType,
+            translations.entityId,
+            translations.locale,
+            translations.field,
+          ],
+          set: { value: write.value, updatedBy: a.actor.actorId, updatedAt: sql`now()` },
+        });
     }
 
     await tx
@@ -579,6 +580,10 @@ export async function updateAdminWord(
   });
 }
 
+/**
+ * The `bn-BD` texts of these senses (gloss, second gloss, BD-error note) and examples,
+ * any status, keyed by `textKey`.
+ */
 async function readBn(
   tx: Database | Tx,
   senseIds: readonly string[],
@@ -588,6 +593,7 @@ async function readBn(
   const rows = await tx
     .select({
       entityType: translations.entityType,
+      field: translations.field,
       entityId: translations.entityId,
       value: translations.value,
     })
@@ -600,7 +606,7 @@ async function readBn(
             ? sql`false`
             : and(
                 eq(translations.entityType, SENSE_GLOSS.entityType),
-                eq(translations.field, SENSE_GLOSS.field),
+                inArray(translations.field, SENSE_FIELDS),
                 inArray(translations.entityId, [...senseIds]),
               ),
           exampleIds.length === 0
@@ -613,7 +619,7 @@ async function readBn(
         ),
       ),
     );
-  return new Map(rows.map((r) => [`${r.entityType}:${r.entityId}`, r.value]));
+  return new Map(rows.map((r) => [`${r.entityType}:${r.field}:${r.entityId}`, r.value]));
 }
 
 export type WordReviewOutcome =
@@ -633,8 +639,8 @@ export type WordReviewOutcome =
  * (`canTransition`); this checks the word is still in review at the version shown.
  *
  * Approve makes the reviewed record live with it (P101): every sense that is not
- * archived, those senses' draft or in-review examples, and their `bn-BD` gloss and
- * example texts. Each picked mnemonic becomes its sense's one live `bn-BD` mnemonic,
+ * archived, those senses' draft or in-review examples, and their `bn-BD` texts — both
+ * glosses, the BD-error note (DBQ12 (c), (d)) and the example texts. Each picked mnemonic becomes its sense's one live `bn-BD` mnemonic,
  * with `reviewed_by` / `reviewed_at`; the sense's previous live one goes back to
  * draft FIRST, because `mnemonics_one_live` is checked per statement, not deferred.
  *
@@ -795,7 +801,7 @@ export async function reviewWord(
               or(
                 and(
                   eq(translations.entityType, SENSE_GLOSS.entityType),
-                  eq(translations.field, SENSE_GLOSS.field),
+                  inArray(translations.field, SENSE_FIELDS),
                   inArray(translations.entityId, kept),
                 ),
                 liveExampleIds.length === 0
@@ -867,7 +873,7 @@ export interface WordLiveSnapshot {
   readonly packCount: number;
   readonly senses: readonly {
     readonly status: ContentStatusValue;
-    /** `translations` holds one `gloss` per sense (`06` DBQ12 (d), open): 0 or 1 long. */
+    /** `gloss` then `gloss_2` (`06` DBQ12 (d)), each when present: 0 to 2 long. */
     readonly glossesBn: readonly string[];
     readonly examples: readonly {
       readonly status: ContentStatusValue;
@@ -942,15 +948,18 @@ async function liveSnapshot(
     audioUsId: w.audioUsId,
     packCount: packs?.n ?? 0,
     senses: senses.map((s) => {
-      const gloss = bn.get(`${SENSE_GLOSS.entityType}:${s.id}`);
+      const glosses = [SENSE_GLOSS, SENSE_GLOSS_2].flatMap((t) => {
+        const g = bn.get(textKey(t, s.id));
+        return g === undefined ? [] : [g];
+      });
       return {
         status: s.status,
-        glossesBn: gloss === undefined ? [] : [gloss],
+        glossesBn: glosses,
         examples: examples
           .filter((e) => e.senseId === s.id)
           .map((e) => ({
             status: e.status,
-            textBn: bn.get(`${EXAMPLE_TEXT.entityType}:${e.id}`) ?? null,
+            textBn: bn.get(textKey(EXAMPLE_TEXT, e.id)) ?? null,
             audioId: e.audioId,
           })),
       };

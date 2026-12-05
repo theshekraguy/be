@@ -7,14 +7,16 @@ import {
   WORD_FAMILY_MAX,
   enrichedRowSchema,
   parseFamilyEntry,
+  EnrichStop,
   enrichWord,
+  limitRequests,
   parseEnrichment,
   planEnrichment,
   renderPrompt,
   type CompleteFn,
 } from '../enrich.js';
 import { serialiseJsonl } from '../io.js';
-import { runEnrich } from '../run.js';
+import { runEnrich, runEnrichPilot } from '../run.js';
 import type { SelectedWord } from '../schema.js';
 import { withTempDir } from './tmp.js';
 
@@ -265,6 +267,105 @@ describe('runEnrich', () => {
       expect(second).toMatchObject({ skippedDone: 25, enriched: 1, failed: 0 });
       const saved = JSON.parse(await readFile(join(draftDir, 'enrich.report.json'), 'utf8'));
       expect(saved).toEqual(second);
+    });
+  });
+});
+
+describe('limitRequests', () => {
+  it('lets exactly max calls through, even when started together, then stops', async () => {
+    const inner = vi.fn<CompleteFn>(async () => reply(GOOD));
+    const limited = limitRequests(inner, 3);
+    const results = await Promise.allSettled(
+      Array.from({ length: 5 }, async () => limited('p', { temperature: 0.4 })),
+    );
+    expect(inner).toHaveBeenCalledTimes(3);
+    const stops = results.filter((r) => r.status === 'rejected');
+    expect(stops).toHaveLength(2);
+    expect(stops[0]).toMatchObject({ reason: { reason: 'max-requests' } });
+  });
+});
+
+describe('enrichWord and a stop', () => {
+  it('leaves the word undone, not quarantined, even after a first failed try', async () => {
+    const complete = vi
+      .fn<CompleteFn>()
+      .mockResolvedValueOnce(reply('nope'))
+      .mockRejectedValueOnce(new EnrichStop('daily-limit', 'HTTP 429 3036'));
+    expect(await enrichWord(word('price'), complete, nowIso)).toEqual({
+      stopped: { lemma: 'price', reason: 'daily-limit', detail: 'HTTP 429 3036' },
+    });
+  });
+
+  it('records the provider beside the model when the adapter gives one', async () => {
+    const complete = vi.fn<CompleteFn>(async () => ({ ...reply(GOOD), provider: 'acme-ai' }));
+    const r = await enrichWord(word('price'), complete, nowIso);
+    expect(r).toMatchObject({ row: { model: 'test-model', provider: 'acme-ai' } });
+    if ('row' in r) expect(enrichedRowSchema.parse(r.row).provider).toBe('acme-ai');
+  });
+});
+
+describe('runEnrich under a request budget', () => {
+  it('stops at the cap, saves what finished, and the next run resumes the rest', async () => {
+    await withTempDir(async (dir) => {
+      const stageDir = join(dir, 'stage');
+      const draftDir = join(dir, 'draft');
+      await mkdir(stageDir, { recursive: true });
+      const words = Array.from({ length: 30 }, (_, i) => word(`w${String(i).padStart(2, '0')}`));
+      await writeFile(join(stageDir, 'mvp-words.jsonl'), serialiseJsonl(words));
+
+      const first = vi.fn<CompleteFn>(async () => reply(GOOD));
+      const log = vi.fn();
+      const report = await runEnrich(stageDir, draftDir, limitRequests(first, 25), nowIso, log);
+      // Batch 1: 20 words. Batch 2: 5 more, then the cap — the run ends there.
+      expect(first).toHaveBeenCalledTimes(25);
+      expect(report).toMatchObject({
+        enriched: 25,
+        failed: 0,
+        stopped: 'max-requests',
+        remaining: 5,
+      });
+      expect(log.mock.calls.map((c) => String(c[0]))).toContain(
+        'enrich: stopped (max-requests: 25 requests used); 5 words left for the next run',
+      );
+      expect(await readFile(join(draftDir, 'failed.jsonl'), 'utf8')).toBe('');
+
+      const second = vi.fn<CompleteFn>(async () => reply(GOOD));
+      const again = await runEnrich(stageDir, draftDir, limitRequests(second, 25), nowIso, log);
+      expect(second).toHaveBeenCalledTimes(5);
+      expect(again).toMatchObject({ skippedDone: 25, enriched: 5, stopped: null, remaining: 0 });
+    });
+  });
+});
+
+describe('runEnrichPilot', () => {
+  it('enriches only the sample, into its own folder, and writes the review sheet', async () => {
+    await withTempDir(async (dir) => {
+      const stageDir = join(dir, 'stage');
+      const pilotDir = join(dir, 'draft', 'pilot');
+      await mkdir(stageDir, { recursive: true });
+      const words = Array.from({ length: 50 }, (_, i) => word(`p${String(i).padStart(2, '0')}`));
+      await writeFile(join(stageDir, 'mvp-words.jsonl'), serialiseJsonl(words));
+      const complete = vi.fn<CompleteFn>(async (prompt: string) =>
+        reply(prompt.includes('WORD: p07\n') ? 'not json' : GOOD),
+      );
+      const { report, sheetPath } = await runEnrichPilot(
+        stageDir,
+        pilotDir,
+        6,
+        complete,
+        nowIso,
+        vi.fn(),
+      );
+      expect(report.selected).toBe(6);
+      expect(report.enriched + report.failed).toBe(6);
+      expect(sheetPath).toBe(join(pilotDir, 'review-sheet.md'));
+      const sheet = await readFile(sheetPath, 'utf8');
+      expect(sheet).toContain('# Enrichment pilot — review sheet');
+      expect(sheet.match(/^## /gmu)).toHaveLength(6);
+      expect(sheet).toContain('দাম');
+      expect(sheet).toContain('Word family: prices (noun), priced (verb)');
+      // Nothing written to the full batch's files.
+      await expect(readFile(join(dir, 'draft', 'enriched.jsonl'), 'utf8')).rejects.toThrow();
     });
   });
 });

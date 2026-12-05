@@ -42,6 +42,8 @@ function approved(lemma: string, opts: Partial<ApprovedWordRow> = {}): ApprovedW
         pos: 'noun',
         defSimpleEn: `the meaning of ${lemma}`,
         glossBn: `${lemma}-গ্লস`,
+        glossBn2: null,
+        bdErrorNote: null,
         collocations: ['', `cheap ${lemma}`],
         examples: [
           { textEn: `I see the ${lemma} today.`, textBn: 'আমি আজ এটা দেখি।' },
@@ -108,6 +110,22 @@ describe('approvedToRecord — CSQ10', () => {
     });
     expect(record.review?.mnemonicPicks).toEqual([null]);
   });
+
+  it('exports both glosses in order and the BD-error note (DBQ12 (c), (d))', () => {
+    const both = approved('reluctant', {
+      senses: [
+        {
+          ...approved('reluctant').senses[0]!,
+          glossBn: 'অনিচ্ছুক',
+          glossBn2: 'রাজি নয়',
+          bdErrorNote: 'অনেকে বলে reluctant for — ঠিক হলো reluctant to।',
+        },
+      ],
+    });
+    const record = wordRecordSchema.parse(approvedToRecord(both, selectedOf(word('reluctant'))));
+    expect(record.senses[0]?.glossBn).toEqual(['অনিচ্ছুক', 'রাজি নয়']);
+    expect(record.senses[0]?.bdErrorNote).toBe('অনেকে বলে reluctant for — ঠিক হলো reluctant to।');
+  });
 });
 
 describe('approvedToRecords — CSQ10', () => {
@@ -124,7 +142,7 @@ describe('approvedToRecords — CSQ10', () => {
       ],
     });
     const noGloss = approved('rice', {
-      senses: [{ ...approved('rice').senses[0]!, glossBn: null }],
+      senses: [{ ...approved('rice').senses[0]!, glossBn: null, glossBn2: null }],
     });
     const selection = ['tea', 'bus', 'fish', 'rice', 'never'].map((l) => selectedOf(word(l)));
     const { records, report } = approvedToRecords(

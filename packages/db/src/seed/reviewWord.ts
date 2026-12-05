@@ -40,6 +40,9 @@ export async function seedReviewWord(
     readonly wordFamily?: readonly string[];
     /** False: the pack is made but the word is not in it (`09 §4.1`'s pack item, NQ5). */
     readonly inPack?: boolean;
+    /** A second gloss (`gloss_2`, DBQ12 (d)) and a BD-error note (DBQ12 (c)), as drafts. */
+    readonly glossBn2?: string;
+    readonly bdErrorNote?: string;
   } = {},
 ): Promise<SeededReviewWord & { readonly liveMnemonicId: string | null }> {
   const wordId = randomUUID();
@@ -73,6 +76,20 @@ export async function seedReviewWord(
     value: 'অনিচ্ছুক',
     status: 'draft',
   });
+  for (const [field, value] of [
+    ['gloss_2', opts.glossBn2],
+    ['bd_error_note', opts.bdErrorNote],
+  ] as const) {
+    if (value === undefined) continue;
+    await db.insert(translations).values({
+      entityType: 'word_sense',
+      entityId: senseId,
+      locale: CONTENT_LOCALE.bn,
+      field,
+      value,
+      status: 'draft',
+    });
+  }
   const exampleIds = [randomUUID(), randomUUID()] as const;
   await db.insert(wordExamples).values([
     { id: exampleIds[0], senseId, ordinal: 1, textEn: 'She was reluctant to speak.' },
