@@ -85,6 +85,8 @@ export const bn = {
   'vocab.status.mature': 'পাকা',
   /** TODO(copy) */
   'vocab.definition': 'অর্থ',
+  /** TODO(copy): the new-word card's English definition, shown last and small (P158). */
+  'vocab.definitionEn': 'ইংরেজিতে সংজ্ঞা',
   /** TODO(copy) */
   'vocab.example': 'উদাহরণ',
   /** TODO(copy) */
@@ -719,6 +721,13 @@ export const bn = {
   'report.notStarted': '{{skill}}, এখনো শুরু হয়নি',
   /** TODO(copy): the brief's line. */
   'report.focusNext': 'এরপর এটায় মন দাও: {{skill}}',
+  /** TODO(copy): under the skill chart (P160). */
+  'report.radarHint': 'যে দক্ষতায় যত ভালো করবে, চার্টে সেটা তত বাইরের দিকে যাবে।',
+  /** TODO(copy): added when some skill has no practice yet; its name is grey (P160). */
+  'report.radarNotStarted': 'ধূসর দক্ষতাগুলো এখনো অনুশীলন হয়নি।',
+  /** TODO(copy): no skill practised yet (P160). */
+  'report.radarEmpty':
+    'অনুশীলন শুরু করলে চার্ট ভরে উঠবে: যে দক্ষতায় যত ভালো করবে, সেটা তত বাইরের দিকে যাবে।',
 
   // ── push notifications (`03 NT-1`–`NT-5`, `05 §12`, T-055a) ──────────────────
   // Rendered by the SERVER (a push is shown by the OS, not the app), from these keys

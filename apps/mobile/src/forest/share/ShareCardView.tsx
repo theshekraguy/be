@@ -6,8 +6,7 @@
  * TODO(spec): other sizes (square / story / OG). TODO(spec): Ilu avatar once art exists.
  */
 import { useState } from 'react';
-import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
-import { Canvas, Fill, LinearGradient, vec } from '@shopify/react-native-skia';
+import { View, StyleSheet, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import type { ForestResponse } from '@boro/schemas';
 import { SHARE_CARD, palette } from '@boro/tokens';
 import { RankInsignia, Stack, Text, ThemeProvider, useLocale } from '@boro/ui';
@@ -25,6 +24,22 @@ const GAP = SHARE_CARD.blockGap;
 /** Light text on meghna — Deep zone ignores the ambient theme (`04 §8`). */
 const ON_DEEP = palette.silver[50];
 const ON_DEEP_MUTED = palette.silver[300];
+
+/**
+ * The meghna gradient, drawn by the card's own view — not a Skia canvas behind the
+ * text. On Android a Skia canvas is a `TextureView`, and react-native-view-shot draws
+ * every `TextureView` *over* the captured view (`ViewShot.java`: `view.draw`, then each
+ * texture's bitmap on top), so a full-card canvas hid every word in the shared PNG
+ * while the preview showed them (founder's phone pass, 2026-12-05, P157). The forest
+ * silhouette is still a canvas; nothing is drawn over its band.
+ */
+export const SHARE_CARD_GRADIENT: NonNullable<ViewStyle['backgroundImage']> = [
+  {
+    type: 'linear-gradient',
+    direction: 'to bottom',
+    colorStops: [{ color: palette.meghna[700] }, { color: palette.meghna[900] }],
+  },
+];
 
 export function ShareCardView({ forest, model }: ShareCardViewProps): React.ReactElement {
   const { t } = useLocale();
@@ -46,16 +61,6 @@ export function ShareCardView({ forest, model }: ShareCardViewProps): React.Reac
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Canvas style={StyleSheet.absoluteFill}>
-        <Fill>
-          <LinearGradient
-            start={vec(0, 0)}
-            end={vec(0, SHARE_CARD.logicalHeight)}
-            colors={[palette.meghna[700], palette.meghna[900]]}
-          />
-        </Fill>
-      </Canvas>
-
       {/* Four blocks; the silhouette band absorbs the leftover height and stays the hero. */}
       <View style={styles.body}>
         <Stack gap={1}>
@@ -116,6 +121,7 @@ const styles = StyleSheet.create({
     height: SHARE_CARD.logicalHeight,
     overflow: 'hidden',
     backgroundColor: palette.meghna[900],
+    backgroundImage: SHARE_CARD_GRADIENT,
   },
   body: {
     flex: 1,

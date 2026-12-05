@@ -4,7 +4,7 @@
  * how the session tally moves, and which sentence an empty deck becomes.
  */
 import type { BnKey } from '@boro/i18n';
-import type { VocabDeckItem, VocabDeckResponse } from '@boro/schemas';
+import type { VocabDeckItem, VocabDeckResponse, VocabPackWord } from '@boro/schemas';
 import { playableCards } from '../review/session';
 
 export function vocabDeckQueryKey(slug: string): readonly ['vocab', 'deck', string] {
@@ -106,6 +106,41 @@ function deviceDay(d: Date): string {
 /** Something in the deck this app can play now: what the Practise button waits for. */
 export function deckHasWork(deck: Pick<VocabDeckResponse, 'items'>): boolean {
   return playableDeck(deck.items).length > 0;
+}
+
+/**
+ * What a new word's first card shows, in order (founder's phone pass, 2026-12-05,
+ * P158). `02 §6.4`: a `new` word's Bangla gloss is shown "always, prominently", so the
+ * card leads with its Bangla meanings, then its authored mnemonic (never generated,
+ * D12), then the example with its Bangla. The English definition comes last and
+ * small — unless no Bangla gloss is authored, when it is the only meaning there is
+ * and leads.
+ */
+export interface NewWordCardModel {
+  /** The Bangla glosses, first then second, each shown once. */
+  readonly glosses: readonly string[];
+  readonly mnemonic: string | null;
+  readonly example: { readonly en: string; readonly bn: string | null } | null;
+  readonly definition: { readonly text: string; readonly leads: boolean };
+}
+
+function present(text: string | null | undefined): string | null {
+  if (text === null || text === undefined) return null;
+  return text.trim().length > 0 ? text : null;
+}
+
+export function newWordCard(word: VocabPackWord): NewWordCardModel {
+  const glosses: string[] = [];
+  for (const gloss of [present(word.glossBn), present(word.glossBn2)]) {
+    if (gloss !== null && !glosses.includes(gloss)) glosses.push(gloss);
+  }
+  const example = present(word.example);
+  return {
+    glosses,
+    mnemonic: present(word.mnemonic?.body),
+    example: example === null ? null : { en: example, bn: present(word.exampleBn) },
+    definition: { text: word.definitionEn, leads: glosses.length === 0 },
+  };
 }
 
 /** What the My Words list shows where Practise goes. */

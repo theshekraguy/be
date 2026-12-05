@@ -388,6 +388,95 @@ export function runsOf(state: EditorState): Run[] {
   return runs;
 }
 
+// ── keeping the native field in step ───────────────────────────────────────────
+
+function hasAnyMark(state: EditorState): boolean {
+  return NOTE_MARK_TYPES.some((m) => state.marks[m].length > 0);
+}
+
+function markTouches(state: EditorState, span: Range): boolean {
+  return NOTE_MARK_TYPES.some((m) =>
+    state.marks[m].some((r) => r.start < span.end && r.end > span.start),
+  );
+}
+
+/**
+ * Whether the field already shows `update.state` after the learner's own edit, so
+ * its runs need not be sent back to it (founder's phone pass, 2026-12-05, `24 §5`
+ * P156).
+ *
+ * **Why it matters.** On Android every change to a `TextInput`'s children makes React
+ * Native replace the field's whole text (`ReactEditText.maybeSetText` →
+ * `Editable.replace(0, length, …)`). Echoing each keystroke that way re-lays out and
+ * redraws every line above the caret (the founder saw them blink while typing a list)
+ * and disturbs the keyboard's composition. So the runs are sent only when the field
+ * cannot already be showing the model.
+ *
+ * **When it can.** Android grows a span over text typed at its end (React Native sets
+ * its runs `EXCLUSIVE_INCLUSIVE`), and a keyboard may rewrite a whole word to change
+ * one letter, so text typed next to a mark may land in it or out of it. The field is
+ * trusted only where that cannot matter:
+ * - no rule changed the text or the caret, nothing is waiting in `stored`, and the
+ *   text was not empty before or after (an empty field has no run to grow);
+ * - and either the note has no mark at all (one run, which every edit stays inside),
+ *   or the edit stays on one line, and that line and the line breaks either side of
+ *   it carry no mark, and the model put no mark on what was typed (a keyboard never
+ *   rewrites across a line break).
+ */
+export function fieldShowsEdit(before: EditorState, typed: string, update: EditorUpdate): boolean {
+  if (update.selection !== null || update.state.text !== typed) return false;
+  if (typed === before.text) return true;
+  if (before.stored !== null || update.state.stored !== null) return false;
+  if (before.text.length === 0 || typed.length === 0) return false;
+  if (!hasAnyMark(before) && !hasAnyMark(update.state)) return true;
+  const { from, to, insert } = diffTexts(before.text, typed);
+  if (insert.includes('\n') || before.text.slice(from, to).includes('\n')) return false;
+  const line = lineAt(linesOf(before.text), from);
+  const around: Range = {
+    start: line.start > 0 ? line.start - 1 : 0,
+    end: line.end < before.text.length ? line.end + 1 : line.end,
+  };
+  if (markTouches(before, around)) return false;
+  return !markTouches(update.state, { start: from, end: from + insert.length });
+}
+
+/**
+ * How many times a rule's caret is set again when the field reports somewhere else.
+ * Two, because a rule's own update can move the caret twice before it settles: React
+ * Native runs a view command before the mount it was sent with (Fabric's
+ * `MountItemDispatcher`), so the caret is first clamped to the old text, and then the
+ * text replace moves it proportionally (`SpannableStringBuilder.replace`). A third
+ * report that disagrees is the learner moving the caret, and wins.
+ */
+export const CARET_REASSERTS = 2;
+
+/** A caret an edit rule asked for, until the field reports it there. */
+export interface PendingCaret {
+  readonly selection: Selection;
+  readonly reasserts: number;
+}
+
+export function pendingCaret(selection: Selection): PendingCaret {
+  return { selection, reasserts: CARET_REASSERTS };
+}
+
+/**
+ * The field reported `reported` while `pending` waits: done if it matches, set again
+ * (`reassert`) while tries remain, otherwise given up to the learner.
+ */
+export function settleCaret(
+  pending: PendingCaret | null,
+  reported: Selection,
+): { readonly pending: PendingCaret | null; readonly reassert: Selection | null } {
+  if (pending === null) return { pending: null, reassert: null };
+  const want = pending.selection;
+  if (reported.start === want.start && reported.end === want.end) {
+    return { pending: null, reassert: null };
+  }
+  if (pending.reasserts <= 0) return { pending: null, reassert: null };
+  return { pending: { selection: want, reasserts: pending.reasserts - 1 }, reassert: want };
+}
+
 // ── NoteDoc ─────────────────────────────────────────────────────────────────────
 
 export function editorFromDoc(doc: NoteDoc): EditorState {

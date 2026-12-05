@@ -91,7 +91,14 @@ export const VocabPackWord = z.object({
   senseId: Uuid,
   definitionEn: z.string().min(1),
   glossBn: z.string().nullable(),
+  /**
+   * The sense's second Bangla gloss (`translations` `gloss_2`, P138), when authored.
+   * Optional on the wire so an older server's words still parse (P158).
+   */
+  glossBn2: z.string().nullable().optional(),
   example: z.string().nullable(),
+  /** `example` in Bangla (`translations('word_example', …, 'text')`), when authored. */
+  exampleBn: z.string().nullable().optional(),
   mnemonic: VocabPackWordMnemonic.nullable(),
   status: PackWordStatus,
 });
