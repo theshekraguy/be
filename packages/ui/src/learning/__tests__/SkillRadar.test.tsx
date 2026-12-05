@@ -120,6 +120,11 @@ describe('SkillRadar', () => {
     expect(getByTestId('skill-radar-axis-grammar').getAttribute('stroke')).toBe(
       semantic.light['border/strong'],
     );
+    // Not started is a dashed spoke too, not only a grey name.
+    expect(getByTestId('skill-radar-axis-speaking').getAttribute('stroke-dasharray')).toBe(
+      `${space[1]} ${space[2]}`,
+    );
+    expect(getByTestId('skill-radar-axis-grammar').getAttribute('stroke-dasharray')).toBeNull();
 
     const polygon = getByTestId('skill-radar-polygon');
     expect(polygon.getAttribute('stroke')).toBe(semantic.light['brand/fill']);
@@ -156,6 +161,17 @@ describe('SkillRadar', () => {
       semantic.dark['text/tertiary'],
     );
     expect(styledText(container, 'বলা').style.color).toBe(rgb(semantic.dark['text/tertiary']));
+  });
+
+  it('draws no shape, only the grey dashed spokes, before any skill is practised', () => {
+    const none = axes('bn').map((axis) => ({ ...axis, radius: 0, muted: true }));
+    const { queryByTestId, getByTestId } = renderWithTheme(
+      <SkillRadar width={WIDTH} axes={none} />,
+    );
+    expect(queryByTestId('skill-radar-polygon')).toBeNull();
+    expect(getByTestId('skill-radar-axis-grammar').getAttribute('stroke-dasharray')).toBe(
+      `${space[1]} ${space[2]}`,
+    );
   });
 
   it('draws nothing when there are no axes or the width cannot hold the chart', () => {
