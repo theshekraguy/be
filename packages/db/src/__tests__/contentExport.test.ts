@@ -41,6 +41,8 @@ describeDb('listApprovedWords', () => {
       mnemonicIds,
       note: decision === 'reject' ? 'needs work' : null,
       actor: { actorId, ip: null, userAgent: 'vitest' },
+      // The export reads what approve wrote; NQ5's gate is the admin tests' concern.
+      liveGaps: () => [],
     });
     expect(out.kind).toBe('reviewed');
   }
