@@ -127,3 +127,47 @@ export const VALIDATE_SAMPLE_LIMIT = 50;
  * (`21 §13` CSQ12) — and the rule fails while it is missing or empty.
  */
 export const FORBIDDEN_TERMS_FILE = 'forbidden-terms.txt';
+
+/**
+ * `04-enrich-ai` on Cloudflare Workers AI (CSQ6, decided 2026-12-05). No doc sets these;
+ * they are the adapter's own policy (`CLAUDE.md §10`: timeout, retry, breaker).
+ *
+ * A word's answer is ~700 tokens (`21 §6.2`); generation of that well inside 90 s is
+ * normal, a request still open after it is hung.
+ */
+export const WORKERS_AI_TIMEOUT_MS = 90_000;
+
+/** One call: the first try plus three retries on 429-capacity, 5xx, 408 or a network fault. */
+export const WORKERS_AI_MAX_ATTEMPTS = 4;
+
+/** Backoff 2 s, 4 s, 8 s…; a `Retry-After` header wins, both capped. */
+export const WORKERS_AI_BACKOFF_BASE_MS = 2_000;
+export const WORKERS_AI_BACKOFF_MAX_MS = 60_000;
+
+/**
+ * Consecutive failed calls (each already retried) before the breaker opens. It stays open
+ * for the rest of the run: this is a batch script, so "half-open later" is the next run.
+ */
+export const WORKERS_AI_BREAKER_THRESHOLD = 5;
+
+/**
+ * The cap on one answer. Three times `21 §6.2`'s ~700-token average, so a three-sense word
+ * fits; a cut-off answer is invalid JSON and earns the usual retry, then quarantine.
+ */
+export const WORKERS_AI_MAX_COMPLETION_TOKENS = 2_048;
+
+/**
+ * Default `--max-requests` for one run. The free plan is 10,000 Neurons a day (reset
+ * 00:00 UTC); Gemma 4 26B costs 9,091 Neurons per M input and 27,273 per M output tokens
+ * (Cloudflare's pricing page, read 2026-12-05). One word is ~800 input tokens (the `§6`
+ * prompt is 3,134 characters) and ~700 output: ≈ 26 Neurons, so ~380 words a day. 350
+ * leaves room for retries and the estimate's error. Cloudflare's own daily-limit error
+ * stops the run cleanly too; this cap just avoids spending the day's allowance on retries.
+ */
+export const ENRICH_DEFAULT_MAX_REQUESTS = 350;
+
+/**
+ * The pilot sample's seed (CSQ6: a 20-word pilot the founder judges before the batch).
+ * Fixed, so the founder and a rerun see the same words. Change it only to draw a new sample.
+ */
+export const PILOT_SEED = 'csq6-pilot-2026-12-05';
