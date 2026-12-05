@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminWordDetail } from '@boro/schemas';
 import { AdminApiError } from '../api';
-import { copy, wordsCandidate, wordsLastReview, wordsSense } from '../copy';
+import { copy, wordsCandidate, wordsGap, wordsLastReview, wordsSense } from '../copy';
 import {
   draftFromWord,
   initialPicks,
@@ -11,6 +11,7 @@ import {
   togglePick,
   wordActionMessage,
   wordEdits,
+  wordGapLines,
   wordKeyAction,
   wordProgress,
   wordQueueQuery,
@@ -42,6 +43,7 @@ function word(overrides: Partial<AdminWordDetail> = {}): AdminWordDetail {
     syllabification: null,
     audioGbId: null,
     audioUsId: null,
+    wordFamily: [],
     status: 'in_review',
     updatedAt: AT,
     senses: [
@@ -252,6 +254,50 @@ describe('wordEdits — what a save sends', () => {
         examples: [{ id: EX_1, textEn: 'She was unwilling.' }],
       },
     });
+  });
+});
+
+describe('the word family — CSQ15', () => {
+  it('edits the family as one form per line, trimmed, and sends the whole list', () => {
+    const w = word({ wordFamily: ['reluctance (n)'] });
+    const d = draftFromWord(w);
+    expect(d.wordFamily).toBe('reluctance (n)');
+    expect(wordEdits(w, d)).toEqual({ kind: 'none' });
+    expect(wordEdits(w, { ...d, wordFamily: ' reluctance (n) \n\n reluctantly (adv)' })).toEqual({
+      kind: 'edit',
+      body: { wordFamily: ['reluctance (n)', 'reluctantly (adv)'] },
+    });
+    // Emptying the field empties the list.
+    expect(wordEdits(w, { ...d, wordFamily: '  ' })).toEqual({
+      kind: 'edit',
+      body: { wordFamily: [] },
+    });
+  });
+});
+
+describe('wordGapLines — a WORD_NOT_READY refusal (NQ5)', () => {
+  it('names where each gap is and what is missing, in the server order', () => {
+    const err = new AdminApiError(422, 'WORD_NOT_READY', [
+      { path: 'senses.0.glossBn', code: 'too_few_glosses' },
+      { path: 'senses.0.examples.1.textBn', code: 'example_bn_missing' },
+      { path: 'audio', code: 'word_audio_missing' },
+      { path: 'senses.7', code: 'no_sense' },
+      { path: 'packs', code: 'a_future_code' },
+    ]);
+    expect(wordGapLines(word(), err)).toEqual([
+      `Sense 1 (adj): ${wordsGap.too_few_glosses}`,
+      `Sense 1 (adj), example 2: ${wordsGap.example_bn_missing}`,
+      `Word: ${wordsGap.word_audio_missing}`,
+      // A sense the screen does not have is the word's; an unknown code shows as itself.
+      `Word: ${wordsGap.no_sense}`,
+      'Word: a_future_code',
+    ]);
+    expect(wordActionMessage(err)).toBe(copy.wordsNotReady);
+  });
+
+  it('is empty for any other failure', () => {
+    expect(wordGapLines(word(), new AdminApiError(422, 'VALIDATION_FAILED', []))).toEqual([]);
+    expect(wordGapLines(word(), new Error('network'))).toEqual([]);
   });
 });
 

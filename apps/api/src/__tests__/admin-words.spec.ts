@@ -2,12 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { Module, VersioningType } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { systemClock } from '@boro/learning-engine';
+import { WORD_LIVE_GAP_CODES, systemClock } from '@boro/learning-engine';
 import {
   AdminWordDetail,
+  AdminWordLiveGap,
   AdminWordQueueResponse,
   AdminWordReviewResponse,
   AuditListResponse,
+  Problem,
 } from '@boro/schemas';
 import {
   createDb,
@@ -189,8 +191,8 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
   });
 
   describe('GET /v1/admin/words/:id', () => {
-    it('returns the word whole: senses, Bangla texts, candidates oldest first, packs', async () => {
-      const w = await seedReviewWord(db);
+    it('returns the word whole: senses, Bangla texts, candidates oldest first, packs, family', async () => {
+      const w = await seedReviewWord(db, { wordFamily: ['reluctance (n)', 'reluctantly (adv)'] });
       const word = await detail(w.wordId);
       expect(word).toMatchObject({
         id: w.wordId,
@@ -201,6 +203,7 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
         ipaGb: '/rɪˈlʌktənt/',
         status: 'in_review',
         audioGbId: null,
+        wordFamily: ['reluctance (n)', 'reluctantly (adv)'],
         lastReview: null,
         packs: [{ id: w.packId, packType: 'frequency', status: 'live' }],
       });
@@ -234,6 +237,7 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
         expectedUpdatedAt: before.updatedAt,
         ipaGb: '/rɪˈlʌk.tənt/',
         cefr: 'B1',
+        wordFamily: ['reluctance (n)'],
         senses: [
           {
             id: w.senseId,
@@ -249,6 +253,7 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
       const after = AdminWordDetail.parse(res.json());
       expect(after.ipaGb).toBe('/rɪˈlʌk.tənt/');
       expect(after.cefr).toBe('B1');
+      expect(after.wordFamily).toEqual(['reluctance (n)']);
       expect(after.senses[0]?.glossBn).toBe('অনিচ্ছুক, রাজি নয়');
       expect(after.senses[0]?.collocations).toEqual(['reluctant to admit', 'deeply reluctant']);
       expect(after.senses[0]?.examples[1]?.textBn).toBe('সে অনিচ্ছাভরে মাথা নাড়ল।');
@@ -268,6 +273,7 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
       expect(rows[0]?.before).toEqual({
         cefr: 'B2',
         ipaGb: '/rɪˈlʌktənt/',
+        wordFamily: [],
         senses: {
           [w.senseId]: { glossBn: 'অনিচ্ছুক', collocations: ['reluctant to admit'] },
         },
@@ -276,6 +282,7 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
       expect(rows[0]?.after).toEqual({
         cefr: 'B1',
         ipaGb: '/rɪˈlʌk.tənt/',
+        wordFamily: ['reluctance (n)'],
         senses: {
           [w.senseId]: {
             glossBn: 'অনিচ্ছুক, রাজি নয়',
@@ -378,8 +385,8 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
   });
 
   describe('POST /v1/admin/words/:id/approve', () => {
-    it('makes the word, its senses, examples and Bangla texts live, with the picked mnemonic (I6)', async () => {
-      const w = await seedReviewWord(db);
+    it('refuses a word that fails 09 §4.1 with each missing item, and changes nothing (NQ5)', async () => {
+      const w = await seedReviewWord(db, { liveMnemonic: true });
       const shown = await detail(w.wordId);
       const body = {
         expectedUpdatedAt: shown.updatedAt,
@@ -387,7 +394,7 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
         note: 'second candidate lands on the meaning',
       };
 
-      // I6: the editor cannot approve.
+      // I6 comes first: the editor cannot approve, ready or not.
       const editor = await send(
         'POST',
         `/v1/admin/words/${w.wordId}/approve`,
@@ -406,92 +413,59 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
         ).statusCode,
       ).toBe(403);
 
+      // The seeded word is the pipeline's draft: one stored gloss (DBQ12 (d)), one
+      // example without Bangla, no audio anywhere (T-015), no US IPA.
       const reviewer = await as('content_reviewer');
       const res = await send('POST', `/v1/admin/words/${w.wordId}/approve`, reviewer.cookie, body);
-      expect(res.statusCode, res.body).toBe(200);
-      const out = AdminWordReviewResponse.parse(res.json());
-      expect(out).toMatchObject({
-        id: w.wordId,
-        status: 'live',
-        review: { decision: 'approve', by: reviewer.userId, note: body.note },
-      });
-
-      const word = await detail(w.wordId);
-      expect(word.status).toBe('live');
-      expect(word.updatedAt).toBe(out.updatedAt);
-      expect(word.lastReview).toEqual(out.review);
-      const sense = word.senses[0];
-      expect(sense?.status).toBe('live');
-      expect(sense?.examples.map((e) => e.status)).toEqual(['live', 'live']);
-      expect(sense?.mnemonics.map((m) => [m.id, m.status])).toEqual([
-        [w.mnemonicIds[0], 'draft'],
-        [w.mnemonicIds[1], 'live'],
-        [w.mnemonicIds[2], 'draft'],
+      expect(res.statusCode, res.body).toBe(422);
+      const problem = Problem.parse(res.json());
+      expect(problem.code).toBe('WORD_NOT_READY');
+      expect(problem.fields).toEqual([
+        { path: 'senses.0.glossBn', code: 'too_few_glosses' },
+        { path: 'senses.0.examples.0.audioId', code: 'example_audio_missing' },
+        { path: 'senses.0.examples.1.textBn', code: 'example_bn_missing' },
+        { path: 'senses.0.examples.1.audioId', code: 'example_audio_missing' },
+        { path: 'ipaUs', code: 'ipa_missing' },
+        { path: 'audio', code: 'word_audio_missing' },
       ]);
-      expect(sense?.mnemonics[1]?.reviewedBy).toBe(reviewer.userId);
-      expect(sense?.mnemonics[1]?.reviewedAt).toBe(out.review.at);
+      // Every code is the contract's; no prose.
+      for (const f of problem.fields ?? [])
+        expect(AdminWordLiveGap.safeParse(f.code).success).toBe(true);
+      expect(problem.detail ?? '').not.toMatch(/gloss|audio/i);
 
+      // Nothing was written: still in review at the same version, no review record.
+      const word = await detail(w.wordId);
+      expect(word.status).toBe('in_review');
+      expect(word.updatedAt).toBe(shown.updatedAt);
+      expect(word.lastReview).toBeNull();
+      expect(word.senses[0]?.status).toBe('draft');
       const state = await inspectReviewWord(db, w);
-      expect(state.texts.map((t) => [t.entityId, t.status])).toEqual([
-        [w.senseId, 'live'],
-        [w.exampleIds[0], 'live'],
-      ]);
-      expect(state.liveMnemonicIds).toEqual([w.mnemonicIds[1]]);
+      expect(state.liveMnemonicIds).toEqual([w.liveMnemonicId]);
+      expect(state.texts.map((t) => t.status)).toEqual(['draft', 'draft']);
+      expect(state.review).toEqual({ reviewedBy: null, reviewedAt: null, reviewerNote: null });
+      expect(await trail(w.wordId, 'word.approve')).toHaveLength(0);
+    });
 
-      const rows = await trail(w.wordId, 'word.approve');
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({
-        actorId: reviewer.userId,
-        before: { status: 'in_review', replacedMnemonicIds: [] },
-        after: {
-          status: 'live',
-          mnemonicIds: [w.mnemonicIds[1]],
-          note: body.note,
-          sensesLive: [w.senseId],
-        },
+    it('names a missing CEFR, band and pack too, and the gap codes are the engine’s', async () => {
+      const w = await seedReviewWord(db, { inPack: false });
+      const shown = await detail(w.wordId);
+      const { cookie } = await as('content_reviewer');
+      const cleared = await send('PATCH', `/v1/admin/words/${w.wordId}`, cookie, {
+        expectedUpdatedAt: shown.updatedAt,
+        cefr: null,
+        band: null,
       });
-
-      // A repeat is stale: the word is no longer in review.
-      const repeat = await send(
-        'POST',
-        `/v1/admin/words/${w.wordId}/approve`,
-        reviewer.cookie,
-        body,
-      );
-      expect(repeat.statusCode).toBe(409);
-      expect(await trail(w.wordId, 'word.approve')).toHaveLength(1);
-    });
-
-    it('swaps the live mnemonic on a second review: the old one goes back to draft, one live stays', async () => {
-      const w = await seedReviewWord(db, { liveMnemonic: true });
-      const shown = await detail(w.wordId);
-      const res = await send(
-        'POST',
-        `/v1/admin/words/${w.wordId}/approve`,
-        (await as('owner')).cookie,
-        { expectedUpdatedAt: shown.updatedAt, mnemonicIds: [w.mnemonicIds[0]] },
-      );
-      expect(res.statusCode, res.body).toBe(200);
-      expect((await inspectReviewWord(db, w)).liveMnemonicIds).toEqual([w.mnemonicIds[0]]);
-      const [row] = await trail(w.wordId, 'word.approve');
-      expect(row?.before).toEqual({ status: 'in_review', replacedMnemonicIds: [w.liveMnemonicId] });
-      expect((row?.after as { note?: unknown }).note).toBeNull();
-    });
-
-    it('approves with no pick and keeps a live mnemonic it already has', async () => {
-      const w = await seedReviewWord(db, { liveMnemonic: true });
-      const shown = await detail(w.wordId);
-      const res = await send(
-        'POST',
-        `/v1/admin/words/${w.wordId}/approve`,
-        (await as('admin')).cookie,
-        { expectedUpdatedAt: shown.updatedAt },
-      );
-      expect(res.statusCode, res.body).toBe(200);
-      const word = await detail(w.wordId);
-      expect(word.senses[0]?.mnemonics.filter((m) => m.status === 'live').map((m) => m.id)).toEqual(
-        [w.liveMnemonicId],
-      );
+      expect(cleared.statusCode, cleared.body).toBe(200);
+      const res = await send('POST', `/v1/admin/words/${w.wordId}/approve`, cookie, {
+        expectedUpdatedAt: AdminWordDetail.parse(cleared.json()).updatedAt,
+      });
+      expect(res.statusCode).toBe(422);
+      expect(Problem.parse(res.json()).fields?.slice(-3)).toEqual([
+        { path: 'cefr', code: 'cefr_missing' },
+        { path: 'band', code: 'band_missing' },
+        { path: 'packs', code: 'no_pack' },
+      ]);
+      expect([...AdminWordLiveGap.options].sort()).toEqual([...WORD_LIVE_GAP_CODES].sort());
     });
 
     it('refuses two picks for one sense, a pick from another word, a draft word and a stale version', async () => {
@@ -572,6 +546,15 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
       const word = await detail(w.wordId);
       expect(word.status).toBe('draft');
       expect(word.lastReview).toEqual(out.review);
+      // DBQ12 (a): the word carries the reviewer, time and note, as the audit row does.
+      expect((await inspectReviewWord(db, w)).review).toEqual({
+        reviewedBy: editor.userId,
+        reviewedAt: expect.any(String),
+        reviewerNote: 'the gloss is literary Bangla',
+      });
+      expect(Date.parse((await inspectReviewWord(db, w)).review.reviewedAt ?? '')).toBe(
+        Date.parse(out.review.at),
+      );
       // A rejection makes nothing live.
       expect(word.senses[0]?.status).toBe('draft');
       expect(word.senses[0]?.mnemonics.every((m) => m.status === 'draft')).toBe(true);

@@ -34,6 +34,7 @@ export {
   REVIEW_TYPES_YOUNG_EXTRA,
   SHOP_CATALOGUE,
   SPECIES_ORDER,
+  WORD_LIVE,
 } from './constants.js';
 export type { CosmeticKind, QuestMetric, ReportSkillKey, Species } from './constants.js';
 
@@ -333,6 +334,14 @@ export type {
   ContentStatus,
   TransitionDecision,
 } from './content/workflow.js';
+export { WORD_LIVE_GAP_CODES, wordLiveGaps } from './content/wordLive.js';
+export type {
+  WordLiveExample,
+  WordLiveGap,
+  WordLiveGapCode,
+  WordLiveInput,
+  WordLiveSense,
+} from './content/wordLive.js';
 export { cardTargetOf } from './content/cardTarget.js';
 export type { CardTargetRef } from './content/cardTarget.js';
 export { packProgressCounts, packWordStatus } from './content/packWordStatus.js';

@@ -244,6 +244,7 @@ export {
   countWordsByStatus,
   listWordQueue,
   loadAdminWord,
+  loadWordLiveSnapshot,
   reviewWord,
   updateAdminWord,
 } from './queries/adminWords.js';
@@ -254,6 +255,7 @@ export type {
   WordActor,
   WordChangeOutcome,
   WordEdit,
+  WordLiveSnapshot,
   WordQueueCursor,
   WordQueueRow,
   WordReviewOutcome,

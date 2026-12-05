@@ -1,9 +1,11 @@
 import {
   CONTENT_QUALITY,
+  WORD_LIVE_GAP_CODES,
   canEditContent,
   canTransition,
   cardTargetOf,
   qualityFlags,
+  wordLiveGaps,
   type Clock,
 } from '@boro/learning-engine';
 import {
@@ -21,6 +23,7 @@ import {
   listQualityItems,
   listWordQueue,
   loadAdminWord,
+  loadWordLiveSnapshot,
   reviewWord as reviewWordRow,
   setContentStatus as setContentStatusRow,
   updateAdminWord,
@@ -36,6 +39,7 @@ import {
   AdminWordDetail,
   AdminWordQueueResponse,
   AdminWordReviewResponse,
+  type AdminWordLiveGap,
   type AdminWordQueueQuery,
   type ApproveAdminWordRequest,
   type RejectAdminWordRequest,
@@ -177,6 +181,15 @@ export class AdminService {
             code: 'exercise_target_missing',
           })),
         );
+      }
+    }
+    // NQ5: a word goes live only when it meets `09 §4.1`, by whichever route — the same
+    // engine rule the word editor's approve applies.
+    if (kind === 'word' && req.to === 'live') {
+      const word = await loadWordLiveSnapshot(this.db, id);
+      const missing = word === null ? [] : wordLiveGaps(word);
+      if (missing.length > 0) {
+        throw new AppError('WORD_NOT_READY', { fields: missing, meta: { wordId: id } });
       }
     }
     const out = await setContentStatusRow(this.db, {
@@ -372,6 +385,7 @@ export class AdminService {
         band: req.band,
         ipaGb: req.ipaGb,
         ipaUs: req.ipaUs,
+        wordFamily: req.wordFamily,
         senses: req.senses ?? [],
         examples: req.examples ?? [],
       },
@@ -384,7 +398,11 @@ export class AdminService {
   /**
    * Approves (in_review → live) or rejects (in_review → draft) a word (T-071, AQ33).
    * The move is `canTransition`'s, so only a reviewer, an admin or the owner approves
-   * (I6). The audit row is the review record: who, when, the note (P101).
+   * (I6). The audit row is the review record: who, when, the note (P101); the word's
+   * `reviewed_by` / `reviewed_at` / `reviewer_note` repeat them (DBQ12 (a)). Approve
+   * also needs the word to meet `09 §4.1`'s definition of live — the engine's
+   * `wordLiveGaps`, judged under the row lock — or it is `WORD_NOT_READY` with each
+   * missing item as a field (NQ5).
    */
   async reviewWord(
     admin: AuthenticatedAdmin,
@@ -403,7 +421,11 @@ export class AdminService {
       mnemonicIds: 'mnemonicIds' in req ? req.mnemonicIds : [],
       note: req.note ?? null,
       actor: { actorId: admin.userId, ip: meta.ip, userAgent: meta.userAgent },
+      liveGaps: wordLiveGaps,
     });
+    if (out.kind === 'not_ready') {
+      throw new AppError('WORD_NOT_READY', { fields: out.missing, meta: { wordId: id } });
+    }
     if (out.kind !== 'reviewed') {
       throwOnWordOutcome(out, id);
       throw new Error('unreachable: a word review outcome was not handled');
@@ -518,6 +540,9 @@ export class AdminService {
     return this.config.sessionTtlSeconds;
   }
 }
+
+/** The engine's gap codes are the contract's: one added to the engine alone fails here. */
+WORD_LIVE_GAP_CODES satisfies readonly AdminWordLiveGap[];
 
 function encodeKeysetCursor(c: { at: string; id: string }): string {
   return Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');

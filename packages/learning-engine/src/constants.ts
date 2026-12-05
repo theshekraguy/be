@@ -459,6 +459,15 @@ export const CONTENT_QUALITY = {
 } as const;
 
 /**
+ * `09 §4.1` / `21 §9`: the least each sense of a word must carry to go live (NQ5,
+ * decided 2026-12-05). The word editor's approve refuses below them (`wordLiveGaps`).
+ */
+export const WORD_LIVE = {
+  minGlossesPerSense: 2,
+  minExamplesPerSense: 2,
+} as const;
+
+/**
  * `03 AS-6` / `AS-7`, AQ27. The in-app report window and the per-session minute cap.
  *
  * `skillPriorTheta` is the `ability_estimates.theta` column default (`06`) shown when

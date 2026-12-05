@@ -63,6 +63,16 @@ describe('adminFetch', () => {
     expect(err).toBeInstanceOf(AdminApiError);
     expect(err).toMatchObject({ status: 401, code: 'CREDENTIALS_INVALID' });
     expect((err as AdminApiError).message).toBe('CREDENTIALS_INVALID');
+    expect((err as AdminApiError).fields).toEqual([]);
+  });
+
+  it('keeps the field-level codes of a problem', async () => {
+    const fields = [{ path: 'ipaUs', code: 'ipa_missing' }];
+    stubFetch(problemResponse(422, 'WORD_NOT_READY', fields));
+    const err = await adminFetch('/v1/admin/words/x/approve', { method: 'POST', body: '{}' }).catch(
+      (caught: unknown) => caught,
+    );
+    expect(err).toMatchObject({ status: 422, code: 'WORD_NOT_READY', fields });
   });
 
   it('uses INTERNAL when the error body is not problem+json', async () => {

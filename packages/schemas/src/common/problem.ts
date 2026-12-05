@@ -113,6 +113,12 @@ export const ProblemCode = z.enum([
   'CONTENT_PACK_CHECKSUM_MISMATCH',
   /** `GET /v1/vocab/packs/{slug}/words` — unknown or non-live pack (AQ29). */
   'VOCAB_PACK_NOT_FOUND',
+  /**
+   * Admin word editor: approve refused — the word fails `09 §4.1`'s definition of live
+   * (NQ5). `fields` lists each missing item: a path into the word and an
+   * `AdminWordLiveGap` code. Nothing was written.
+   */
+  'WORD_NOT_READY',
 ]);
 export type ProblemCode = z.infer<typeof ProblemCode>;
 
@@ -219,4 +225,5 @@ export const PROBLEM_STATUS: Record<ProblemCode, number> = {
   CONTENT_PACK_NOT_FOUND: 404,
   CONTENT_PACK_CHECKSUM_MISMATCH: 422,
   VOCAB_PACK_NOT_FOUND: 404,
+  WORD_NOT_READY: 422,
 };

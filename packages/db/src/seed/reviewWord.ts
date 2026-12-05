@@ -36,6 +36,10 @@ export async function seedReviewWord(
     readonly frequencyRank?: number | null;
     /** A fourth mnemonic, already live — a word coming back for a second review. */
     readonly liveMnemonic?: boolean;
+    /** `words.word_family` (CSQ11); empty by default, as `0001`'s column default. */
+    readonly wordFamily?: readonly string[];
+    /** False: the pack is made but the word is not in it (`09 §4.1`'s pack item, NQ5). */
+    readonly inPack?: boolean;
   } = {},
 ): Promise<SeededReviewWord & { readonly liveMnemonicId: string | null }> {
   const wordId = randomUUID();
@@ -49,6 +53,7 @@ export async function seedReviewWord(
     band: 'medium',
     frequencyRank: opts.frequencyRank === undefined ? 4211 : opts.frequencyRank,
     ipaGb: '/rɪˈlʌktənt/',
+    wordFamily: [...(opts.wordFamily ?? [])],
     status: opts.status ?? 'in_review',
   });
   await db.insert(wordSenses).values({
@@ -118,7 +123,7 @@ export async function seedReviewWord(
     titleKey: `pack.${packId}`,
     status: 'live',
   });
-  await db.insert(wordPackItems).values({ packId, wordId, ordinal: 1 });
+  if (opts.inPack !== false) await db.insert(wordPackItems).values({ packId, wordId, ordinal: 1 });
 
   return { wordId, lemma, senseId, exampleIds, mnemonicIds, packId, liveMnemonicId };
 }
@@ -131,12 +136,18 @@ export interface ReviewWordState {
     readonly updatedBy: string | null;
   }[];
   readonly liveMnemonicIds: readonly string[];
+  /** `words.reviewed_by` / `reviewed_at` / `reviewer_note` (DBQ12 (a), `0015`). */
+  readonly review: {
+    readonly reviewedBy: string | null;
+    readonly reviewedAt: string | null;
+    readonly reviewerNote: string | null;
+  };
 }
 
 /** What a test needs to see that the API alone does not show. Test support only. */
 export async function inspectReviewWord(
   db: Database,
-  w: Pick<SeededReviewWord, 'senseId' | 'exampleIds'>,
+  w: Pick<SeededReviewWord, 'wordId' | 'senseId' | 'exampleIds'>,
 ): Promise<ReviewWordState> {
   const ids = [w.senseId, ...w.exampleIds];
   const texts = await db
@@ -151,7 +162,16 @@ export async function inspectReviewWord(
     .select({ id: mnemonics.id })
     .from(mnemonics)
     .where(and(eq(mnemonics.senseId, w.senseId), eq(mnemonics.status, 'live')));
+  const [review] = await db
+    .select({
+      reviewedBy: words.reviewedBy,
+      reviewedAt: words.reviewedAt,
+      reviewerNote: words.reviewerNote,
+    })
+    .from(words)
+    .where(eq(words.id, w.wordId));
   return {
+    review: review ?? { reviewedBy: null, reviewedAt: null, reviewerNote: null },
     texts: [...texts].sort((a, b) => ids.indexOf(a.entityId) - ids.indexOf(b.entityId)),
     liveMnemonicIds: live.map((m) => m.id),
   };

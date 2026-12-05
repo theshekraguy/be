@@ -113,6 +113,7 @@ export interface AdminWordRow {
   readonly syllabification: string | null;
   readonly audioGbId: string | null;
   readonly audioUsId: string | null;
+  readonly wordFamily: string[];
   readonly status: ContentStatusValue;
   readonly updatedAt: string;
   readonly senses: readonly {
@@ -255,6 +256,7 @@ export async function loadAdminWord(db: Database, wordId: string): Promise<Admin
     syllabification: w.syllabification,
     audioGbId: w.audioGbId,
     audioUsId: w.audioUsId,
+    wordFamily: w.wordFamily,
     status: w.status,
     updatedAt: w.updatedAt,
     senses: senses.map((s) => ({
@@ -359,6 +361,8 @@ export interface WordEdit {
   readonly band?: WordInsert['band'] | undefined;
   readonly ipaGb?: string | null | undefined;
   readonly ipaUs?: string | null | undefined;
+  /** The whole family, replacing the old list (CSQ15). */
+  readonly wordFamily?: readonly string[] | undefined;
   readonly senses: readonly {
     readonly id: string;
     readonly defSimpleEn?: string | undefined;
@@ -437,13 +441,19 @@ export async function updateAdminWord(
 
     const before: Record<string, unknown> = {};
     const after: Record<string, unknown> = {};
-    const wordSet: Partial<Pick<WordInsert, WordFieldKey>> = {};
+    const wordSet: Partial<Pick<WordInsert, WordFieldKey | 'wordFamily'>> = {};
     for (const key of WORD_FIELDS) {
       const next = a.edit[key];
       if (next === undefined || next === w[key]) continue;
       before[key] = w[key];
       after[key] = next;
       Object.assign(wordSet, { [key]: next });
+    }
+    const family = a.edit.wordFamily;
+    if (family !== undefined && JSON.stringify(family) !== JSON.stringify(w.wordFamily)) {
+      before['wordFamily'] = w.wordFamily;
+      after['wordFamily'] = family;
+      wordSet.wordFamily = [...family];
     }
 
     const senseBefore: Record<string, Record<string, unknown>> = {};
@@ -570,7 +580,7 @@ export async function updateAdminWord(
 }
 
 async function readBn(
-  tx: Tx,
+  tx: Database | Tx,
   senseIds: readonly string[],
   exampleIds: readonly string[],
 ): Promise<Map<string, string>> {
@@ -608,6 +618,7 @@ async function readBn(
 
 export type WordReviewOutcome =
   | Exclude<WordChangeOutcome, { kind: 'changed' } | { kind: 'unchanged' } | { kind: 'forbidden' }>
+  | { readonly kind: 'not_ready'; readonly missing: readonly FieldProblem[] }
   | {
       readonly kind: 'reviewed';
       readonly status: ContentStatusValue;
@@ -626,6 +637,12 @@ export type WordReviewOutcome =
  * example texts. Each picked mnemonic becomes its sense's one live `bn-BD` mnemonic,
  * with `reviewed_by` / `reviewed_at`; the sense's previous live one goes back to
  * draft FIRST, because `mnemonics_one_live` is checked per statement, not deferred.
+ *
+ * Approve first asks `liveGaps` (the engine's `wordLiveGaps`, NQ5) about the word as
+ * approve would make it live, read under the row lock; any gap refuses it
+ * (`not_ready`) and nothing is written. Both decisions set the word's
+ * `reviewed_by` / `reviewed_at` / `reviewer_note` (DBQ12 (a), `0015`) beside the audit
+ * row, so the two always agree.
  */
 export async function reviewWord(
   db: Database,
@@ -636,11 +653,21 @@ export async function reviewWord(
     readonly mnemonicIds: readonly string[];
     readonly note: string | null;
     readonly actor: WordActor;
+    /** What keeps the word from going live; empty lets approve through. */
+    readonly liveGaps: (word: WordLiveSnapshot) => readonly FieldProblem[];
   },
 ): Promise<WordReviewOutcome> {
   return db.transaction(async (tx) => {
     const [w] = await tx
-      .select({ status: words.status, updatedAt: words.updatedAt })
+      .select({
+        status: words.status,
+        updatedAt: words.updatedAt,
+        cefr: words.cefr,
+        band: words.band,
+        ipaUs: words.ipaUs,
+        audioGbId: words.audioGbId,
+        audioUsId: words.audioUsId,
+      })
       .from(words)
       .where(eq(words.id, a.wordId))
       .for('update');
@@ -661,7 +688,8 @@ export async function reviewWord(
       const senses = await tx
         .select({ id: wordSenses.id, status: wordSenses.status })
         .from(wordSenses)
-        .where(eq(wordSenses.wordId, a.wordId));
+        .where(eq(wordSenses.wordId, a.wordId))
+        .orderBy(asc(wordSenses.ordinal));
       const kept = senses.filter((s) => s.status !== 'archived').map((s) => s.id);
 
       const picks =
@@ -692,6 +720,11 @@ export async function reviewWord(
         pickedSenses.add(p.senseId);
       });
       if (fields.length > 0) return { kind: 'invalid', fields };
+
+      // NQ5: judged here, under the lock and before any write, after the picks are
+      // known to be this word's.
+      const missing = a.liveGaps(await liveSnapshot(tx, a.wordId, w, senses));
+      if (missing.length > 0) return { kind: 'not_ready', missing };
 
       const sensesPicked = [...pickedSenses];
       const replaced =
@@ -788,7 +821,13 @@ export async function reviewWord(
 
     const [changed] = await tx
       .update(words)
-      .set({ status, updatedAt: sql`now()` })
+      .set({
+        status,
+        reviewedBy: a.actor.actorId,
+        reviewedAt: sql`now()`,
+        reviewerNote: a.note,
+        updatedAt: sql`now()`,
+      })
       .where(eq(words.id, a.wordId))
       .returning({ updatedAt: words.updatedAt });
     const [row] = await tx
@@ -812,4 +851,109 @@ export async function reviewWord(
       review: { decision: a.decision, at: row.createdAt, by: a.actor.actorId, note: a.note },
     };
   });
+}
+
+/**
+ * The word as approve would judge it (NQ5): every sense in ordinal order and every
+ * example in ordinal order — the indices the editor shows — with their `bn-BD` texts in
+ * any status, since approve makes them live.
+ */
+export interface WordLiveSnapshot {
+  readonly cefr: string | null;
+  readonly band: string | null;
+  readonly ipaUs: string | null;
+  readonly audioGbId: string | null;
+  readonly audioUsId: string | null;
+  readonly packCount: number;
+  readonly senses: readonly {
+    readonly status: ContentStatusValue;
+    /** `translations` holds one `gloss` per sense (`06` DBQ12 (d), open): 0 or 1 long. */
+    readonly glossesBn: readonly string[];
+    readonly examples: readonly {
+      readonly status: ContentStatusValue;
+      readonly textBn: string | null;
+      readonly audioId: string | null;
+    }[];
+  }[];
+}
+
+/**
+ * The word as `wordLiveGaps` judges it, or null for no such word — for a move to live
+ * that is not the editor's approve (`PATCH /v1/admin/content/word/{id}/status`, NQ5).
+ */
+export async function loadWordLiveSnapshot(
+  db: Database,
+  wordId: string,
+): Promise<WordLiveSnapshot | null> {
+  const [w] = await db
+    .select({
+      cefr: words.cefr,
+      band: words.band,
+      ipaUs: words.ipaUs,
+      audioGbId: words.audioGbId,
+      audioUsId: words.audioUsId,
+    })
+    .from(words)
+    .where(eq(words.id, wordId));
+  if (w === undefined) return null;
+  const senses = await db
+    .select({ id: wordSenses.id, status: wordSenses.status })
+    .from(wordSenses)
+    .where(eq(wordSenses.wordId, wordId))
+    .orderBy(asc(wordSenses.ordinal));
+  return liveSnapshot(db, wordId, w, senses);
+}
+
+/** Three reads whatever the word's size, none per sense (`06 §3`). */
+async function liveSnapshot(
+  tx: Database | Tx,
+  wordId: string,
+  w: Pick<WordLiveSnapshot, 'cefr' | 'band' | 'ipaUs' | 'audioGbId' | 'audioUsId'>,
+  senses: readonly { readonly id: string; readonly status: ContentStatusValue }[],
+): Promise<WordLiveSnapshot> {
+  const senseIds = senses.map((s) => s.id);
+  const examples =
+    senseIds.length === 0
+      ? []
+      : await tx
+          .select({
+            id: wordExamples.id,
+            senseId: wordExamples.senseId,
+            status: wordExamples.status,
+            audioId: wordExamples.audioId,
+          })
+          .from(wordExamples)
+          .where(inArray(wordExamples.senseId, senseIds))
+          .orderBy(asc(wordExamples.senseId), asc(wordExamples.ordinal));
+  const bn = await readBn(
+    tx,
+    senseIds,
+    examples.map((e) => e.id),
+  );
+  const [packs] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(wordPackItems)
+    .where(eq(wordPackItems.wordId, wordId));
+  return {
+    cefr: w.cefr,
+    band: w.band,
+    ipaUs: w.ipaUs,
+    audioGbId: w.audioGbId,
+    audioUsId: w.audioUsId,
+    packCount: packs?.n ?? 0,
+    senses: senses.map((s) => {
+      const gloss = bn.get(`${SENSE_GLOSS.entityType}:${s.id}`);
+      return {
+        status: s.status,
+        glossesBn: gloss === undefined ? [] : [gloss],
+        examples: examples
+          .filter((e) => e.senseId === s.id)
+          .map((e) => ({
+            status: e.status,
+            textBn: bn.get(`${EXAMPLE_TEXT.entityType}:${e.id}`) ?? null,
+            audioId: e.audioId,
+          })),
+      };
+    }),
+  };
 }

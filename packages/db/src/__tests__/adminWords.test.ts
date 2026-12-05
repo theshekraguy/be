@@ -11,6 +11,7 @@ import {
   loadAdminWord,
   reviewWord,
   updateAdminWord,
+  type WordLiveSnapshot,
 } from '../queries/adminWords.js';
 
 /** The word editor's queries (T-071) against a REAL Postgres; skips loudly without one. */
@@ -25,6 +26,8 @@ describeDb('admin word queries', () => {
   let actorId: string;
   const actor = () => ({ actorId, ip: '10.0.0.1', userAgent: 'vitest' });
   const anyone = () => true;
+  /** The gate let through: these tests are about what approve writes, not NQ5. */
+  const ready = () => [];
 
   beforeAll(async () => {
     db = createDb({ url: DATABASE_URL as string, max: 2 });
@@ -172,6 +175,7 @@ describeDb('admin word queries', () => {
       expectedUpdatedAt: at,
       note: null,
       actor: actor(),
+      liveGaps: ready,
     };
     expect(
       await reviewWord(db, { ...base, mnemonicIds: [w.mnemonicIds[0], w.mnemonicIds[2]] }),
@@ -192,6 +196,11 @@ describeDb('admin word queries', () => {
       by: actorId,
       note: null,
     });
+    // DBQ12 (a): the word carries the same who / when / note as the audit row.
+    expect(state.review).toMatchObject({ reviewedBy: actorId, reviewerNote: null });
+    expect(Date.parse(state.review.reviewedAt ?? '')).toBe(
+      Date.parse(out.kind === 'reviewed' ? out.review.at : ''),
+    );
     expect(await reviewWord(db, { ...base, mnemonicIds: [] })).toMatchObject({
       kind: 'stale',
       status: 'live',
@@ -199,6 +208,31 @@ describeDb('admin word queries', () => {
     expect(await reviewWord(db, { ...base, wordId: randomUUID(), mnemonicIds: [] })).toEqual({
       kind: 'not_found',
     });
+  });
+
+  it('approves with no pick and keeps the live mnemonic a sense already has', async () => {
+    const w = await seedReviewWord(db, { liveMnemonic: true });
+    const at = (await loadAdminWord(db, w.wordId))?.updatedAt as string;
+    const out = await reviewWord(db, {
+      wordId: w.wordId,
+      decision: 'approve',
+      expectedUpdatedAt: at,
+      mnemonicIds: [],
+      note: 'kept',
+      actor: actor(),
+      liveGaps: ready,
+    });
+    expect(out).toMatchObject({ kind: 'reviewed', status: 'live' });
+    const state = await inspectReviewWord(db, w);
+    expect(state.liveMnemonicIds).toEqual([w.liveMnemonicId]);
+    expect(state.review).toMatchObject({ reviewedBy: actorId, reviewerNote: 'kept' });
+    const [row] = await pageAudit(db, {
+      limit: 10,
+      after: null,
+      entityId: w.wordId,
+      action: 'word.approve',
+    });
+    expect(row?.before).toEqual({ status: 'in_review', replacedMnemonicIds: [] });
   });
 
   it('rejects to draft with the note as the review record', async () => {
@@ -211,6 +245,8 @@ describeDb('admin word queries', () => {
       mnemonicIds: [],
       note: 'too literary',
       actor: actor(),
+      // A rejection is never gated: it makes nothing live.
+      liveGaps: () => [{ path: 'senses', code: 'no_sense' }],
     });
     expect(out).toMatchObject({
       kind: 'reviewed',
@@ -221,5 +257,94 @@ describeDb('admin word queries', () => {
       decision: 'reject',
       note: 'too literary',
     });
+    expect((await inspectReviewWord(db, w)).review).toMatchObject({
+      reviewedBy: actorId,
+      reviewerNote: 'too literary',
+    });
+  });
+
+  it('refuses approve with the gaps the gate names, judging the word under the lock, and writes nothing (NQ5)', async () => {
+    const w = await seedReviewWord(db, { liveMnemonic: true });
+    const at = (await loadAdminWord(db, w.wordId))?.updatedAt as string;
+    const seen: WordLiveSnapshot[] = [];
+    const gap = { path: 'senses.0.glossBn', code: 'too_few_glosses' };
+    const out = await reviewWord(db, {
+      wordId: w.wordId,
+      decision: 'approve',
+      expectedUpdatedAt: at,
+      mnemonicIds: [w.mnemonicIds[0]],
+      note: 'looks fine',
+      actor: actor(),
+      liveGaps: (word) => {
+        seen.push(word);
+        return [gap];
+      },
+    });
+    expect(out).toEqual({ kind: 'not_ready', missing: [gap] });
+    // The word as approve would make it live: ONE stored gloss (DBQ12 (d)), the
+    // examples in ordinal order with their Bangla texts in any status, one pack.
+    expect(seen).toEqual([
+      {
+        cefr: 'B2',
+        band: 'medium',
+        ipaUs: null,
+        audioGbId: null,
+        audioUsId: null,
+        packCount: 1,
+        senses: [
+          {
+            status: 'draft',
+            glossesBn: ['অনিচ্ছুক'],
+            examples: [
+              { status: 'draft', textBn: 'সে কথা বলতে অনিচ্ছুক ছিল।', audioId: null },
+              { status: 'draft', textBn: null, audioId: null },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    const row = await loadAdminWord(db, w.wordId);
+    expect(row?.status).toBe('in_review');
+    expect(row?.updatedAt).toBe(at);
+    expect(row?.lastReview).toBeNull();
+    const state = await inspectReviewWord(db, w);
+    expect(state.liveMnemonicIds).toEqual([w.liveMnemonicId]);
+    expect(state.texts.map((t) => t.status)).toEqual(['draft', 'draft']);
+    expect(state.review).toEqual({ reviewedBy: null, reviewedAt: null, reviewerNote: null });
+    expect(
+      await pageAudit(db, { limit: 10, after: null, entityId: w.wordId, action: 'word.approve' }),
+    ).toEqual([]);
+  });
+
+  it('edits the word family as a whole list, audited, and a same list is no change (CSQ15)', async () => {
+    const w = await seedReviewWord(db, { wordFamily: ['reluctance (n)'] });
+    const first = await loadAdminWord(db, w.wordId);
+    expect(first?.wordFamily).toEqual(['reluctance (n)']);
+    const edit = (wordFamily: string[], expectedUpdatedAt: string) =>
+      updateAdminWord(db, {
+        wordId: w.wordId,
+        expectedUpdatedAt,
+        mayEdit: anyone,
+        edit: { senses: [], examples: [], wordFamily },
+        actor: actor(),
+      });
+    expect(await edit(['reluctance (n)', 'reluctantly (adv)'], first?.updatedAt as string)).toEqual(
+      { kind: 'changed' },
+    );
+    const second = await loadAdminWord(db, w.wordId);
+    expect(second?.wordFamily).toEqual(['reluctance (n)', 'reluctantly (adv)']);
+    expect(
+      await edit(['reluctance (n)', 'reluctantly (adv)'], second?.updatedAt as string),
+    ).toEqual({ kind: 'unchanged' });
+    const audit = await pageAudit(db, {
+      limit: 10,
+      after: null,
+      entityId: w.wordId,
+      action: 'word.edit',
+    });
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.before).toEqual({ wordFamily: ['reluctance (n)'] });
+    expect(audit[0]?.after).toEqual({ wordFamily: ['reluctance (n)', 'reluctantly (adv)'] });
   });
 });

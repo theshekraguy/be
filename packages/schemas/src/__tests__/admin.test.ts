@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_WORDS_MAX_LIMIT,
+  ADMIN_WORD_LIMITS,
   AdminContentKind,
   AdminWordDetail,
+  AdminWordLiveGap,
+  PROBLEM_STATUS,
+  Problem,
   AdminWordQueueQuery,
   AdminWordReviewResponse,
   ApproveAdminWordRequest,
@@ -169,6 +173,7 @@ describe('admin word editor contract (T-071, AQ33)', () => {
       syllabification: 're·luc·tant',
       audioGbId: null,
       audioUsId: null,
+      wordFamily: ['reluctance (n)'],
       status: 'in_review',
       updatedAt: AT,
       senses: [
@@ -232,6 +237,41 @@ describe('admin word editor contract (T-071, AQ33)', () => {
       }).success,
     ).toBe(false);
     expect(UpdateAdminWordRequest.safeParse({ cefr: 'B1' }).success).toBe(false);
+  });
+
+  it('replaces the word family as a trimmed list, and an empty list empties it (CSQ15)', () => {
+    expect(
+      UpdateAdminWordRequest.parse({ expectedUpdatedAt: AT, wordFamily: [' reluctance (n) '] })
+        .wordFamily,
+    ).toEqual(['reluctance (n)']);
+    expect(
+      UpdateAdminWordRequest.parse({ expectedUpdatedAt: AT, wordFamily: [] }).wordFamily,
+    ).toEqual([]);
+    expect(
+      UpdateAdminWordRequest.safeParse({ expectedUpdatedAt: AT, wordFamily: [' '] }).success,
+    ).toBe(false);
+    expect(
+      UpdateAdminWordRequest.safeParse({
+        expectedUpdatedAt: AT,
+        wordFamily: Array.from({ length: ADMIN_WORD_LIMITS.family + 1 }, (_, i) => `f${i}`),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('names every NQ5 gap code, and WORD_NOT_READY is a 422 with fields', () => {
+    expect(AdminWordLiveGap.options).toContain('too_few_glosses');
+    expect(AdminWordLiveGap.safeParse('missing_mnemonic').success).toBe(false);
+    expect(PROBLEM_STATUS.WORD_NOT_READY).toBe(422);
+    expect(
+      Problem.parse({
+        type: 't',
+        title: 'WORD_NOT_READY',
+        status: 422,
+        code: 'WORD_NOT_READY',
+        fields: [{ path: 'ipaUs', code: 'ipa_missing' }],
+        traceId: 'x',
+      }).fields,
+    ).toEqual([{ path: 'ipaUs', code: 'ipa_missing' }]);
   });
 
   it('approves with optional picks and note; a rejection needs a reason', () => {
