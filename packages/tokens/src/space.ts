@@ -30,6 +30,14 @@ export const layout = {
    * grows with the text. `24 §5` P125.
    */
   noteEditorMinHeight: 200,
+  /**
+   * The admin's content column (`apps/admin`). A desktop tool with tables and a
+   * long word form, so it is wider than the learner web column above; at 1280 px the
+   * audit table fits without scrolling sideways. `24 §5` P164.
+   */
+  adminMaxWidth: 1200,
+  /** An admin multi-line field before anything is typed: about three lines of `body-l`. */
+  adminTextAreaMinHeight: 96,
 } as const;
 
 /** Continuous curvature. Never mix more than two radii on one card. */
