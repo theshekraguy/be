@@ -217,6 +217,15 @@ export const C = {
      */
     minStemChars: 3,
   },
+  time: {
+    /**
+     * `05 §16` AQ30 (founder, 2026-12-05), `24 §5` P131. A client time more than this
+     * many days before the server receives it is clamped to that bound, so a phone
+     * clock set back cannot mint, move or backdate a streak day or any earned day.
+     * The upper bound is the server's now.
+     */
+    maxClientLagDays: 7,
+  },
   sync: {
     /** `05 §8.2`: the device sends at most this many outbox entries per batch. */
     batchSize: 50,

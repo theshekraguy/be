@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
 import type { Database } from '../client.js';
-import { exercises, lessons } from '../schema/curriculum.js';
+import { exercises, lessonVersions, lessons } from '../schema/curriculum.js';
 import { streaks, treeWordJournal, trees } from '../schema/gamification.js';
 import { userProfiles, users } from '../schema/identity.js';
 import { lessonProgress } from '../schema/learning.js';
@@ -342,4 +342,19 @@ export async function seedTitle(
         set: { value: title[key] },
       });
   }
+}
+
+/**
+ * Moves a published lesson version's `published_at` into the past — for tests of an
+ * offline lesson played from an older pack (AQ30, P131 (2)). Fixtures only.
+ */
+export async function backdateLessonVersion(
+  db: Database,
+  lessonVersionId: string,
+  publishedAt: string,
+): Promise<void> {
+  await db
+    .update(lessonVersions)
+    .set({ publishedAt })
+    .where(eq(lessonVersions.id, lessonVersionId));
 }

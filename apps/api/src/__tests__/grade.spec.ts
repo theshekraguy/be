@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Module, VersioningType } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { systemClock } from '@boro/learning-engine';
+import { MAX_CLIENT_LAG_MS, systemClock } from '@boro/learning-engine';
 import { AuthResponse, CreateSessionResponse, GradeCardResponse } from '@boro/schemas';
 import {
   SEED_IDS,
@@ -371,5 +371,68 @@ describeDb('T-030b · POST /v1/review/cards/:id/grade', () => {
     expect(hit.correct).toBe(true);
     expect(hit.expected).toBeUndefined();
     expect(hit.expectedPairs).toBeUndefined();
+  });
+
+  describe('AQ30 (P131): a grade lands inside [now − 7 days, now]', () => {
+    /** A review card due 20 days ago, last reviewed 30 days ago, with a live MCQ item. */
+    async function longDue(): Promise<{ cardId: string; exerciseId: string }> {
+      const { senseId } = await seedReviewSense(db);
+      const exerciseId = randomUUID();
+      await seedReviewExercise(db, {
+        id: exerciseId,
+        type: 'mcq_text',
+        senseId,
+        payload: {
+          skillKey: 'vocabulary',
+          prompt: { bn: 'কোনটি?', en: 'Which one?' },
+          options: [
+            { id: 'a', text: 'Hilsa' },
+            { id: 'b', text: 'Prawn' },
+          ],
+        },
+        answerKey: { exerciseId, type: 'mcq_text', correct: 'a', alternates: [] },
+      });
+      const cardId = await seedReviewCard(db, {
+        userId: LEARNER,
+        wordSenseId: senseId,
+        state: 'review',
+        dueAt: new Date(Date.now() - 20 * DAY).toISOString(),
+        lastReviewAt: new Date(Date.now() - 30 * DAY).toISOString(),
+        scheduledDays: 10,
+        reps: 1,
+      });
+      return { cardId, exerciseId };
+    }
+
+    it('keeps an offline grade from inside the window at the moment it was done', async () => {
+      const { cardId, exerciseId } = await longDue();
+      const at = new Date(Date.now() - 3 * DAY).toISOString();
+      const res = await grade(
+        cardId,
+        randomUUID(),
+        answer('a', { itemId: exerciseId, clientTs: at }),
+      );
+      expect(res.statusCode, res.body).toBe(200);
+      expect(GradeCardResponse.parse(res.json()).card.lastReviewedAt).toBe(at);
+    });
+
+    it('clamps a grade from a clock set back past the window to its first instant, and keeps it', async () => {
+      const { cardId, exerciseId } = await longDue();
+      // The grade service's clock runs a day ahead (see the top of this file).
+      const before = Date.now() + DAY;
+      const res = await grade(
+        cardId,
+        randomUUID(),
+        answer('a', { itemId: exerciseId, clientTs: new Date(before - 10 * DAY).toISOString() }),
+      );
+      const after = Date.now() + DAY;
+      expect(res.statusCode, res.body).toBe(200);
+      const body = GradeCardResponse.parse(res.json());
+      // Learning is kept (I4): the review counts and pays, on the oldest allowed instant.
+      expect(body.xpAwarded).toBe(2);
+      const at = Date.parse(body.card.lastReviewedAt ?? '');
+      expect(at).toBeGreaterThanOrEqual(before - MAX_CLIENT_LAG_MS);
+      expect(at).toBeLessThanOrEqual(after - MAX_CLIENT_LAG_MS);
+    });
   });
 });

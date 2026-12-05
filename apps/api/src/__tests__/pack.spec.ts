@@ -7,6 +7,7 @@ import { AuthResponse, LessonPackContent, LessonPackManifest } from '@boro/schem
 import {
   SEED_IDS,
   createDb,
+  findOfflinePlayRecord,
   publishLessonVersion,
   schema,
   seedMvp,
@@ -192,6 +193,23 @@ describeDb('lesson packs', () => {
     expect(content.lessons[0]?.title).toEqual({ bn: 'প্রথম পাঠ', en: 'First lesson' });
     expect(content.lessons[1]?.title).toBeNull();
     expect(content.lessons[0]?.items[0]?.answerKey.correct).toBe('a');
+  });
+
+  it('records when this learner was first served the pack, and a later download never moves it (P131)', async () => {
+    const m = await manifest();
+    const res = await get(pathOf(m.url));
+    expect(res.statusCode, res.body).toBe(200);
+    const lesson = LessonPackContent.parse(JSON.parse(res.rawPayload.toString('utf8'))).lessons[0];
+    if (lesson === undefined) throw new Error('no lesson in the pack');
+    const args = { userId, lessonId: lesson.lessonId, lessonVersionId: lesson.lessonVersionId };
+    const first = await findOfflinePlayRecord(db, args);
+    expect(first?.packFirstServedAt).not.toBeNull();
+    expect(Date.parse(first?.packFirstServedAt ?? '')).toBeLessThanOrEqual(Date.now());
+
+    // Again, and as a 304: the first download stands.
+    await get(pathOf(m.url));
+    await get(pathOf(m.url), { 'if-none-match': `"${m.sha256}"` });
+    expect(await findOfflinePlayRecord(db, args)).toEqual(first);
   });
 
   it('holds live, published lessons in teaching order, leaving out drafts and the unpublished', async () => {

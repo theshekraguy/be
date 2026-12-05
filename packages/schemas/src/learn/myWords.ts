@@ -22,7 +22,7 @@ import { VocabDeckResponse, VocabPackWord } from '../content/vocab.js';
 export const MY_WORD_LIMITS = {
   /** One word or a short phrase, as typed. */
   textChars: 60,
-  /** The sentence a word was met in, kept with the capture for the content team. */
+  /** The longest `contextSentence` an old client may still send (accepted, never stored). */
   contextChars: 500,
   /** What `lookup` reads: a pasted passage or one tapped word. */
   lookupChars: 1_000,
@@ -42,6 +42,11 @@ export type MyWordState = z.infer<typeof MyWordState>;
 export const CaptureMyWordRequest = z.object({
   text: z.string().min(1).max(MY_WORD_LIMITS.textChars),
   source: MyWordSource,
+  /**
+   * @deprecated AQ39 (founder, 2026-12-05): the sentence a word was met in is never
+   * stored. Still accepted, so an older app or a queued `word.capture` does not fail
+   * validation, but the server drops it before storage. Do not send it.
+   */
   contextSentence: z.string().max(MY_WORD_LIMITS.contextChars).nullable().default(null),
 });
 export type CaptureMyWordRequest = z.infer<typeof CaptureMyWordRequest>;
