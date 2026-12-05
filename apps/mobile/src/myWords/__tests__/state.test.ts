@@ -8,8 +8,11 @@ import {
   capturedEventSource,
   myWordChip,
   myWordRows,
+  myWordsCopyFor,
   pickables,
+  queuedCaptures,
   readCaptureInput,
+  withQueuedCaptures,
   type CaptureDeps,
 } from '../state';
 
@@ -194,5 +197,54 @@ describe('myWordRows and canStudy', () => {
     expect(rows.map((r) => r.id)).toEqual([a.id, b.id]);
     expect(canStudy(rows)).toBe(true);
     expect(canStudy([b])).toBe(false);
+  });
+});
+
+// T-032 phone pass, 2026-12-05: My Words would not open with the radio off (P147).
+describe('My Words offline — the device copy and the queued captures', () => {
+  const OTHER = '0192f0e4-7b7a-7c3e-8f00-000000000009';
+  const LEARNER = '0192f0e4-7b7a-7c3e-8f00-0000000000aa';
+  const QUEUED = '0192f0e4-7b7a-7c3e-8f00-0000000000b1';
+  const capture = (captureId: string, text: string, clientTs: string) => ({
+    operation: 'word.capture',
+    clientTs,
+    payload: JSON.stringify({
+      captureId,
+      body: { text, source: 'typed', contextSentence: null },
+    }),
+  });
+
+  it('turns queued captures into pending rows, newest first, under the device id', () => {
+    const rows = queuedCaptures([
+      capture(QUEUED, '  Bazaar ', '2026-12-05T06:00:00.000Z'),
+      { operation: 'session.answer', clientTs: '2026-12-05T06:01:00.000Z', payload: '{}' },
+      capture(OTHER, 'rickshaw', '2026-12-05T06:02:00.000Z'),
+      { operation: 'word.capture', clientTs: '2026-12-05T06:03:00.000Z', payload: '{oops' },
+    ]);
+    expect(rows.map((r) => [r.id, r.text, r.state, r.word])).toEqual([
+      [OTHER, 'rickshaw', 'pending', null],
+      [QUEUED, 'bazaar', 'pending', null],
+    ]);
+    expect(rows[1]?.capturedAt).toBe('2026-12-05T06:00:00.000Z');
+  });
+
+  it('puts queued captures on top, and a synced one only once', () => {
+    const listed = [myWord()];
+    const queued = [myWord({ id: QUEUED, text: 'rickshaw', state: 'pending', word: null })];
+    expect(withQueuedCaptures(listed, queued).map((r) => r.id)).toEqual([QUEUED, ID]);
+    expect(withQueuedCaptures([...queued, ...listed], queued).map((r) => r.id)).toEqual([
+      QUEUED,
+      ID,
+    ]);
+  });
+
+  it("reads back only this learner's copy, and only one it can parse", () => {
+    const value = { data: [myWord()], nextCursor: null };
+    expect(myWordsCopyFor({ userId: LEARNER, value }, LEARNER)?.map((r) => r.id)).toEqual([ID]);
+    expect(myWordsCopyFor({ userId: LEARNER, value }, OTHER)).toBeNull();
+    // A cold start offline has no learner yet: nothing is shown rather than a stranger's words.
+    expect(myWordsCopyFor({ userId: LEARNER, value }, null)).toBeNull();
+    expect(myWordsCopyFor({ userId: LEARNER, value: { data: 'nope' } }, LEARNER)).toBeNull();
+    expect(myWordsCopyFor(null, LEARNER)).toBeNull();
   });
 });
