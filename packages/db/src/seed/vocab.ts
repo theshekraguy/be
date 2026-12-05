@@ -36,6 +36,10 @@ export async function seedVocabPack(
       readonly lemma: string;
       readonly ordinal: number;
       readonly withMnemonic?: boolean;
+      /** A second Bangla gloss (`gloss_2`, P138). */
+      readonly glossBn2?: string;
+      /** The example's Bangla translation. */
+      readonly exampleBn?: string;
       readonly senseStatus?: 'draft' | 'live';
       readonly wordStatus?: 'draft' | 'live';
     }[];
@@ -102,12 +106,35 @@ export async function seedVocabPack(
       value: `${w.lemma}-bn`,
       status: 'live',
     });
-    await db.insert(wordExamples).values({
-      senseId,
-      ordinal: 1,
-      textEn: `Example with ${w.lemma}.`,
-      status: 'live',
-    });
+    if (w.glossBn2 !== undefined) {
+      await db.insert(translations).values({
+        entityType: 'word_sense',
+        entityId: senseId,
+        locale: CONTENT_LOCALE.bn,
+        field: 'gloss_2',
+        value: w.glossBn2,
+        status: 'live',
+      });
+    }
+    const [example] = await db
+      .insert(wordExamples)
+      .values({
+        senseId,
+        ordinal: 1,
+        textEn: `Example with ${w.lemma}.`,
+        status: 'live',
+      })
+      .returning({ id: wordExamples.id });
+    if (w.exampleBn !== undefined && example !== undefined) {
+      await db.insert(translations).values({
+        entityType: 'word_example',
+        entityId: example.id,
+        locale: CONTENT_LOCALE.bn,
+        field: 'text',
+        value: w.exampleBn,
+        status: 'live',
+      });
+    }
     if (w.withMnemonic === true) {
       await db.insert(mnemonics).values({
         senseId,

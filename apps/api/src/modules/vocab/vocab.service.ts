@@ -282,7 +282,9 @@ export function toPackWord(
     senseId: r.senseId,
     definitionEn: r.definitionEn,
     glossBn: r.glossBn,
+    glossBn2: r.glossBn2,
     example: r.example,
+    exampleBn: r.exampleBn,
     mnemonic:
       r.mnemonic === null
         ? null

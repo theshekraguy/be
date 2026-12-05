@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@boro/i18n';
-import type { VocabDeckItem } from '@boro/schemas';
+import type { VocabDeckItem, VocabPackWord } from '@boro/schemas';
 import {
   EMPTY_TALLY,
   deckEmptyKey,
@@ -9,6 +9,7 @@ import {
   deckNextReview,
   deckProgress,
   firstStep,
+  newWordCard,
   nextTally,
   playableDeck,
   vocabDeckQueryKey,
@@ -162,5 +163,55 @@ describe('deckHasWork', () => {
     expect(deckHasWork({ items: [] })).toBe(false);
     expect(deckHasWork({ items: [fresh()] })).toBe(true);
     expect(deckHasWork({ items: [review()] })).toBe(true);
+  });
+});
+
+describe('a new word’s first card (P158)', () => {
+  const word = (over: Partial<VocabPackWord> = {}): VocabPackWord => ({
+    wordId: UUID_A,
+    lemma: 'reluctant',
+    pos: ['adj'],
+    cefr: 'B2',
+    ipaGb: null,
+    senseId: UUID_B,
+    definitionEn: 'Not wanting to do something.',
+    glossBn: 'অনিচ্ছুক',
+    glossBn2: 'রাজি নয়',
+    example: 'She was reluctant to speak in English.',
+    exampleBn: 'সে ইংরেজিতে কথা বলতে অনিচ্ছুক ছিল।',
+    mnemonic: { body: 'রি-লাক্ট্যান্ট → রিল্যাক্স করতে চায়।', technique: 'sound_alike' },
+    status: 'new',
+    ...over,
+  });
+
+  it('leads with the Bangla meanings, then the mnemonic and the example in both languages', () => {
+    expect(newWordCard(word())).toEqual({
+      glosses: ['অনিচ্ছুক', 'রাজি নয়'],
+      mnemonic: 'রি-লাক্ট্যান্ট → রিল্যাক্স করতে চায়।',
+      example: {
+        en: 'She was reluctant to speak in English.',
+        bn: 'সে ইংরেজিতে কথা বলতে অনিচ্ছুক ছিল।',
+      },
+      definition: { text: 'Not wanting to do something.', leads: false },
+    });
+  });
+
+  it('shows a gloss once, and skips what is not authored', () => {
+    const card = newWordCard(
+      word({ glossBn2: 'অনিচ্ছুক', mnemonic: null, exampleBn: undefined, example: ' ' }),
+    );
+    expect(card.glosses).toEqual(['অনিচ্ছুক']);
+    expect(card.mnemonic).toBeNull();
+    expect(card.example).toBeNull();
+    // An older server sends neither the second gloss nor the example's Bangla.
+    const older = newWordCard(word({ glossBn2: undefined, exampleBn: undefined }));
+    expect(older.glosses).toEqual(['অনিচ্ছুক']);
+    expect(older.example).toEqual({ en: 'She was reluctant to speak in English.', bn: null });
+  });
+
+  it('lets the English definition lead only when no Bangla gloss is authored', () => {
+    const card = newWordCard(word({ glossBn: null, glossBn2: null }));
+    expect(card.glosses).toEqual([]);
+    expect(card.definition).toEqual({ text: 'Not wanting to do something.', leads: true });
   });
 });
