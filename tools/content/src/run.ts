@@ -10,7 +10,9 @@ import {
   type CompleteFn,
   type EnrichedRow,
   type FailedRow,
+  type StopReason,
 } from './enrich.js';
+import { pickPilot, renderReviewSheet } from './pilot.js';
 import {
   generateExercises,
   generatedExerciseSchema,
@@ -19,7 +21,13 @@ import {
 } from './generate.js';
 import { joinLexicon, type JoinReport } from './join.js';
 import { parsePack, selectMvpWords, type SelectReport } from './select.js';
-import { readJsonlFile, writeJsonFile, writeJsonlFile, writeParsedJsonl } from './io.js';
+import {
+  atomicWriteFile,
+  readJsonlFile,
+  writeJsonFile,
+  writeJsonlFile,
+  writeParsedJsonl,
+} from './io.js';
 import { normaliseCmudict } from './normalise/cmudict.js';
 import { normaliseCefrj } from './normalise/cefrj.js';
 import { normaliseNgslDefs } from './normalise/ngsl-defs.js';
@@ -40,11 +48,13 @@ import {
   ngslRowSchema,
   ngslSuppRowSchema,
   selectedWordSchema,
+  type SelectedWord,
 } from './schema.js';
 import {
   DRAFT_BASE,
   ENRICH_REPORT,
   EXPORT_REPORT,
+  PILOT_SHEET,
   FETCH_REPORT,
   FINAL_BASE,
   GENERATE_REPORT,
@@ -202,6 +212,15 @@ export interface EnrichReport {
   readonly failed: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
+  /** Why the run ended early (budget, daily limit, breaker, refused), or null. */
+  readonly stopped: StopReason | null;
+  /** Sendable words not done when the run ended; the next run picks them up. */
+  readonly remaining: number;
+}
+
+export interface EnrichOptions {
+  /** Narrow the selected words before planning — the pilot's sample. */
+  readonly only?: (words: SelectedWord[]) => SelectedWord[];
 }
 
 /**
@@ -209,6 +228,10 @@ export interface EnrichReport {
  * at a time, quarantining failures in `failed.jsonl`. Both files are rewritten
  * atomically after every batch, so an interrupted run loses at most one batch and the
  * next run resumes by lemma. Every row is schema-parsed before it is written.
+ *
+ * An `EnrichStop` from the adapter (request cap, the vendor's daily limit, an open
+ * breaker) ends the run after the batch it happened in: the finished words are saved and
+ * the stopped ones are left undone, not quarantined.
  */
 export async function runEnrich(
   stageDir: string,
@@ -216,10 +239,12 @@ export async function runEnrich(
   complete: CompleteFn,
   nowIso: () => string,
   log: (message: string) => void = console.log,
+  options: EnrichOptions = {},
 ): Promise<EnrichReport> {
-  const words = selectedWordSchema
+  const all = selectedWordSchema
     .array()
     .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`)));
+  const words = options.only === undefined ? all : options.only(all);
   const enrichedPath = join(draftDir, `${DRAFT_BASE.enriched}.jsonl`);
   const failedPath = join(draftDir, `${DRAFT_BASE.failed}.jsonl`);
   const enriched: EnrichedRow[] = enrichedRowSchema.array().parse(await readIfExists(enrichedPath));
@@ -230,7 +255,8 @@ export async function runEnrich(
   let bad = 0;
   let inputTokens = 0;
   let outputTokens = 0;
-  for (let i = 0; i < plan.todo.length; i += ENRICH_BATCH_SIZE) {
+  let stop: { reason: StopReason; detail: string } | null = null;
+  for (let i = 0; i < plan.todo.length && stop === null; i += ENRICH_BATCH_SIZE) {
     const batch = plan.todo.slice(i, i + ENRICH_BATCH_SIZE);
     const results = await Promise.all(batch.map((w) => enrichWord(w, complete, nowIso)));
     for (const r of results) {
@@ -239,9 +265,11 @@ export async function runEnrich(
         ok += 1;
         inputTokens += r.row.inputTokens;
         outputTokens += r.row.outputTokens;
-      } else {
+      } else if ('failed' in r) {
         failed.push(r.failed);
         bad += 1;
+      } else {
+        stop ??= { reason: r.stopped.reason, detail: r.stopped.detail };
       }
     }
     await writeJsonlFile(
@@ -255,6 +283,13 @@ export async function runEnrich(
     log(`enrich: ${Math.min(i + batch.length, plan.todo.length)}/${plan.todo.length}`);
   }
 
+  const remaining = plan.todo.length - ok - bad;
+  if (stop !== null) {
+    log(
+      `enrich: stopped (${stop.reason}${stop.detail.length > 0 ? `: ${stop.detail}` : ''}); ` +
+        `${remaining} words left for the next run`,
+    );
+  }
   const report: EnrichReport = {
     selected: words.length,
     skippedDone: plan.skippedDone,
@@ -263,6 +298,8 @@ export async function runEnrich(
     failed: bad,
     inputTokens,
     outputTokens,
+    stopped: stop?.reason ?? null,
+    remaining,
   };
   await writeJsonFile(join(draftDir, ENRICH_REPORT), report);
   log(
@@ -270,6 +307,42 @@ export async function runEnrich(
       `heldNoDefinition=${plan.heldNoDefinition.length}`,
   );
   return report;
+}
+
+/**
+ * The CSQ6 pilot: `runEnrich` on a fixed sample of `size` words (`pickPilot`), into its
+ * own `pilotDir` so it never mixes with the full batch, then the founder's review sheet
+ * at `pilotDir/review-sheet.md`. It never continues to the full batch. Rerunning resumes
+ * the same sample by lemma.
+ */
+export async function runEnrichPilot(
+  stageDir: string,
+  pilotDir: string,
+  size: number,
+  complete: CompleteFn,
+  nowIso: () => string,
+  log: (message: string) => void = console.log,
+): Promise<{ report: EnrichReport; sheetPath: string }> {
+  let sample: SelectedWord[] = [];
+  const report = await runEnrich(stageDir, pilotDir, complete, nowIso, log, {
+    only: (words) => {
+      sample = pickPilot(words, size);
+      return sample;
+    },
+  });
+  const enriched = enrichedRowSchema
+    .array()
+    .parse(await readIfExists(join(pilotDir, `${DRAFT_BASE.enriched}.jsonl`)));
+  const failed = failedRowSchema
+    .array()
+    .parse(await readIfExists(join(pilotDir, `${DRAFT_BASE.failed}.jsonl`)));
+  const sheetPath = join(pilotDir, PILOT_SHEET);
+  await atomicWriteFile(
+    sheetPath,
+    renderReviewSheet({ sample, enriched, failed, generatedAt: nowIso() }),
+  );
+  log(`pilot: review sheet at ${sheetPath}`);
+  return { report, sheetPath };
 }
 
 /**

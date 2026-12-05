@@ -8,6 +8,7 @@
     "normalise": "tsx 01-normalise.ts",
     "join": "tsx 02-join.ts",
     "select": "tsx 03-select.ts",
+    "enrich-ai": "tsx 04-enrich-ai.ts",
     "export-words": "tsx 05b-export.ts",
     "generate-ex": "tsx 07-generate-ex.ts",
     "validate": "tsx 08-validate.ts",

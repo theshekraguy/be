@@ -73,6 +73,9 @@ export const SELECT_REPORT = 'select.report.json';
 /** `21 §6.1`: AI drafts — never learner-facing until reviewed (I6). Gitignored. */
 export const DRAFT_BASE = { enriched: 'enriched', failed: 'failed' } as const;
 export const ENRICH_REPORT = 'enrich.report.json';
+/** CSQ6 pilot: its own folder under `data/draft/` (gitignored), and the founder's sheet. */
+export const PILOT_DIR = 'pilot';
+export const PILOT_SHEET = 'review-sheet.md';
 
 /**
  * `21 §3`: stage 7+ output. `data/final/` is where reviewed, committed content lives. It
