@@ -1,17 +1,35 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   Platform,
   Text as NativeText,
   TextInput,
   View,
+  type TextInputInstance,
   type TextInputSelectionChangeEvent,
   type TextStyle,
 } from 'react-native';
 import { NOTE_LIMITS, type NoteMarkType } from '@boro/schemas';
 import { fontFace, fontFamily, layout, radius, textStyle } from '@boro/tokens';
 import { Pressable, Text, spaceAt, useLocale, useTheme } from '@boro/ui';
-import { runsOf, type EditorState, type Selection } from './editor';
+import {
+  pendingCaret,
+  runsOf,
+  settleCaret,
+  type EditorState,
+  type PendingCaret,
+  type Selection,
+} from './editor';
 import { MARK_LABEL, TOOLBAR } from './view';
+
+/**
+ * What the field was last sent. It lags the model while the learner types where the
+ * field already shows the right thing (`fieldShowsEdit`, P156), so a keystroke is not
+ * echoed back into the field. `edition` counts the sends.
+ */
+export interface ShownRuns {
+  readonly state: EditorState;
+  readonly edition: number;
+}
 
 /**
  * The Notebook's rich-text field (T-047b, `24 §5` P125): one plain `TextInput` whose
@@ -21,13 +39,22 @@ import { MARK_LABEL, TOOLBAR } from './view';
  *
  * On the web (react-native-web ignores a `TextInput`'s children) the text is shown
  * plain; the marks are still kept and saved.
+ *
+ * On Android the runs are sent only when the field cannot already show them, and an
+ * edit rule's caret is set by command and held until the field reports it (P156).
  */
 export interface RichTextInputProps {
+  /** The model: what the web field's `value` is. */
   readonly state: EditorState;
+  /** What the native field draws as runs. */
+  readonly shown: ShownRuns;
   readonly onChangeText: (next: string) => void;
   readonly onSelectionChange: (selection: Selection) => void;
-  /** Set for one render when an edit rule moved the caret; null otherwise. */
-  readonly forcedSelection: Selection | null;
+  /**
+   * Where an edit rule put the caret: a new object per request, null when none has.
+   * The field is held there until it reports it (`settleCaret`).
+   */
+  readonly caretRequest: Selection | null;
   readonly editable: boolean;
   readonly placeholder: string;
   readonly accessibilityLabel: string;
@@ -36,15 +63,18 @@ export interface RichTextInputProps {
 
 export const RichTextInput = memo(function RichTextInput({
   state,
+  shown,
   onChangeText,
   onSelectionChange,
-  forcedSelection,
+  caretRequest,
   editable,
   placeholder,
   accessibilityLabel,
   testID,
 }: RichTextInputProps): React.ReactElement {
   const theme = useTheme();
+  const input = useRef<TextInputInstance>(null);
+  const pending = useRef<PendingCaret | null>(null);
   // The body is mixed Bangla and English: the Bangla face covers both, and its line
   // height keeps conjuncts unclipped (CLAUDE.md §8).
   const face = textStyle('body-l', 'bangla');
@@ -62,19 +92,48 @@ export const RichTextInput = memo(function RichTextInput({
     }),
     [theme.colors],
   );
-  const runs = useMemo(() => runsOf(state), [state]);
+  const runs = useMemo(() => runsOf(shown.state), [shown.state]);
+  // Every send must differ from the last one, or Fabric keeps the field as it is
+  // (`AndroidTextInputShadowNode::updateStateIfNeeded` compares the runs' content).
+  // A rule can produce exactly the runs last sent while the field shows other text,
+  // so alternate sends carry a decoration colour — inert without a decoration line.
+  const edition = useMemo<TextStyle | null>(
+    () => (shown.edition % 2 === 1 ? { textDecorationColor: theme.colors['text/primary'] } : null),
+    [shown.edition, theme.colors],
+  );
   const plainOnly = Platform.OS === 'web';
+
+  // On Android the caret goes in by command, held until the field reports it there:
+  // a `selection` prop sent with the new text lands before it (see `CARET_REASSERTS`).
+  // The web input takes `selection` with its value, in one DOM update.
+  useEffect(() => {
+    if (plainOnly || caretRequest === null) return;
+    pending.current = pendingCaret(caretRequest);
+    input.current?.setSelection(caretRequest.start, caretRequest.end);
+  }, [caretRequest, plainOnly]);
+
+  const onSelection = useCallback(
+    (e: TextInputSelectionChangeEvent) => {
+      const reported = e.nativeEvent.selection;
+      const settled = settleCaret(pending.current, reported);
+      pending.current = settled.pending;
+      if (settled.reassert !== null) {
+        input.current?.setSelection(settled.reassert.start, settled.reassert.end);
+      }
+      onSelectionChange(reported);
+    },
+    [onSelectionChange],
+  );
 
   return (
     <TextInput
+      ref={input}
       multiline
       scrollEnabled={false}
       editable={editable}
       onChangeText={onChangeText}
-      onSelectionChange={(e: TextInputSelectionChangeEvent) =>
-        onSelectionChange(e.nativeEvent.selection)
-      }
-      {...(forcedSelection !== null ? { selection: forcedSelection } : {})}
+      onSelectionChange={onSelection}
+      {...(plainOnly && caretRequest !== null ? { selection: caretRequest } : {})}
       {...(plainOnly ? { value: state.text } : {})}
       placeholder={placeholder}
       placeholderTextColor={theme.colors['text/tertiary']}
@@ -100,7 +159,7 @@ export const RichTextInput = memo(function RichTextInput({
             <NativeText
               // Runs have no identity beyond their place; the input re-lays them out anyway.
               key={i}
-              style={run.marks.length === 0 ? undefined : run.marks.map((m) => markStyle[m])}
+              style={[edition, ...run.marks.map((m) => markStyle[m])]}
             >
               {run.text}
             </NativeText>

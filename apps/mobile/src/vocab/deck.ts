@@ -4,7 +4,7 @@
  * how the session tally moves, and which sentence an empty deck becomes.
  */
 import type { BnKey } from '@boro/i18n';
-import type { VocabDeckItem, VocabDeckResponse } from '@boro/schemas';
+import type { VocabDeckItem, VocabDeckResponse, VocabPackWord } from '@boro/schemas';
 import { playableCards } from '../review/session';
 
 export function vocabDeckQueryKey(slug: string): readonly ['vocab', 'deck', string] {
@@ -106,4 +106,72 @@ function deviceDay(d: Date): string {
 /** Something in the deck this app can play now: what the Practise button waits for. */
 export function deckHasWork(deck: Pick<VocabDeckResponse, 'items'>): boolean {
   return playableDeck(deck.items).length > 0;
+}
+
+/**
+ * What a new word's first card shows, in order (founder's phone pass, 2026-12-05,
+ * P158). `02 §6.4`: a `new` word's Bangla gloss is shown "always, prominently", so the
+ * card leads with its Bangla meanings, then its authored mnemonic (never generated,
+ * D12), then the example with its Bangla. The English definition comes last and
+ * small — unless no Bangla gloss is authored, when it is the only meaning there is
+ * and leads.
+ */
+export interface NewWordCardModel {
+  /** The Bangla glosses, first then second, each shown once. */
+  readonly glosses: readonly string[];
+  readonly mnemonic: string | null;
+  readonly example: { readonly en: string; readonly bn: string | null } | null;
+  readonly definition: { readonly text: string; readonly leads: boolean };
+}
+
+function present(text: string | null | undefined): string | null {
+  if (text === null || text === undefined) return null;
+  return text.trim().length > 0 ? text : null;
+}
+
+export function newWordCard(word: VocabPackWord): NewWordCardModel {
+  const glosses: string[] = [];
+  for (const gloss of [present(word.glossBn), present(word.glossBn2)]) {
+    if (gloss !== null && !glosses.includes(gloss)) glosses.push(gloss);
+  }
+  const example = present(word.example);
+  return {
+    glosses,
+    mnemonic: present(word.mnemonic?.body),
+    example: example === null ? null : { en: example, bn: present(word.exampleBn) },
+    definition: { text: word.definitionEn, leads: glosses.length === 0 },
+  };
+}
+
+/** What the My Words list shows where Practise goes. */
+export type PractiseView =
+  | { readonly kind: 'practise' }
+  | { readonly kind: 'none' }
+  /** No Practise, and why: the same sentence the deck itself would say (P146). */
+  | { readonly kind: 'why'; readonly key: BnKey; readonly next: DeckNextReview | null };
+
+/**
+ * Practise, or the reason there is none (P130, P146). Practise needs a playable item
+ * (P130); until the deck answers, or if it fails, Practise stays, so a slow network
+ * hides nothing. Without one, the list says what the deck would say, in the deck's
+ * order (`deckEmptyKey`): today's new-word allowance is spent (a new word is waiting
+ * for tomorrow, `07 §2.3`), or every word is already scheduled, or nothing can be
+ * practised. Before P146 the list checked only "scheduled", so a learner whose
+ * allowance a lesson had spent saw no Practise and no reason (founder, 2026-12-05).
+ */
+export function myWordsPractise(
+  studyable: boolean,
+  deck:
+    | Pick<VocabDeckResponse, 'items' | 'newAvailable' | 'newCardsAllowedToday' | 'nextDueAt'>
+    | undefined,
+  now: Date,
+): PractiseView {
+  if (!studyable) return { kind: 'none' };
+  if (deck === undefined || deckHasWork(deck)) return { kind: 'practise' };
+  const key = deckEmptyKey(deck, 'myWords.deck.empty');
+  return {
+    kind: 'why',
+    key,
+    next: key === 'vocab.deck.scheduled' ? deckNextReview(deck.nextDueAt, now) : null,
+  };
 }

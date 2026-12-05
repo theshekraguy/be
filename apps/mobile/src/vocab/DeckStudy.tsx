@@ -30,6 +30,7 @@ import { gradeCard, gradeNewSense, newIdempotencyKey } from '../api/client';
 import type { ApiError } from '../api/client';
 import { ExerciseBody } from '../exercise/ExerciseBody';
 import { answerRequest, elapsedMs, revealedAnswerLabel } from '../exercise/answer';
+import { useGradeCue } from '../exercise/useGradeCue';
 import { AnswerProblem } from '../flow/AnswerProblem';
 import { QuitSheet, useQuitConfirmation } from '../flow/quit';
 import { sectionPending, sectionView } from '../home/state';
@@ -43,6 +44,7 @@ import {
   deckNextReview,
   deckProgress,
   firstStep,
+  newWordCard,
   nextTally,
   playableDeck,
   type DeckStep,
@@ -75,7 +77,8 @@ export interface DeckStudyProps {
  * a vocabulary pack (`03 LB-3`, P114) or My Words (P123).
  *
  * Due cards first, then new words. A new word is shown once — the word, its Bangla
- * gloss, definition, example and mnemonic — then asked as a recognition item. Every
+ * glosses, mnemonic, example and, last, its English definition (P158) — then asked as
+ * a recognition item. Every
  * answer is graded on the server and written to the one SRS store (I3): a due card
  * through the review route, a new word through the sense route, which creates its
  * card. Hearts stay off and a miss is not asked again, as in review.
@@ -154,6 +157,8 @@ export function DeckStudy({
     },
   });
   const { mutate, reset, isPending, isError, data, error } = grade;
+  // The lesson's right/wrong haptic and sound, through the same settings (P113, P159).
+  useGradeCue(data);
 
   const onAnswer = useCallback((next: SubmittedAnswer | null) => {
     setDraft(next);
@@ -328,9 +333,14 @@ export function DeckStudy({
   );
 }
 
-/** The first sight of a word: the same fields the pack's mnemonic view shows. */
+/**
+ * The first sight of a word (P158): its Bangla meanings first and large, then the
+ * authored mnemonic, then the example with its Bangla; the English definition last and
+ * small, unless it is the only meaning there is (`newWordCard`).
+ */
 function NewWordCard({ word }: { readonly word: VocabPackWord }): React.ReactElement {
   const { t } = useLocale();
+  const card = newWordCard(word);
   return (
     <Card>
       <Stack gap={4}>
@@ -341,30 +351,54 @@ function NewWordCard({ word }: { readonly word: VocabPackWord }): React.ReactEle
               {word.ipaGb}
             </Text>
           ) : null}
-          {word.glossBn !== null ? <Text token="body-l">{word.glossBn}</Text> : null}
         </Stack>
-        <Stack gap={2}>
-          <Text token="label-m" color="text/secondary">
-            {t('vocab.definition')}
-          </Text>
-          <Text token="body-m">{word.definitionEn}</Text>
-        </Stack>
-        {word.example !== null ? (
+        {card.glosses.length > 0 ? (
+          <Stack gap={1} testID="vocab-deck-glosses">
+            {card.glosses.map((gloss) => (
+              <Text key={gloss} token="title-m">
+                {gloss}
+              </Text>
+            ))}
+          </Stack>
+        ) : (
           <Stack gap={2}>
             <Text token="label-m" color="text/secondary">
-              {t('vocab.example')}
+              {t('vocab.definition')}
             </Text>
-            <Text token="body-m">{word.example}</Text>
+            <Text token="body-l">{card.definition.text}</Text>
           </Stack>
-        ) : null}
-        {word.mnemonic !== null ? (
+        )}
+        {card.mnemonic !== null ? (
           <Stack gap={2}>
             <Text token="label-m" color="text/secondary">
               {t('vocab.mnemonic')}
             </Text>
-            <Text token="body-m">{word.mnemonic.body}</Text>
+            <Text token="body-m">{card.mnemonic}</Text>
           </Stack>
         ) : null}
+        {card.example !== null ? (
+          <Stack gap={2}>
+            <Text token="label-m" color="text/secondary">
+              {t('vocab.example')}
+            </Text>
+            <Text token="body-m">{card.example.en}</Text>
+            {card.example.bn !== null ? (
+              <Text token="body-m" color="text/secondary">
+                {card.example.bn}
+              </Text>
+            ) : null}
+          </Stack>
+        ) : null}
+        {card.definition.leads ? null : (
+          <Stack gap={1}>
+            <Text token="label-s" color="text/secondary">
+              {t('vocab.definitionEn')}
+            </Text>
+            <Text token="body-s" color="text/secondary">
+              {card.definition.text}
+            </Text>
+          </Stack>
+        )}
       </Stack>
     </Card>
   );

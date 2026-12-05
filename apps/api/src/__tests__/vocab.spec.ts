@@ -130,7 +130,13 @@ describeDb('vocabulary packs', () => {
       packType: 'bd_context',
       title: { bn: 'শব্দ', en: 'Words' },
       words: [
-        { lemma: `api-w1-${suffix}`, ordinal: 1, withMnemonic: true },
+        {
+          lemma: `api-w1-${suffix}`,
+          ordinal: 1,
+          withMnemonic: true,
+          glossBn2: 'দ্বিতীয় অর্থ',
+          exampleBn: 'বাংলায় উদাহরণ।',
+        },
         { lemma: `api-w2-${suffix}`, ordinal: 2 },
         { lemma: `api-w3-${suffix}`, ordinal: 3 },
       ],
@@ -152,6 +158,11 @@ describeDb('vocabulary packs', () => {
     expect(first.data).toHaveLength(2);
     expect(first.data[0]?.mnemonic?.body).toContain('মনে রাখো');
     expect(first.data[1]?.mnemonic).toBeNull();
+    // The second gloss and the example's Bangla, when authored (P158).
+    expect(first.data[0]?.glossBn2).toBe('দ্বিতীয় অর্থ');
+    expect(first.data[0]?.exampleBn).toBe('বাংলায় উদাহরণ।');
+    expect(first.data[1]?.glossBn2).toBeNull();
+    expect(first.data[1]?.exampleBn).toBeNull();
     expect(first.data[0]?.status).toBe('learning');
     expect(first.data[1]?.status).toBe('mature');
     expect(first.pack.wordCount).toBe(3);

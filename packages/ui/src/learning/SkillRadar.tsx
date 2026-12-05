@@ -16,6 +16,11 @@ const TOP = -Math.PI / 2;
 /** Axis and rim. Thinner than the value stroke so the polygon stays the mark. */
 const AXIS_STROKE = space[1];
 const SHAPE_STROKE = space[2];
+/**
+ * A skill with no practice yet has a dashed spoke as well as a grey name, so "not
+ * started" reads as a state, not as a faint line (founder's phone pass, 2026-12-05).
+ */
+const MUTED_DASH = `${space[1]} ${space[2]}`;
 
 /** Skill names wrap. The label box is two lines of `label-m`, which has a Bangla line height. */
 const LABEL_LINES = 2;
@@ -172,18 +177,22 @@ function Chart({
               d={`M ${frame.cx} ${frame.cy} L ${end.x} ${end.y}`}
               stroke={theme.colors[axis.muted ? 'text/tertiary' : 'border/strong']}
               strokeWidth={AXIS_STROKE}
+              {...(axis.muted ? { strokeDasharray: MUTED_DASH } : {})}
               fill="none"
             />
           );
         })}
-        <Path
-          testID="skill-radar-polygon"
-          d={polygonPath(points)}
-          fill={theme.colors['brand/tint']}
-          stroke={theme.colors['brand/fill']}
-          strokeWidth={SHAPE_STROKE}
-          strokeLinejoin="round"
-        />
+        {/* With nothing practised the shape is one point at the centre: draw none. */}
+        {axes.every((axis) => axis.muted) ? null : (
+          <Path
+            testID="skill-radar-polygon"
+            d={polygonPath(points)}
+            fill={theme.colors['brand/tint']}
+            stroke={theme.colors['brand/fill']}
+            strokeWidth={SHAPE_STROKE}
+            strokeLinejoin="round"
+          />
+        )}
       </Svg>
       {axes.map((axis, index) => {
         const origin = labelOrigin(index, count, frame);

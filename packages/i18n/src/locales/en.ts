@@ -78,6 +78,8 @@ export const en: Record<BnKey, string> = {
   'vocab.status.mature': 'Mature',
   /** TODO(copy) */
   'vocab.definition': 'Definition',
+  /** TODO(copy): the new-word card's English definition, shown last and small (P158). */
+  'vocab.definitionEn': 'In English',
   /** TODO(copy) */
   'vocab.example': 'Example',
   /** TODO(copy) */
@@ -639,6 +641,13 @@ export const en: Record<BnKey, string> = {
   'report.notStarted': '{{skill}}, not started',
   /** TODO(copy): the brief's line. */
   'report.focusNext': 'Focus next on: {{skill}}',
+  /** TODO(copy): under the skill chart (P160). */
+  'report.radarHint': 'The better you do in a skill, the further out it reaches on the chart.',
+  /** TODO(copy): added when some skill has no practice yet; its name is grey (P160). */
+  'report.radarNotStarted': 'Grey skills have no practice yet.',
+  /** TODO(copy): no skill practised yet (P160). */
+  'report.radarEmpty':
+    'Your chart fills in as you practise: the better you do in a skill, the further out it reaches.',
 
   // ── push notifications (`03 NT-1`–`NT-5`, T-055a). TODO(copy): drafts ──────────
   /** TODO(copy) */

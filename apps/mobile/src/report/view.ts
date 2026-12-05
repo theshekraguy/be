@@ -301,3 +301,22 @@ export function focusLine(focusNext: ReportSkillKey | null, copy: Translator): s
     skill: learnerCopy(copy, SKILL_LABEL[focusNext]),
   });
 }
+
+/**
+ * The line under the skill chart (founder's phone pass, 2026-12-05, P160). A new
+ * learner's chart is all centre and grey names, which read as broken; the caption says
+ * what the chart is and how it fills, and, while some skill has no practice, what the
+ * grey names mean.
+ *
+ * TODO(spec): `03 AS-7` is silent on an empty chart — FQ14 asks whether a new learner
+ * should see it at all.
+ */
+export function radarCaption(
+  axes: readonly Pick<RadarAxisModel, 'muted'>[],
+  copy: Translator,
+): string {
+  if (axes.every((axis) => axis.muted)) return learnerCopy(copy, 'report.radarEmpty');
+  const hint = learnerCopy(copy, 'report.radarHint');
+  if (!axes.some((axis) => axis.muted)) return hint;
+  return `${hint} ${learnerCopy(copy, 'report.radarNotStarted')}`;
+}

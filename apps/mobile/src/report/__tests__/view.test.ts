@@ -14,6 +14,7 @@ import {
   heatMapRows,
   progressQueryKey,
   radarAxes,
+  radarCaption,
   reportQueryKey,
   reportTotals,
   resolveDailyGoalXp,
@@ -246,5 +247,26 @@ describe('totals, the heat-map and the radar, in both languages and both numeral
     expect(source).not.toContain('DEFAULT_LOCALE');
     expect(source).not.toMatch(/-3\.5|3\.5/);
     expect(source).not.toMatch(/#[0-9A-Fa-f]{3,8}/);
+  });
+});
+
+describe('radarCaption (P160)', () => {
+  const axes = (muted: readonly boolean[]) => muted.map((m) => ({ muted: m }));
+
+  it('says how the chart fills when nothing is practised yet', () => {
+    expect(radarCaption(axes([true, true, true, true, true, true]), en)).toBe(
+      en.t('report.radarEmpty'),
+    );
+    expect(radarCaption(radarAxes([], bnLatin), bnLatin)).toBe(bnLatin.t('report.radarEmpty'));
+  });
+
+  it('explains the grey names while some skill has no practice', () => {
+    expect(radarCaption(axes([false, true]), en)).toBe(
+      `${en.t('report.radarHint')} ${en.t('report.radarNotStarted')}`,
+    );
+  });
+
+  it('keeps only the reading hint once every skill is practised', () => {
+    expect(radarCaption(axes([false, false]), bnDigits)).toBe(bnDigits.t('report.radarHint'));
   });
 });

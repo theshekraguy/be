@@ -41,6 +41,7 @@ import {
 import { reviewErrorKey } from '../../src/review/session';
 import { TRAIL_DOT, rowTrail } from '../../src/path/trail';
 import { UnitPackControl } from '../../src/offline/UnitPackControl';
+import { useOfflinePath } from '../../src/offline/useOfflinePath';
 
 /** The faint fish in the corner of a unit banner. */
 const BANNER_FISH = spaceAt(12) + spaceAt(8);
@@ -71,7 +72,8 @@ const VIEWABILITY = { itemVisiblePercentThreshold: CURRENT_VISIBLE_PERCENT };
  * title; unit name and progress stay as the first block under the bar.
  *
  * A read: coming back from a lesson refetches, and nothing is written here, so
- * there is no outbox entry (I2). Offline is the app's one banner (`04 §6.11`).
+ * there is no outbox entry (I2). Offline is the app's one banner (`04 §6.11`). A
+ * lesson finished offline counts as finished here until the sync (`pathMirror.ts`).
  *
  * The root layout already insets the safe area, so the jump button's offset
  * is inside that inset rather than added to it again.
@@ -92,6 +94,10 @@ export default function PathScreen(): React.ReactElement {
     }, [refetch]),
   );
 
+  // A lesson finished from a downloaded pack opens the next one at once, before the
+  // server has the completion (I2); the server's path replaces this after the sync.
+  const device = useOfflinePath(path.data);
+
   const view = sectionView({
     hasData: path.data !== undefined,
     isPending: sectionPending(path.data, path.isPending, path.isFetching),
@@ -108,8 +114,8 @@ export default function PathScreen(): React.ReactElement {
         <Box padding={5}>
           <ProblemCard error={path.error} onRetry={() => void path.refetch()} />
         </Box>
-      ) : path.data !== undefined ? (
-        <PathList data={path.data} />
+      ) : device.path !== undefined ? (
+        <PathList data={device.path} />
       ) : (
         <PathSkeleton />
       )}

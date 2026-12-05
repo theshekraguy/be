@@ -65,7 +65,13 @@ describeDb('vocab pack queries', () => {
       packType: 'bd_context',
       title: { bn: 'পৃষ্ঠা', en: 'Page' },
       words: [
-        { lemma: `w1-${suffix}`, ordinal: 1, withMnemonic: true },
+        {
+          lemma: `w1-${suffix}`,
+          ordinal: 1,
+          withMnemonic: true,
+          glossBn2: 'দ্বিতীয়',
+          exampleBn: 'উদাহরণ।',
+        },
         { lemma: `w2-${suffix}`, ordinal: 2 },
         { lemma: `w3-${suffix}`, ordinal: 3 },
         { lemma: `w4-${suffix}`, ordinal: 4, senseStatus: 'draft' },
@@ -75,6 +81,14 @@ describeDb('vocab pack queries', () => {
     expect(first.map((r) => r.lemma)).toEqual([`w1-${suffix}`, `w2-${suffix}`]);
     expect(first[0]?.mnemonic?.body).toContain('মনে রাখো');
     expect(first[1]?.mnemonic).toBeNull();
+    // Both glosses and the example's Bangla, each only when authored (P158).
+    expect(first[0]).toMatchObject({
+      glossBn: `w1-${suffix}-bn`,
+      glossBn2: 'দ্বিতীয়',
+      example: `Example with w1-${suffix}.`,
+      exampleBn: 'উদাহরণ।',
+    });
+    expect(first[1]).toMatchObject({ glossBn2: null, exampleBn: null });
 
     const last = first[1];
     if (last === undefined) throw new Error('missing second row');

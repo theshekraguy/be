@@ -121,8 +121,10 @@ export class PlacementService {
       throw new ValidationError([{ path: 'itemId', code: 'out_of_order' }]);
     }
 
+    // A tapped gap answers with a chip id; its text is what the key holds (as in a lesson).
+    const chips = (item.payload as { chips?: { id: string; text: string }[] } | null)?.chips;
     const graded = gradeAnswer(
-      { type: item.type },
+      { type: item.type, ...(chips !== undefined ? { chips } : {}) },
       req.answer as GradableAnswer,
       ExerciseAnswerKey.parse(item.answerKey),
     );

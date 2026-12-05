@@ -3,14 +3,15 @@
  * reads the add field, decides whether a capture was saved or queued for the outbox,
  * which words of a pasted sentence to offer, and what each row's chip says.
  */
-import { classifyCaptureInput, type CaptureInput } from '@boro/learning-engine';
+import { classifyCaptureInput, normaliseCapture, type CaptureInput } from '@boro/learning-engine';
 import type { BnKey } from '@boro/i18n';
 import {
   MY_WORD_LIMITS,
+  MyWordListResponse,
+  SyncWordCapturePayload,
   type CaptureMyWordRequest,
   type CaptureMyWordResponse,
   type MyWord,
-  type MyWordListResponse,
   type MyWordLookupToken,
   type MyWordSource,
 } from '@boro/schemas';
@@ -23,6 +24,10 @@ export const MY_WORDS_DECK_KEY = ['my-words', 'deck'] as const;
  * Its own key, so refreshing it never restarts a deck session in progress.
  */
 export const MY_WORDS_DECK_SUMMARY_KEY = ['my-words', 'deck-summary'] as const;
+/** What this device holds of My Words: the last list and the captures still queued. */
+export const MY_WORDS_DEVICE_KEY = ['my-words', 'device'] as const;
+/** The `read_cache` row that holds the list's last first page (P147). */
+export const MY_WORDS_READ_CACHE_KEY = 'my-words:first-page';
 
 /** What the add field holds: one word, a sentence to pick from, or nothing usable. */
 export function readCaptureInput(raw: string): CaptureInput {
@@ -154,4 +159,65 @@ export function myWordRows(pages: readonly MyWordListResponse[]): MyWord[] {
 /** True when the learner has at least one word of ours to practise. */
 export function canStudy(rows: readonly MyWord[]): boolean {
   return rows.some((r) => r.state === 'ready');
+}
+
+/** The parts of a queued outbox row these helpers read. */
+export interface QueuedCaptureRow {
+  readonly operation: string;
+  readonly payload: string;
+  readonly clientTs: string;
+}
+
+/**
+ * Captures made offline and still in the outbox, as rows the list can show (I2). The
+ * server has not matched them yet, so each is `pending`, under the device's own id —
+ * the id the server will keep, so the synced row replaces it rather than doubling it.
+ * Newest first, like the list.
+ */
+export function queuedCaptures(rows: readonly QueuedCaptureRow[]): MyWord[] {
+  const out: MyWord[] = [];
+  for (const row of rows) {
+    if (row.operation !== 'word.capture') continue;
+    const parsed = SyncWordCapturePayload.safeParse(parseJson(row.payload));
+    if (!parsed.success) continue;
+    const { captureId, body } = parsed.data;
+    out.push({
+      id: captureId,
+      text: normaliseCapture(body.text) ?? body.text,
+      source: body.source,
+      state: 'pending',
+      capturedAt: row.clientTs,
+      word: null,
+    });
+  }
+  return out.reverse();
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** Queued captures on top of the list, each capture once (a synced one is already in it). */
+export function withQueuedCaptures(rows: readonly MyWord[], queued: readonly MyWord[]): MyWord[] {
+  const listed = new Set(rows.map((r) => r.id));
+  return [...queued.filter((q) => !listed.has(q.id)), ...rows];
+}
+
+/**
+ * The list's last first page from this device's copy, or null: a copy that is not the
+ * current learner's, or that this version cannot read, is no copy at all. With no
+ * learner known (a cold start with the radio off) nothing is shown: a copy is never
+ * shown to someone it may not belong to.
+ */
+export function myWordsCopyFor(
+  copy: { readonly userId: string; readonly value: unknown } | null,
+  userId: string | null,
+): MyWord[] | null {
+  if (copy === null || userId === null || copy.userId !== userId) return null;
+  const parsed = MyWordListResponse.safeParse(copy.value);
+  return parsed.success ? parsed.data.data : null;
 }

@@ -31,6 +31,7 @@ import {
   heatMapRows,
   progressQueryKey,
   radarAxes,
+  radarCaption,
   reportQueryKey,
   reportTotals,
   resolveDailyGoalXp,
@@ -217,6 +218,9 @@ function Loaded({
           {t('report.skills')}
         </Text>
         <SkillRadar axes={axes} />
+        <Text token="body-s" color="text/secondary" testID="report-radar-caption">
+          {radarCaption(axes, copy)}
+        </Text>
         {focus !== null ? <Text token="body-m">{focus}</Text> : null}
       </Stack>
     </Stack>

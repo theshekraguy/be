@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@boro/i18n';
-import type { VocabDeckItem } from '@boro/schemas';
+import type { VocabDeckItem, VocabPackWord } from '@boro/schemas';
 import {
   EMPTY_TALLY,
   deckEmptyKey,
@@ -9,6 +9,8 @@ import {
   deckNextReview,
   deckProgress,
   firstStep,
+  newWordCard,
+  myWordsPractise,
   nextTally,
   playableDeck,
   vocabDeckQueryKey,
@@ -162,5 +164,107 @@ describe('deckHasWork', () => {
     expect(deckHasWork({ items: [] })).toBe(false);
     expect(deckHasWork({ items: [fresh()] })).toBe(true);
     expect(deckHasWork({ items: [review()] })).toBe(true);
+  });
+});
+
+describe('a new word’s first card (P158)', () => {
+  const word = (over: Partial<VocabPackWord> = {}): VocabPackWord => ({
+    wordId: UUID_A,
+    lemma: 'reluctant',
+    pos: ['adj'],
+    cefr: 'B2',
+    ipaGb: null,
+    senseId: UUID_B,
+    definitionEn: 'Not wanting to do something.',
+    glossBn: 'অনিচ্ছুক',
+    glossBn2: 'রাজি নয়',
+    example: 'She was reluctant to speak in English.',
+    exampleBn: 'সে ইংরেজিতে কথা বলতে অনিচ্ছুক ছিল।',
+    mnemonic: { body: 'রি-লাক্ট্যান্ট → রিল্যাক্স করতে চায়।', technique: 'sound_alike' },
+    status: 'new',
+    ...over,
+  });
+
+  it('leads with the Bangla meanings, then the mnemonic and the example in both languages', () => {
+    expect(newWordCard(word())).toEqual({
+      glosses: ['অনিচ্ছুক', 'রাজি নয়'],
+      mnemonic: 'রি-লাক্ট্যান্ট → রিল্যাক্স করতে চায়।',
+      example: {
+        en: 'She was reluctant to speak in English.',
+        bn: 'সে ইংরেজিতে কথা বলতে অনিচ্ছুক ছিল।',
+      },
+      definition: { text: 'Not wanting to do something.', leads: false },
+    });
+  });
+
+  it('shows a gloss once, and skips what is not authored', () => {
+    const card = newWordCard(
+      word({ glossBn2: 'অনিচ্ছুক', mnemonic: null, exampleBn: undefined, example: ' ' }),
+    );
+    expect(card.glosses).toEqual(['অনিচ্ছুক']);
+    expect(card.mnemonic).toBeNull();
+    expect(card.example).toBeNull();
+    // An older server sends neither the second gloss nor the example's Bangla.
+    const older = newWordCard(word({ glossBn2: undefined, exampleBn: undefined }));
+    expect(older.glosses).toEqual(['অনিচ্ছুক']);
+    expect(older.example).toEqual({ en: 'She was reluctant to speak in English.', bn: null });
+  });
+
+  it('lets the English definition lead only when no Bangla gloss is authored', () => {
+    const card = newWordCard(word({ glossBn: null, glossBn2: null }));
+    expect(card.glosses).toEqual([]);
+    expect(card.definition).toEqual({ text: 'Not wanting to do something.', leads: true });
+  });
+});
+
+// T-046 phone pass, 2026-12-05: a brand-new word in our list, after a lesson had spent
+// the day's new-word allowance, gave no Practise and no reason — or "already learning
+// these words", which was untrue for the word just added.
+describe('myWordsPractise', () => {
+  const now = new Date(2026, 11, 5, 10, 0);
+  const later = new Date(2026, 11, 5, 18, 0).toISOString();
+  const deck = (patch: Partial<Parameters<typeof myWordsPractise>[1] & object>) => ({
+    items: [],
+    newAvailable: 0,
+    newCardsAllowedToday: 5,
+    nextDueAt: null,
+    ...patch,
+  });
+
+  it('offers Practise when the deck can play something, and while it has not answered', () => {
+    expect(myWordsPractise(true, deck({ items: [fresh()], newAvailable: 1 }), now)).toEqual({
+      kind: 'practise',
+    });
+    expect(myWordsPractise(true, undefined, now)).toEqual({ kind: 'practise' });
+  });
+
+  it('says the new word waits for tomorrow when the allowance is spent, not that it is scheduled', () => {
+    expect(
+      myWordsPractise(
+        true,
+        deck({ newAvailable: 1, newCardsAllowedToday: 0, nextDueAt: later }),
+        now,
+      ),
+    ).toEqual({ kind: 'why', key: 'vocab.deck.limitReached', next: null });
+  });
+
+  it('says when the next review is when every word is already scheduled (P130)', () => {
+    expect(myWordsPractise(true, deck({ nextDueAt: later }), now)).toEqual({
+      kind: 'why',
+      key: 'vocab.deck.scheduled',
+      next: { kind: 'today' },
+    });
+  });
+
+  it('says there is nothing to practise for words with no item to ask', () => {
+    expect(myWordsPractise(true, deck({}), now)).toEqual({
+      kind: 'why',
+      key: 'myWords.deck.empty',
+      next: null,
+    });
+  });
+
+  it('shows nothing until one of the words is ours', () => {
+    expect(myWordsPractise(false, deck({ items: [fresh()] }), now)).toEqual({ kind: 'none' });
   });
 });

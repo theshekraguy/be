@@ -13,6 +13,7 @@ export const migrations = {
       { idx: 0, when: 1764770400000, tag: '0000_offline_packs', breakpoints: true },
       { idx: 1, when: 1764856800000, tag: '0001_outbox', breakpoints: true },
       { idx: 2, when: 1764943200000, tag: '0002_notebook', breakpoints: true },
+      { idx: 3, when: 1765029600000, tag: '0003_read_cache', breakpoints: true },
     ],
   },
   migrations: {
@@ -60,6 +61,11 @@ CREATE TABLE \`notebook_folders\` (
   \`name\` text NOT NULL,
   \`ordinal\` integer DEFAULT 0 NOT NULL,
   \`created_at\` integer NOT NULL
+);`,
+    m0003: `CREATE TABLE \`read_cache\` (
+  \`key\` text PRIMARY KEY NOT NULL,
+  \`body\` text NOT NULL,
+  \`saved_at\` integer NOT NULL
 );`,
   },
 };

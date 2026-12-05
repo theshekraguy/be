@@ -1,7 +1,7 @@
 /**
  * The on-device database — ring 3 (`20 §5`: expo-sqlite for offline packs, the SRS
- * cache, the outbox and notes). Packs (T-031b), the outbox (T-032d) and the Notebook
- * (T-047b) so far.
+ * cache, the outbox and notes). Packs (T-031b), the outbox (T-032d), the Notebook
+ * (T-047b) and the last copy of a read the app must open offline (My Words) so far.
  *
  * Every change here needs a matching entry in `migrations.ts`: a phone that already
  * has the database only ever runs the migrations it has not seen.
@@ -86,4 +86,17 @@ export const notebookFolders = sqliteTable('notebook_folders', {
   ordinal: integer('ordinal').notNull().default(0),
   /** Epoch ms; folders sort by `ordinal`, then age, as the server's list does. */
   createdAt: integer('created_at').notNull(),
+});
+
+/**
+ * The last answer to a read that must open with the radio off (I2): one row per read,
+ * replaced on every successful fetch. My Words' first page so far (P147). Nothing here
+ * is sent anywhere; the server's next answer replaces it.
+ */
+export const readCache = sqliteTable('read_cache', {
+  key: text('key').primaryKey(),
+  /** The response as JSON, with the learner it belongs to (see `readCache.ts`). */
+  body: text('body').notNull(),
+  /** Epoch milliseconds. */
+  savedAt: integer('saved_at').notNull(),
 });

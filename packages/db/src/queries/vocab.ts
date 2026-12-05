@@ -2,8 +2,9 @@
  * Vocabulary packs, read side — ring 3. `GET /v1/vocab/packs` and
  * `GET /v1/vocab/packs/{slug}/words` (AQ29, `03 LB-3`).
  *
- * Batched: pack page words + senses in one query, one translations read, one
- * mnemonics read, one cards read. Never N+1 (`06 §2` agent note).
+ * Batched: pack page words + senses in one query, one glosses read, one examples
+ * read, one mnemonics read, one read for the examples' Bangla, one cards read. Never
+ * N+1 (`06 §2` agent note).
  */
 import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { VOCAB_PACK_TYPE_ORDER, type VocabPackType } from '@boro/schemas';
@@ -23,6 +24,10 @@ import { translations } from '../schema/translations.js';
 const PACK_TITLE_LOCALES = CONTENT_LOCALES;
 const GLOSS_LOCALE = CONTENT_LOCALE.bn;
 const MNEMONIC_LOCALE = CONTENT_LOCALE.bn;
+/** `translations.field` values (`06 §2`; `gloss_2` is P138's second gloss). */
+const SENSE_GLOSS = 'gloss';
+const SENSE_GLOSS_2 = 'gloss_2';
+const EXAMPLE_TEXT = 'text';
 
 const TYPE_RANK = new Map(VOCAB_PACK_TYPE_ORDER.map((t, i) => [t, i]));
 
@@ -52,7 +57,11 @@ export interface VocabPackWordRow {
   readonly senseId: string;
   readonly definitionEn: string;
   readonly glossBn: string | null;
+  /** The sense's second Bangla gloss (`gloss_2`, P138), when authored. */
+  readonly glossBn2: string | null;
   readonly example: string | null;
+  /** That example's Bangla translation (`translations('word_example', …, 'text')`). */
+  readonly exampleBn: string | null;
   readonly mnemonic: { readonly body: string; readonly technique: string } | null;
   readonly senseIds: readonly string[];
 }
@@ -308,7 +317,10 @@ export async function listLiveWordContent(
   return hydrateWords(db, rows);
 }
 
-/** The first-sense content for a page of words: one senses read, then three batched reads. */
+/**
+ * The first-sense content for a page of words: one senses read, then three batched
+ * reads (glosses, examples, mnemonics), then one for the first examples' Bangla.
+ */
 async function hydrateWords(
   db: Database,
   page: readonly {
@@ -342,7 +354,9 @@ async function hydrateWords(
 
   const firstSenseIds = [...firstSense.values()].map((s) => s.id);
   const glossBySense = new Map<string, string>();
-  const exampleBySense = new Map<string, string>();
+  const gloss2BySense = new Map<string, string>();
+  const exampleBySense = new Map<string, { id: string; textEn: string }>();
+  const exampleBnById = new Map<string, string>();
   const mnemonicBySense = new Map<string, { body: string; technique: string }>();
 
   if (firstSenseIds.length > 0) {
@@ -350,6 +364,7 @@ async function hydrateWords(
       db
         .select({
           senseId: translations.entityId,
+          field: translations.field,
           value: translations.value,
         })
         .from(translations)
@@ -358,12 +373,13 @@ async function hydrateWords(
             eq(translations.entityType, 'word_sense'),
             inArray(translations.entityId, firstSenseIds),
             eq(translations.locale, GLOSS_LOCALE),
-            eq(translations.field, 'gloss'),
+            inArray(translations.field, [SENSE_GLOSS, SENSE_GLOSS_2]),
             eq(translations.status, 'live'),
           ),
         ),
       db
         .select({
+          id: wordExamples.id,
           senseId: wordExamples.senseId,
           textEn: wordExamples.textEn,
           ordinal: wordExamples.ordinal,
@@ -387,12 +403,33 @@ async function hydrateWords(
         ),
     ]);
 
-    for (const g of glossRows) glossBySense.set(g.senseId, g.value);
+    for (const g of glossRows) {
+      (g.field === SENSE_GLOSS_2 ? gloss2BySense : glossBySense).set(g.senseId, g.value);
+    }
     for (const e of exampleRows) {
-      if (!exampleBySense.has(e.senseId)) exampleBySense.set(e.senseId, e.textEn);
+      if (!exampleBySense.has(e.senseId)) {
+        exampleBySense.set(e.senseId, { id: e.id, textEn: e.textEn });
+      }
     }
     for (const m of mnemonicRows) {
       mnemonicBySense.set(m.senseId, { body: m.body, technique: m.technique });
+    }
+
+    const firstExampleIds = [...exampleBySense.values()].map((e) => e.id);
+    if (firstExampleIds.length > 0) {
+      const exampleBnRows = await db
+        .select({ exampleId: translations.entityId, value: translations.value })
+        .from(translations)
+        .where(
+          and(
+            eq(translations.entityType, 'word_example'),
+            inArray(translations.entityId, firstExampleIds),
+            eq(translations.locale, GLOSS_LOCALE),
+            eq(translations.field, EXAMPLE_TEXT),
+            eq(translations.status, 'live'),
+          ),
+        );
+      for (const r of exampleBnRows) exampleBnById.set(r.exampleId, r.value);
     }
   }
 
@@ -400,6 +437,7 @@ async function hydrateWords(
   for (const w of page) {
     const sense = firstSense.get(w.wordId);
     if (sense === undefined) continue;
+    const example = exampleBySense.get(sense.id);
     out.set(w.wordId, {
       wordId: w.wordId,
       lemma: w.lemma,
@@ -409,7 +447,9 @@ async function hydrateWords(
       senseId: sense.id,
       definitionEn: sense.definitionEn,
       glossBn: glossBySense.get(sense.id) ?? null,
-      example: exampleBySense.get(sense.id) ?? null,
+      glossBn2: gloss2BySense.get(sense.id) ?? null,
+      example: example?.textEn ?? null,
+      exampleBn: example === undefined ? null : (exampleBnById.get(example.id) ?? null),
       mnemonic: mnemonicBySense.get(sense.id) ?? null,
       senseIds: senseIdsByWord.get(w.wordId) ?? [sense.id],
     });
