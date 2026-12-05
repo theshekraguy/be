@@ -18,6 +18,11 @@ import {
   docFromEditor,
   editorFromDoc,
   emptyEditor,
+  fieldShowsEdit,
+  pendingCaret,
+  settleCaret,
+  CARET_REASSERTS,
+  type PendingCaret,
   inList,
   runsOf,
   toggleBullet,
@@ -280,5 +285,161 @@ describe('the toolbar', () => {
       { text: 'c', marks: ['italic'] },
     ]);
     expect(runsOf(emptyEditor())).toEqual([]);
+  });
+});
+
+// ── the field and the model (founder's phone pass, 2026-12-05, P156) ────────────
+
+/** The learner's own edit: `next` as the field reports it, with the caret before it. */
+function edit(state: EditorState, next: string, caret = state.text.length) {
+  const update = applyTextChange(state, next, caret);
+  return { update, echo: !fieldShowsEdit(state, next, update) };
+}
+
+/** Every range moved by the edit, and none on what it put in. */
+function shiftedMarks(
+  before: EditorState,
+  from: number,
+  to: number,
+  insertLength: number,
+): Record<NoteMarkType, { start: number; end: number }[]> {
+  const delta = insertLength - (to - from);
+  const out = {} as Record<NoteMarkType, { start: number; end: number }[]>;
+  for (const type of NOTE_MARK_TYPES) {
+    out[type] = before.marks[type].map((r) =>
+      r.start >= to ? { start: r.start + delta, end: r.end + delta } : r,
+    );
+  }
+  return out;
+}
+
+// Bangla with conjuncts, one UTF-16 unit per code point, as the field reports them.
+const BIGGAN = 'বিজ্ঞান'; // ব ি জ ্ ঞ া ন
+const KSHAMA = 'ক্ষমা'; // ক ্ ষ ম া
+
+describe('what is sent back to the field', () => {
+  it('does not echo typing into a plain list, Bangla conjuncts included', () => {
+    let s = toggleBullet(typeAll(emptyEditor(), 'one'), { start: 0, end: 0 }).state;
+    s = applyTextChange(s, `${s.text}\n`, s.text.length).state;
+    for (const ch of BIGGAN) {
+      const { update, echo } = edit(s, s.text + ch);
+      expect(echo).toBe(false);
+      expect(update.state.text).toBe(s.text + ch);
+      s = update.state;
+    }
+    expect(s.text).toBe(`${BULLET}one\n${BULLET}${BIGGAN}`);
+    expect(docFromEditor(s)).toEqual(doc(ul([t('one')], [t(BIGGAN)])));
+  });
+
+  it('does not echo a keyboard rewriting a whole Bangla word', () => {
+    const s = editorFromDoc(doc(ul([t('one')], [t('ক্ষ')])));
+    // A phonetic keyboard replaces its composing word: "ক্ষ" → "ক্ষমা".
+    const next = s.text.replace(/ক্ষ$/u, KSHAMA);
+    const { update, echo } = edit(s, next);
+    expect(echo).toBe(false);
+    expect(update.state.text).toBe(next);
+    expect(docFromEditor(update.state)).toEqual(doc(ul([t('one')], [t(KSHAMA)])));
+  });
+
+  it('does not echo typing on a plain line while another line is bold', () => {
+    const s = editorFromDoc(doc(p(t('head', 'bold')), ul([t('item')])));
+    expect(edit(s, `${s.text}s`).echo).toBe(false);
+    // Deleting a letter of the plain item, too.
+    expect(edit(s, s.text.slice(0, -1)).echo).toBe(false);
+  });
+
+  it('sends the runs when the field cannot already show the model', () => {
+    const plain = editorFromDoc(doc(ul([t('a')])));
+    // Into an empty field: no run exists yet to carry the text's style.
+    expect(edit(emptyEditor(), 'a', 0).echo).toBe(true);
+    // Deleting everything.
+    expect(edit(plain, '', 1).echo).toBe(true);
+    // A list rule: Enter in an item adds a bullet the field does not have.
+    expect(edit(plain, `${plain.text}\n`).echo).toBe(true);
+    // Typing on a line with a mark, or right after a marked line break.
+    const bold = editorFromDoc(doc(p(t('a'), t('b', 'bold')), p(t('c'))));
+    expect(edit(bold, 'aXb\nc', 1).echo).toBe(true);
+    const markedBreak = toggleMark(editorFromDoc(doc(p(t('ab')), p(t('c')))), 'bold', {
+      start: 0,
+      end: 3,
+    });
+    expect(edit(markedBreak, 'ab\nXc', 3).echo).toBe(true);
+    // Typing with a mark switched on at the caret.
+    const stored = toggleMark(plain, 'bold', { start: 3, end: 3 });
+    expect(edit(stored, `${stored.text}x`).echo).toBe(true);
+    // Pasting across lines into a note that has a mark.
+    expect(edit(bold, 'ab\nc\nd').echo).toBe(true);
+  });
+
+  it('trusts the field only for an edit inside unmarked text (property)', () => {
+    fc.assert(
+      fc.property(docArb, editArb, (d, op) => {
+        const state = editorFromDoc(d);
+        const len = state.text.length + 1;
+        const a = Math.min(op.a % len, op.b % len);
+        const b = Math.max(op.a % len, op.b % len);
+        const next = state.text.slice(0, a) + op.insert + state.text.slice(b);
+        const update = applyTextChange(state, next, a);
+        if (!fieldShowsEdit(state, next, update)) return;
+        expect(update.selection).toBeNull();
+        expect(update.state.text).toBe(next);
+        const { from, to, insert } = diffTexts(state.text, next);
+        expect(update.state.marks).toEqual(shiftedMarks(state, from, to, insert.length));
+      }),
+    );
+  });
+});
+
+describe('the caret a rule asks for', () => {
+  it('holds a Bangla list item’s new bullet against the two moves Android makes', () => {
+    const s = editorFromDoc(doc(ul([t(BIGGAN)], [t(KSHAMA)])));
+    // Enter at the end of the first item, which is not the end of the text.
+    const caret = BULLET.length + BIGGAN.length;
+    const next = `${s.text.slice(0, caret)}\n${s.text.slice(caret)}`;
+    const out = applyTextChange(s, next, caret);
+    const want = { start: caret + 1 + BULLET.length, end: caret + 1 + BULLET.length };
+    expect(out.selection).toEqual(want);
+    expect(out.state.text.slice(want.start)).toBe(`\n${BULLET}${KSHAMA}`);
+
+    let pending: PendingCaret | null = pendingCaret(want);
+    // 1. The command ran before the new text: clamped to where the field already was.
+    let step = settleCaret(pending, { start: caret + 1, end: caret + 1 });
+    expect(step.reassert).toEqual(want);
+    pending = step.pending;
+    // 2. The whole-text replace scaled it: floor(c × new / old) — one short.
+    const scaled = Math.floor(((caret + 1) * out.state.text.length) / next.length);
+    expect(scaled).toBe(want.start - 1);
+    step = settleCaret(pending, { start: scaled, end: scaled });
+    expect(step.reassert).toEqual(want);
+    pending = step.pending;
+    // 3. It lands.
+    step = settleCaret(pending, want);
+    expect(step).toEqual({ pending: null, reassert: null });
+  });
+
+  it('gives the caret back to the learner after the allowed reasserts', () => {
+    let pending: PendingCaret | null = pendingCaret({ start: 4, end: 4 });
+    for (let i = 0; i < CARET_REASSERTS; i++) {
+      const step = settleCaret(pending, { start: 0, end: 0 });
+      expect(step.reassert).toEqual({ start: 4, end: 4 });
+      pending = step.pending;
+    }
+    expect(settleCaret(pending, { start: 0, end: 0 })).toEqual({ pending: null, reassert: null });
+    expect(settleCaret(null, { start: 1, end: 1 })).toEqual({ pending: null, reassert: null });
+  });
+
+  it('puts the caret at the very end after a list rule on the last item', () => {
+    let s = toggleBullet(typeAll(emptyEditor(), KSHAMA), { start: 0, end: 0 }).state;
+    const enter = applyTextChange(s, `${s.text}\n`, s.text.length);
+    expect(enter.selection).toEqual({
+      start: enter.state.text.length,
+      end: enter.state.text.length,
+    });
+    s = enter.state;
+    // Backspace over the new bullet's space ends the list and puts the caret where
+    // the bullet was: the end of the text, after the last letter.
+    const back = applyTextChange(s, s.text.slice(0, -1), s.text.length - 1);
+    expect(back.state.text).toBe(`${BULLET}${KSHAMA}\n`);
+    expect(back.selection).toEqual({ start: back.state.text.length, end: back.state.text.length });
   });
 });

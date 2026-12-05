@@ -23,12 +23,13 @@ import {
 import { analytics } from '../../src/analytics/analytics';
 import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
 import { Field } from '../../src/notebook/Field';
-import { FormatToolbar, RichTextInput } from '../../src/notebook/RichTextInput';
+import { FormatToolbar, RichTextInput, type ShownRuns } from '../../src/notebook/RichTextInput';
 import {
   activeMarks,
   applyTextChange,
   docFromEditor,
   editorFromDoc,
+  fieldShowsEdit,
   inList,
   toggleBullet,
   toggleMark,
@@ -154,9 +155,11 @@ function NoteEditor({
 
   const [title, setTitle] = useState(seed.draft.title);
   const [editor, setEditor] = useState<EditorState>(() => editorFromDoc(seed.draft.doc));
+  // What the field was last sent; it lags `editor` while typing needs no echo (P156).
+  const [shown, setShown] = useState<ShownRuns>(() => ({ state: editor, edition: 0 }));
   const [folderId, setFolderId] = useState<string | null>(seed.draft.folderId);
   const [selection, setSelection] = useState<Selection>({ start: 0, end: 0 });
-  const [forced, setForced] = useState<Selection | null>(null);
+  const [caretRequest, setCaretRequest] = useState<Selection | null>(null);
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [picking, setPicking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -218,31 +221,47 @@ function NoteEditor({
   // Leaving the note saves what the timer had not.
   useEffect(() => () => void save(), [save]);
 
-  const onChangeText = useCallback((next: string) => {
-    const update = applyTextChange(latest.current.editor, next, selectionRef.current.start);
-    latest.current = { ...latest.current, editor: update.state };
-    setEditor(update.state);
-    if (update.selection !== null) setForced(update.selection);
+  /** Sends `next` to the field as runs. */
+  const show = useCallback((next: EditorState) => {
+    setShown((previous) => ({ state: next, edition: previous.edition + 1 }));
   }, []);
+
+  const onChangeText = useCallback(
+    (next: string) => {
+      const before = latest.current.editor;
+      const update = applyTextChange(before, next, selectionRef.current.start);
+      latest.current = { ...latest.current, editor: update.state };
+      setEditor(update.state);
+      if (!fieldShowsEdit(before, next, update)) show(update.state);
+      if (update.selection !== null) setCaretRequest(update.selection);
+    },
+    [show],
+  );
 
   const onSelectionChange = useCallback((next: Selection) => {
     selectionRef.current = next;
     setSelection(next);
-    // The input has taken the caret a rule set; stop holding it there.
-    setForced(null);
   }, []);
 
-  const onMark = useCallback((mark: NoteMarkType) => {
-    const next = toggleMark(latest.current.editor, mark, selectionRef.current);
-    setEditor(next);
-    if (selectionRef.current.start !== selectionRef.current.end) setForced(selectionRef.current);
-  }, []);
+  // A mark changes no text, so the field keeps its selection through the send.
+  const onMark = useCallback(
+    (mark: NoteMarkType) => {
+      const before = latest.current.editor;
+      const next = toggleMark(before, mark, selectionRef.current);
+      latest.current = { ...latest.current, editor: next };
+      setEditor(next);
+      if (next.marks !== before.marks) show(next);
+    },
+    [show],
+  );
 
   const onBullet = useCallback(() => {
     const update = toggleBullet(latest.current.editor, selectionRef.current);
+    latest.current = { ...latest.current, editor: update.state };
     setEditor(update.state);
-    setForced(update.selection);
-  }, []);
+    show(update.state);
+    setCaretRequest(update.selection);
+  }, [show]);
 
   const onDelete = useCallback(async () => {
     deleted.current = true;
@@ -291,9 +310,10 @@ function NoteEditor({
           )}
           <RichTextInput
             state={editor}
+            shown={shown}
             onChangeText={onChangeText}
             onSelectionChange={onSelectionChange}
-            forcedSelection={forced}
+            caretRequest={caretRequest}
             editable={seed.bodyEditable}
             placeholder={t('notebook.bodyPlaceholder')}
             accessibilityLabel={t('notebook.bodyLabel')}
