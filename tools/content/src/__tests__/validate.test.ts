@@ -269,6 +269,14 @@ describe('rule details', () => {
     ]);
   });
 
+  it('flags Bangla text that holds letters from another script', () => {
+    const input = withWord(clean(), 'money', (w) => firstSense(w, { glossBn: ['টাকা', 'படিয়া'] }));
+    const { report } = validateContent(input);
+    expect(report.rules['bangla-nfc'].sample).toEqual([
+      { subject: 'money#s1', detail: 'g2:foreign-script' },
+    ]);
+  });
+
   it('Bangla prose: দাড়ি, ? or ! ends it, a period or nothing does not', () => {
     expect(endsLikeBanglaProse('আমি যাই।')).toBe(true);
     expect(endsLikeBanglaProse('কোথায়?”')).toBe(true);

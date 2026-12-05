@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SelectedWord } from './schema.js';
+import { hasForeignScript } from './script.js';
 
 /**
  * Stage 4 (`21 §6`): AI enrichment. The only place AI touches content, and nothing it
@@ -157,6 +158,22 @@ export const enrichedSenseSchema = z
     if (!m.needed && (m.technique !== 'direct_map' || m.candidates.length !== 1)) {
       ctx.addIssue({ code: 'custom', path: ['mnemonic'], message: 'direct_map needs 1 tip' });
     }
+    const bangla: [(string | number)[], string][] = [
+      ...sense.glossBn.map((t, i): [(string | number)[], string] => [['glossBn', i], t]),
+      ...sense.examples.map((e, i): [(string | number)[], string] => [['examples', i, 'bn'], e.bn]),
+      ...m.candidates.map((t, i): [(string | number)[], string] => [
+        ['mnemonic', 'candidates', i],
+        t,
+      ]),
+      ...(sense.bdErrorNote === null
+        ? []
+        : [[['bdErrorNote'], sense.bdErrorNote] as [(string | number)[], string]]),
+    ];
+    for (const [path, text] of bangla) {
+      if (hasForeignScript(text)) {
+        ctx.addIssue({ code: 'custom', path, message: 'letters from another script' });
+      }
+    }
   });
 
 export const enrichmentSchema = z.object({
@@ -227,6 +244,13 @@ export const STOP_REASONS = [
   'vendor-refused',
 ] as const;
 export type StopReason = (typeof STOP_REASONS)[number];
+
+/**
+ * A failed call whose message is safe to record in `failed.jsonl`: the adapter builds it
+ * from the HTTP status and the vendor's error code, with the token redacted. Recording
+ * only the error name left the 2026-12-05 pilot's failures undiagnosable.
+ */
+export class ReportableCallError extends Error {}
 
 export class EnrichStop extends Error {
   override readonly name = 'EnrichStop';
@@ -325,7 +349,18 @@ export async function enrichWord(
       if (err instanceof EnrichStop) {
         return { stopped: { lemma: word.lemma, reason: err.reason, detail: err.detail } };
       }
-      last = { reason: 'call-failed', issues: [err instanceof Error ? err.name : 'unknown'] };
+      // Only a ReportableCallError's message is kept: it is the adapter's own short,
+      // redacted reason. Any other error may carry a URL, so it is named only.
+      last = {
+        reason: 'call-failed',
+        issues: [
+          err instanceof ReportableCallError
+            ? `${err.name}: ${err.message}`
+            : err instanceof Error
+              ? err.name
+              : 'unknown',
+        ],
+      };
       continue;
     }
     const parsed = parseEnrichment(completion.text, word.lemma);

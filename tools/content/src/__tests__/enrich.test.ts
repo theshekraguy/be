@@ -8,6 +8,7 @@ import {
   enrichedRowSchema,
   parseFamilyEntry,
   EnrichStop,
+  ReportableCallError,
   enrichWord,
   limitRequests,
   parseEnrichment,
@@ -126,6 +127,29 @@ describe('parseEnrichment', () => {
     expect(parseEnrichment(JSON.stringify({ senses: [three], wordFamily: [] })).ok).toBe(true);
   });
 
+  it('rejects Bangla text holding letters from another script (the pilot Tamil gloss)', () => {
+    const tamil = { ...SENSE, glossBn: ['নৌকা', 'படিয়া'] };
+    expect(parseEnrichment(JSON.stringify({ senses: [tamil], wordFamily: [] }))).toMatchObject({
+      ok: false,
+      reason: 'schema',
+      issues: ['senses.0.glossBn.1: letters from another script'],
+    });
+    const hindi = { ...SENSE, examples: [SENSE.examples[0], { en: 'x', bn: 'দাম कत?' }] };
+    expect(parseEnrichment(JSON.stringify({ senses: [hindi], wordFamily: [] })).ok).toBe(false);
+  });
+
+  it('allows English words and IPA marks inside Bangla text', () => {
+    const tip = {
+      ...SENSE,
+      mnemonic: {
+        needed: false,
+        technique: 'direct_map',
+        candidates: ["নার্স — /ˈnɜːrs/, 'নার্স' (nurse)।"],
+      },
+    };
+    expect(parseEnrichment(JSON.stringify({ senses: [tip], wordFamily: [] })).ok).toBe(true);
+  });
+
   it('requires exactly two examples', () => {
     const one = { ...SENSE, examples: [SENSE.examples[0]] };
     expect(parseEnrichment(JSON.stringify({ senses: [one], wordFamily: [] })).ok).toBe(false);
@@ -207,6 +231,16 @@ describe('enrichWord', () => {
     const complete = vi.fn<CompleteFn>().mockRejectedValue(new TypeError('secret url'));
     const r = await enrichWord(word('price'), complete, nowIso);
     expect(r).toMatchObject({ failed: { reason: 'call-failed', issues: ['TypeError'] } });
+  });
+
+  it("records a reportable call failure's reason, so a failed run can be diagnosed", async () => {
+    const complete = vi
+      .fn<CompleteFn>()
+      .mockRejectedValue(new ReportableCallError('HTTP 400 5006 bad input'));
+    const r = await enrichWord(word('price'), complete, nowIso);
+    expect(r).toMatchObject({
+      failed: { reason: 'call-failed', issues: ['Error: HTTP 400 5006 bad input'] },
+    });
   });
 });
 

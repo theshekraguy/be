@@ -2,6 +2,7 @@ import { Cefr } from '@boro/schemas';
 import { EXAMPLE_MAX_WORDS, MNEMONIC_MAX_CHARS, VALIDATE_SAMPLE_LIMIT } from './constants.js';
 import { noAudio, type AudioLookup, type GeneratedExercise } from './generate.js';
 import { lemmaPattern } from './patterns.js';
+import { hasForeignScript } from './script.js';
 import { allGlosses, glossKey, type WordRecord } from './word.js';
 
 /**
@@ -379,12 +380,13 @@ export const CONTENT_RULES: readonly ContentRule[] = [
   },
   {
     id: 'bangla-nfc',
-    text: 'Bangla text is NFC-normalised and contains no stray ZWNJ/ZWJ',
+    text: 'Bangla text is NFC-normalised, contains no stray ZWNJ/ZWJ and no letters from another script',
     check: (input) =>
       perSense(input, 'bangla-nfc', (s) =>
         banglaStrings(s).flatMap(({ at, text }) => [
           ...(text === text.normalize('NFC') ? [] : [`${at}:not-nfc`]),
           ...(hasStrayJoiner(text) ? [`${at}:stray-joiner`] : []),
+          ...(hasForeignScript(text) ? [`${at}:foreign-script`] : []),
         ]),
       ),
   },
