@@ -38,6 +38,7 @@ import type {
 } from '@boro/schemas';
 import { apiConfig } from '../../src/api/config';
 import { usePendingSync } from '../../src/offline/usePendingSync';
+import { useOfflinePath } from '../../src/offline/useOfflinePath';
 import {
   claimChest,
   getForest,
@@ -135,6 +136,8 @@ export default function Home(): React.ReactElement {
     queryFn: () => getPath(apiConfig()),
     retry: 1,
   });
+  // A lesson finished offline opens the next one before the server hears of it (I2).
+  const device = useOfflinePath(path.data);
   const forest = useQuery({
     queryKey: FOREST_QUERY_KEY,
     queryFn: () => getForest(apiConfig()),
@@ -292,8 +295,8 @@ export default function Home(): React.ReactElement {
               <Section slot={progress} skeleton={<HeroSkeleton />}>
                 {(data) => (
                   <HeroCard
-                    nextLessonId={data.nextLessonId}
-                    hero={heroLesson(path.data, data.nextLessonId)}
+                    nextLessonId={device.nextLessonId(data.nextLessonId)}
+                    hero={heroLesson(device.path, device.nextLessonId(data.nextLessonId))}
                   />
                 )}
               </Section>

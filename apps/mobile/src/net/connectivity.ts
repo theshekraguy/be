@@ -17,6 +17,18 @@ export function isNetworkFailure(err: unknown): boolean {
   return err instanceof ApiError && (err.code === 'NETWORK' || err.code === 'TIMEOUT');
 }
 
+/**
+ * Query `meta` for a read of this device's own database (the outbox, a stored copy).
+ * Its success says nothing about the network: counting it as "online" would hide the
+ * offline banner whenever a screen read the outbox with the radio off.
+ */
+export const DEVICE_READ = { deviceRead: true } as const;
+
+/** Whether a finished query went to the server, so its outcome is news about the network. */
+export function reachedNetwork(meta: Readonly<Record<string, unknown>> | undefined): boolean {
+  return meta?.['deviceRead'] !== true;
+}
+
 export function outcomeOf(err: unknown): Outcome {
   return isNetworkFailure(err) ? 'network' : 'other';
 }
