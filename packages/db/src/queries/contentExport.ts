@@ -22,6 +22,8 @@ import { auditLog } from '../schema/ops.js';
 import { translations } from '../schema/translations.js';
 
 const SENSE_GLOSS = { entityType: 'word_sense', field: 'gloss' } as const;
+/** The sense's `bn-BD` texts: the gloss, the second gloss and the BD-error note (DBQ12). */
+const SENSE_FIELDS = ['gloss', 'gloss_2', 'bd_error_note'];
 const EXAMPLE_TEXT = { entityType: 'word_example', field: 'text' } as const;
 const REVIEW_ACTIONS = ['word.approve', 'word.reject'] as const;
 
@@ -46,8 +48,12 @@ export interface ApprovedWordRow {
     readonly ordinal: number;
     readonly pos: string;
     readonly defSimpleEn: string;
-    /** The one `bn-BD` gloss `translations` holds per sense (DBQ12 (d)), or null. */
+    /** The `bn-BD` `gloss`, or null. */
     readonly glossBn: string | null;
+    /** The second gloss, `field = 'gloss_2'` (DBQ12 (d)), or null. */
+    readonly glossBn2: string | null;
+    /** The BD-error note, `field = 'bd_error_note'` (DBQ12 (c)), or null. */
+    readonly bdErrorNote: string | null;
     readonly collocations: string[];
     /** The `live` examples, by ordinal. */
     readonly examples: readonly {
@@ -134,6 +140,7 @@ export async function listApprovedWords(db: Database): Promise<ApprovedWordRow[]
   const texts = await db
     .select({
       entityType: translations.entityType,
+      field: translations.field,
       entityId: translations.entityId,
       value: translations.value,
     })
@@ -146,7 +153,7 @@ export async function listApprovedWords(db: Database): Promise<ApprovedWordRow[]
             ? sql`false`
             : and(
                 eq(translations.entityType, SENSE_GLOSS.entityType),
-                eq(translations.field, SENSE_GLOSS.field),
+                inArray(translations.field, SENSE_FIELDS),
                 inArray(translations.entityId, senseIds),
               ),
           exampleIds.length === 0
@@ -159,7 +166,7 @@ export async function listApprovedWords(db: Database): Promise<ApprovedWordRow[]
         ),
       ),
     );
-  const bn = new Map(texts.map((t) => [`${t.entityType}:${t.entityId}`, t.value]));
+  const bn = new Map(texts.map((t) => [`${t.entityType}:${t.field}:${t.entityId}`, t.value]));
 
   return ws.map((w) => ({
     id: w.id,
@@ -181,13 +188,15 @@ export async function listApprovedWords(db: Database): Promise<ApprovedWordRow[]
         ordinal: s.ordinal,
         pos: s.pos,
         defSimpleEn: s.defSimpleEn,
-        glossBn: bn.get(`${SENSE_GLOSS.entityType}:${s.id}`) ?? null,
+        glossBn: bn.get(`word_sense:gloss:${s.id}`) ?? null,
+        glossBn2: bn.get(`word_sense:gloss_2:${s.id}`) ?? null,
+        bdErrorNote: bn.get(`word_sense:bd_error_note:${s.id}`) ?? null,
         collocations: s.collocations,
         examples: examples
           .filter((e) => e.senseId === s.id)
           .map((e) => ({
             textEn: e.textEn,
-            textBn: bn.get(`${EXAMPLE_TEXT.entityType}:${e.id}`) ?? null,
+            textBn: bn.get(`${EXAMPLE_TEXT.entityType}:${EXAMPLE_TEXT.field}:${e.id}`) ?? null,
           })),
         mnemonics: mnems
           .filter((m) => m.senseId === s.id)

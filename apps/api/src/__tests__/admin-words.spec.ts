@@ -446,6 +446,36 @@ describeDb('admin word editor — 20 §5.3 screen 1, T-071, AQ33', () => {
       expect(await trail(w.wordId, 'word.approve')).toHaveLength(0);
     });
 
+    it('counts the second gloss (DBQ12 (d)): a sense with both is no longer refused for glosses', async () => {
+      const w = await seedReviewWord(db);
+      const shown = await detail(w.wordId);
+      const { cookie } = await as('content_reviewer');
+      const edited = await send('PATCH', `/v1/admin/words/${w.wordId}`, cookie, {
+        expectedUpdatedAt: shown.updatedAt,
+        senses: [{ id: w.senseId, glossBn2: 'রাজি নয়', bdErrorNote: 'অনেকে reluctant for বলে।' }],
+      });
+      expect(edited.statusCode, edited.body).toBe(200);
+      const word = AdminWordDetail.parse(edited.json());
+      expect(word.senses[0]).toMatchObject({
+        glossBn: 'অনিচ্ছুক',
+        glossBn2: 'রাজি নয়',
+        bdErrorNote: 'অনেকে reluctant for বলে।',
+      });
+      const [row] = await trail(w.wordId, 'word.edit');
+      expect(row?.after).toEqual({
+        senses: { [w.senseId]: { glossBn2: 'রাজি নয়', bdErrorNote: 'অনেকে reluctant for বলে।' } },
+      });
+
+      const res = await send('POST', `/v1/admin/words/${w.wordId}/approve`, cookie, {
+        expectedUpdatedAt: word.updatedAt,
+      });
+      expect(res.statusCode).toBe(422);
+      const codes = (Problem.parse(res.json()).fields ?? []).map((f) => f.code);
+      expect(codes).not.toContain('too_few_glosses');
+      // Audio (T-015) still refuses it.
+      expect(codes).toContain('word_audio_missing');
+    });
+
     it('names a missing CEFR, band and pack too, and the gap codes are the engine’s', async () => {
       const w = await seedReviewWord(db, { inPack: false });
       const shown = await detail(w.wordId);

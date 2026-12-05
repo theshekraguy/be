@@ -47,8 +47,11 @@ describeDb('listApprovedWords', () => {
     expect(out.kind).toBe('reviewed');
   }
 
-  it('returns an approved word whole: live senses, examples, candidates, packs, family', async () => {
-    const w = await seedReviewWord(db);
+  it('returns an approved word whole: live senses, both glosses, BD note, examples, candidates, packs, family', async () => {
+    const w = await seedReviewWord(db, {
+      glossBn2: 'রাজি নয়',
+      bdErrorNote: 'অনেকে reluctant for বলে।',
+    });
     await db
       .update(words)
       .set({ wordFamily: ['reluctance (noun)', 'reluctantly (adv)'], cefrjLevel: 'B2' })
@@ -72,6 +75,8 @@ describeDb('listApprovedWords', () => {
         pos: 'adj',
         defSimpleEn: 'not wanting to do something',
         glossBn: 'অনিচ্ছুক',
+        glossBn2: 'রাজি নয়',
+        bdErrorNote: 'অনেকে reluctant for বলে।',
         collocations: ['reluctant to admit'],
         examples: [
           { textEn: 'She was reluctant to speak.', textBn: 'সে কথা বলতে অনিচ্ছুক ছিল।' },
