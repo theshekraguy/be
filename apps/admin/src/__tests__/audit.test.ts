@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   auditPageQuery,
   auditSearch,
+  auditShortId,
   fetchAudit,
   formatAuditEntity,
   formatAuditJson,
@@ -158,5 +159,14 @@ describe('fetchAudit', () => {
     );
     // 200 with a problem body still fails the list schema.
     await expect(fetchAudit('')).rejects.toThrow();
+  });
+});
+
+describe('auditShortId', () => {
+  it('keeps the random tail of a UUIDv7, not its shared timestamp head', () => {
+    expect(auditShortId('01900000-0000-7000-8000-0000000000a1')).toBe('…000000a1');
+    expect(auditShortId('01900000-0000-7000-8000-0000000000a1')).not.toBe(
+      auditShortId('01900000-0000-7000-8000-0000000000b2'),
+    );
   });
 });

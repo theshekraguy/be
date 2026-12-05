@@ -88,6 +88,17 @@ async function searchFor(value: string): Promise<void> {
 }
 
 describe('learner support screen', () => {
+  it('says what the box matches, and that a guest is found only by id', async () => {
+    stubLearners(() => jsonResponse({ data: [] }));
+    renderAdmin('/learners');
+
+    const field = await screen.findByLabelText(copy.learnersQuery);
+    expect(copy.learnersQuery).toMatch(/id.*email.*username/);
+    const help = document.getElementById(field.getAttribute('aria-describedby') ?? '');
+    expect(help?.textContent).toBe(copy.learnersQueryHelp);
+    expect(copy.learnersQueryHelp).toMatch(/guest can only be found by id/);
+  });
+
   it('renders hits only after Search, and a row opens the summary', async () => {
     const createdAt = '2026-01-02T03:04:05.000Z';
     const lastActiveAt = '2026-11-19T18:04:05.000Z';

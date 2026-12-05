@@ -53,6 +53,21 @@ importers:
       '@boro/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@expo-google-fonts/baloo-2':
+        specifier: 0.4.2
+        version: 0.4.2
+      '@expo-google-fonts/baloo-da-2':
+        specifier: 0.4.2
+        version: 0.4.2
+      '@expo-google-fonts/charis-sil':
+        specifier: 0.4.0
+        version: 0.4.0
+      '@expo-google-fonts/hind-siliguri':
+        specifier: 0.4.1
+        version: 0.4.1
+      '@expo-google-fonts/inter':
+        specifier: 0.4.2
+        version: 0.4.2
       '@tanstack/react-query':
         specifier: 5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)

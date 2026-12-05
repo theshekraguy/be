@@ -8,6 +8,7 @@ import { AdminApiError } from './api';
 import {
   auditListKey,
   auditPageQuery,
+  auditShortId,
   auditSearch,
   fetchAudit,
   formatAuditEntity,
@@ -17,6 +18,7 @@ import {
   type AuditSearchInput,
 } from './audit';
 import { copy } from './copy';
+import { ErrorRetry, HeaderText, PageHeader, ShortId, useControlStyle, useTableStyles } from './ui';
 
 const EMPTY_DRAFT: AuditSearchInput = {
   actorId: '',
@@ -33,6 +35,9 @@ const COLUMN_HEADERS = [
   copy.auditEntity,
   copy.auditIp,
 ] as const;
+
+/** A filter field's narrowest before the row wraps: four fit across the admin column. */
+const FILTER_MIN_WIDTH = layout.contentMaxWidth / 4;
 
 type FieldErrors = Partial<Record<AuditIdField, string>>;
 
@@ -88,10 +93,8 @@ export function AuditPage(): ReactNode {
   }
 
   return (
-    <Stack gap={4}>
-      <Text token="title-l" accessibilityRole="header">
-        {copy.auditTitle}
-      </Text>
+    <Stack gap={5}>
+      <PageHeader title={copy.auditTitle} description={copy.screenAbout.audit} />
       <AuditFilters
         draft={draft}
         errors={errors}
@@ -140,7 +143,7 @@ function AuditFilters({
   return (
     <form onSubmit={onSubmit} noValidate>
       <Stack gap={3}>
-        <HStack gap={3} align="flex-start" style={{ width: '100%' }}>
+        <HStack gap={3} align="flex-start" wrap style={{ width: '100%' }}>
           <FilterField
             id="audit-actor"
             label={copy.auditActorId}
@@ -190,10 +193,9 @@ function FilterField({
   readonly error?: string;
   readonly onChange: (value: string) => void;
 }): ReactNode {
-  const theme = useTheme();
-  const face = textStyle('body-l');
+  const control = useControlStyle();
   return (
-    <Stack gap={2} grow style={{ flexBasis: 0, minWidth: 0 }}>
+    <Stack gap={2} grow style={{ flexBasis: 0, minWidth: FILTER_MIN_WIDTH }}>
       <label htmlFor={id}>
         <Text token="label-m" color="text/secondary">
           {label}
@@ -209,23 +211,7 @@ function FilterField({
         spellCheck={false}
         aria-invalid={error !== undefined}
         onChange={(event) => onChange(event.target.value)}
-        style={{
-          boxSizing: 'border-box',
-          width: '100%',
-          color: theme.colors['text/primary'],
-          backgroundColor: theme.colors['bg/surface'],
-          borderColor: theme.colors['border/strong'],
-          // The same 1px hairline `Box` paints for `borderColor`.
-          borderWidth: 1,
-          borderStyle: 'solid',
-          borderRadius: radius.md,
-          paddingLeft: spaceAt(4),
-          paddingRight: spaceAt(4),
-          minHeight: layout.minTouchTarget,
-          fontFamily: face.fontFamily,
-          fontSize: face.fontSize,
-          lineHeight: `${face.lineHeight}px`,
-        }}
+        style={control}
       />
       {error !== undefined ? (
         <Text token="body-s" color="danger/text">
@@ -279,35 +265,17 @@ function AuditResults({
       )}
       {failed ? <ErrorRetry onRetry={onRetry} /> : null}
       {hasNextPage && !failed ? (
-        <Button
-          label={copy.auditLoadMore}
-          variant="secondary"
-          disabled={fetchingNext}
-          onPress={onLoadMore}
-        />
+        <HStack>
+          <Button
+            label={copy.auditLoadMore}
+            variant="secondary"
+            disabled={fetchingNext}
+            onPress={onLoadMore}
+          />
+        </HStack>
       ) : null}
     </Stack>
   );
-}
-
-function ErrorRetry({ onRetry }: { readonly onRetry: () => void }): ReactNode {
-  return (
-    <Stack gap={3}>
-      <Text token="body-m">{copy.unexpected}</Text>
-      <Button label={copy.retry} variant="secondary" onPress={onRetry} />
-    </Stack>
-  );
-}
-
-function useAuditCellStyle(): CSSProperties {
-  const theme = useTheme();
-  return {
-    textAlign: 'left',
-    verticalAlign: 'middle',
-    padding: spaceAt(3),
-    borderBottom: `1px solid ${theme.colors['border/hairline']}`,
-    whiteSpace: 'nowrap',
-  };
 }
 
 function AuditTable({
@@ -319,23 +287,18 @@ function AuditTable({
   readonly openId: string | null;
   readonly onToggle: (id: string) => void;
 }): ReactNode {
-  const cell = useAuditCellStyle();
+  const { frame, table, head, cell } = useTableStyles();
   return (
-    <div style={{ overflowX: 'auto', width: '100%' }}>
-      <table
-        aria-label={copy.auditTitle}
-        style={{ borderCollapse: 'collapse', width: 'max-content', minWidth: '100%' }}
-      >
+    <div style={frame}>
+      <table aria-label={copy.auditTitle} style={table}>
         <thead>
           <tr>
             {COLUMN_HEADERS.map((header) => (
-              <th key={header} scope="col" style={cell}>
-                <Text token="label-m" color="text/secondary">
-                  {header}
-                </Text>
+              <th key={header} scope="col" style={head}>
+                <HeaderText>{header}</HeaderText>
               </th>
             ))}
-            <th scope="col" style={cell} />
+            <th scope="col" style={head} />
           </tr>
         </thead>
         <tbody>
@@ -365,7 +328,7 @@ function AuditRows({
   readonly cell: CSSProperties;
   readonly onToggle: (id: string) => void;
 }): ReactNode {
-  const entity = formatAuditEntity(entry.entityType, entry.entityId) ?? copy.auditNone;
+  const full = formatAuditEntity(entry.entityType, entry.entityId);
   return (
     <>
       <tr>
@@ -376,10 +339,21 @@ function AuditRows({
           <Text token="body-m">{entry.action}</Text>
         </td>
         <td style={cell}>
-          <Text token="body-m">{entry.actorId ?? copy.auditNone}</Text>
+          {entry.actorId === null ? (
+            <Text token="body-m">{copy.auditNone}</Text>
+          ) : (
+            <ShortId id={entry.actorId} shown={auditShortId(entry.actorId)} />
+          )}
         </td>
         <td style={cell}>
-          <Text token="body-m">{entity}</Text>
+          <span title={full ?? undefined}>
+            <Text token="body-m">
+              {formatAuditEntity(
+                entry.entityType,
+                entry.entityId === null ? null : auditShortId(entry.entityId),
+              ) ?? copy.auditNone}
+            </Text>
+          </span>
         </td>
         <td style={cell}>
           <Text token="body-m">{entry.ip ?? copy.auditNone}</Text>
@@ -395,15 +369,38 @@ function AuditRows({
       </tr>
       {open ? (
         <tr>
-          <td colSpan={COLUMN_HEADERS.length + 1} style={cell}>
-            <HStack gap={4} align="stretch">
-              <JsonSide label={copy.auditBefore} value={entry.before} />
-              <JsonSide label={copy.auditAfter} value={entry.after} />
-            </HStack>
+          <td colSpan={COLUMN_HEADERS.length + 1} style={{ ...cell, whiteSpace: 'normal' }}>
+            <Stack gap={3}>
+              {/* The ids the row shortens, whole, so they can be copied. */}
+              <FullId label={copy.auditActorId} value={entry.actorId} />
+              <FullId label={copy.auditEntityId} value={entry.entityId} />
+              <HStack gap={4} align="stretch">
+                <JsonSide label={copy.auditBefore} value={entry.before} />
+                <JsonSide label={copy.auditAfter} value={entry.after} />
+              </HStack>
+            </Stack>
           </td>
         </tr>
       ) : null}
     </>
+  );
+}
+
+function FullId({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: string | null;
+}): ReactNode {
+  if (value === null) return null;
+  return (
+    <HStack gap={3} wrap align="center">
+      <Text token="label-m" color="text/secondary">
+        {label}
+      </Text>
+      <Text token="body-m">{value}</Text>
+    </HStack>
   );
 }
 
@@ -436,7 +433,9 @@ function JsonSide({
           padding: spaceAt(3),
           // The registered mono face, not a family plus a weight: a weight on top
           // of a face name synthesises a fake bold (`fontFaces.ts`).
-          fontFamily: fontFace(fontFamily.mono, 400),
+          // The mono face is not bundled (`fonts.ts`), so the browser's monospace
+          // stands in rather than the default serif.
+          fontFamily: `${fontFace(fontFamily.mono, 400)}, monospace`,
           fontSize: face.fontSize,
           lineHeight: `${face.lineHeight}px`,
           letterSpacing: face.letterSpacing,

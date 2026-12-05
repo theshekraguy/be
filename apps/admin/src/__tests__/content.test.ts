@@ -3,6 +3,7 @@ import { AdminApiError } from '../api';
 import {
   applyContentStatus,
   contentListQuery,
+  contentMoveLines,
   contentMoveMessage,
   contentMoveNeedsConfirm,
   fetchContentList,
@@ -11,7 +12,7 @@ import {
   movesForStatus,
   patchContentStatus,
 } from '../content';
-import { copy } from '../copy';
+import { copy, wordsGap } from '../copy';
 import { problemResponse, requestUrl } from './render';
 
 const ID = '01900000-0000-7000-8000-0000000000c3';
@@ -94,13 +95,55 @@ describe('isContentStatusFilter', () => {
 });
 
 describe('contentMoveMessage', () => {
-  it('maps 403 and 409 to the row copy and everything else to the generic error', () => {
+  it('maps each known refusal to its row copy and the rest to the generic error', () => {
     expect(contentMoveMessage(new AdminApiError(403, 'FORBIDDEN'))).toBe(copy.contentForbidden);
     expect(contentMoveMessage(new AdminApiError(409, 'CONFLICT'))).toBe(copy.contentConflict);
-    expect(contentMoveMessage(new AdminApiError(422, 'VALIDATION'))).toBe(copy.unexpected);
-    expect(contentMoveMessage(new AdminApiError(404, 'NOT_FOUND'))).toBe(copy.unexpected);
+    expect(
+      contentMoveMessage(
+        new AdminApiError(422, 'WORD_NOT_READY', [{ path: 'cefr', code: 'cefr_missing' }]),
+      ),
+    ).toBe(copy.wordsNotReady);
+    expect(
+      contentMoveMessage(
+        new AdminApiError(422, 'VALIDATION_FAILED', [
+          { path: `exercises.${ID}`, code: 'exercise_target_missing' },
+        ]),
+      ),
+    ).toBe(copy.contentLessonNotReady);
+    expect(
+      contentMoveMessage(
+        new AdminApiError(422, 'VALIDATION_FAILED', [{ path: 'to', code: 'no_such_transition' }]),
+      ),
+    ).toBe(copy.contentInvalid);
+    expect(contentMoveMessage(new AdminApiError(404, 'NOT_FOUND'))).toBe(copy.contentNotFound);
     expect(contentMoveMessage(new AdminApiError(500, 'INTERNAL'))).toBe(copy.unexpected);
     expect(contentMoveMessage(new Error('offline'))).toBe(copy.unexpected);
+  });
+});
+
+describe('contentMoveLines', () => {
+  it('lists a word gap by position, as the word editor names it', () => {
+    const err = new AdminApiError(422, 'WORD_NOT_READY', [
+      { path: 'senses.0.glossBn', code: 'too_few_glosses' },
+      { path: 'senses.1.examples.0.textBn', code: 'example_bn_missing' },
+      { path: 'ipaUs', code: 'ipa_missing' },
+    ]);
+    expect(contentMoveLines(err)).toEqual([
+      `Sense 1: ${wordsGap.too_few_glosses}`,
+      `Sense 2, example 1: ${wordsGap.example_bn_missing}`,
+      `Word: ${wordsGap.ipa_missing}`,
+    ]);
+  });
+
+  it('lists each lesson exercise with nothing to remember, and nothing for other errors', () => {
+    const err = new AdminApiError(422, 'VALIDATION_FAILED', [
+      { path: `exercises.${ID}`, code: 'exercise_target_missing' },
+    ]);
+    expect(contentMoveLines(err)).toEqual([
+      `${copy.contentExercise} ${ID.slice(0, 8)}: ${copy.contentExerciseNoTarget}`,
+    ]);
+    expect(contentMoveLines(new AdminApiError(403, 'FORBIDDEN'))).toEqual([]);
+    expect(contentMoveLines(new Error('offline'))).toEqual([]);
   });
 });
 

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
-import { layout, radius, textStyle } from '@boro/tokens';
+import { layout, radius } from '@boro/tokens';
 import type { AdminWordDetail, AdminWordMnemonic, AdminWordSense } from '@boro/schemas';
-import { Button, HStack, Stack, Text, spaceAt, useTheme } from '@boro/ui';
+import { Box, Button, Card, HStack, Stack, Text, spaceAt, useTheme } from '@boro/ui';
 import { AdminApiError } from './api';
-import { copy, wordsCandidate, wordsLastReview, wordsSense } from './copy';
+import { copy, wordsCandidate, wordsEmptyStatus, wordsLastReview, wordsSense } from './copy';
 import { formatContentUpdated } from './content';
 import {
   BANDS,
@@ -35,6 +35,7 @@ import {
   type WordKeyAction,
   type WordQueueStatus,
 } from './words';
+import { ErrorRetry, PageHeader, ProblemBox, useControlStyle, type ControlScript } from './ui';
 
 type Outcome = 'approved' | 'rejected' | 'skipped';
 type Tally = Readonly<Record<Outcome, number>>;
@@ -84,19 +85,17 @@ export function WordsPage(): ReactNode {
   const done = tally.approved + tally.rejected + tally.skipped;
 
   return (
-    <Stack gap={4}>
-      <HStack justify="space-between" align="center" gap={4} wrap>
-        <Text token="title-l" accessibilityRole="header">
-          {copy.wordsTitle}
-        </Text>
+    <Stack gap={5}>
+      <HStack justify="space-between" align="flex-start" gap={4} wrap>
+        <PageHeader title={copy.wordsTitle} description={copy.screenAbout.words} />
         <Text token="label-l">
           {`${copy.wordsQueue} ${wordProgress(Math.min(done + 1, total), total)} · ${tally.approved} ${copy.wordsApproved} · ${tally.rejected} ${copy.wordsRejected} · ${tally.skipped} ${copy.wordsSkipped}`}
         </Text>
       </HStack>
-      <QueueFilter status={status} onChange={onStatus} />
-      <Text token="body-s" color="text/secondary">
-        {copy.wordsKeys}
-      </Text>
+      <HStack gap={5} align="flex-end" wrap justify="space-between">
+        <QueueFilter status={status} onChange={onStatus} />
+        <Shortcuts />
+      </HStack>
       {queue.isError && queue.error instanceof AdminApiError && queue.error.status === 401 ? (
         <Navigate to="/login" replace />
       ) : queue.isPending || needsNextPage || (current === undefined && isFetchingNextPage) ? (
@@ -104,7 +103,11 @@ export function WordsPage(): ReactNode {
       ) : queue.isError ? (
         <ErrorRetry onRetry={() => void queue.refetch()} />
       ) : current === undefined ? (
-        <Text token="body-m">{copy.wordsEmpty}</Text>
+        <Card>
+          <Text token="body-m">
+            {status === 'in_review' ? copy.wordsEmptyReview : wordsEmptyStatus(status)}
+          </Text>
+        </Card>
       ) : (
         <WordReview key={current.id} id={current.id} onDone={onDone} />
       )}
@@ -119,7 +122,7 @@ function QueueFilter({
   readonly status: WordQueueStatus;
   readonly onChange: (status: WordQueueStatus) => void;
 }): ReactNode {
-  const control = useControlStyle('latin');
+  const control = useControlStyle();
   return (
     <Stack gap={2}>
       <label htmlFor="words-status">
@@ -143,6 +146,32 @@ function QueueFilter({
         ))}
       </select>
     </Stack>
+  );
+}
+
+/** The keys, each in its own key cap, so the line reads at a glance. */
+function Shortcuts(): ReactNode {
+  return (
+    <section aria-label={copy.wordsKeysLabel}>
+      <HStack gap={4} wrap align="center">
+        {copy.wordsKeys.map((shortcut) => (
+          <HStack key={shortcut.keys} gap={2} align="center">
+            <Box
+              background="bg/surface-sunken"
+              borderColor="border/hairline"
+              borderRadius="xs"
+              paddingX={2}
+              paddingY={1}
+            >
+              <Text token="label-m">{shortcut.keys}</Text>
+            </Box>
+            <Text token="body-m" color="text/secondary">
+              {shortcut.does}
+            </Text>
+          </HStack>
+        ))}
+      </HStack>
+    </section>
   );
 }
 
@@ -203,6 +232,8 @@ function WordForm({
   const [picks, setPicks] = useState(() => initialPicks(word));
   const [note, setNote] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  /** A polite line after a save: what happened, cleared by the next edit. */
+  const [saved, setSaved] = useState<string | null>(null);
   /** What a `WORD_NOT_READY` refusal said is missing (NQ5), shown under the message. */
   const [gaps, setGaps] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -223,10 +254,17 @@ function WordForm({
       noteRef.current?.focus();
       return;
     }
+    if (kind === 'save' && edits.kind === 'none') {
+      setMessage(null);
+      setGaps([]);
+      setSaved(copy.wordsNothingToSave);
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     setMessage(null);
     setGaps([]);
+    setSaved(null);
     try {
       // Unsaved edits are saved first, so moving on never loses them.
       let version = word.updatedAt;
@@ -235,6 +273,7 @@ function WordForm({
         queryClient.setQueryData(wordKey(word.id), saved);
         version = saved.updatedAt;
       }
+      if (kind === 'save') setSaved(copy.wordsSaved);
       if (kind === 'approve') {
         await approveWord(word.id, {
           expectedUpdatedAt: version,
@@ -302,8 +341,14 @@ function WordForm({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  /** Every edit goes through here, so a "Saved." line never outlives the next change. */
+  function editDraft(change: (d: WordDraft) => WordDraft): void {
+    setSaved(null);
+    setDraft(change);
+  }
+
   function setSense(senseId: string, field: keyof WordDraft['senses'][string], value: string) {
-    setDraft((d) => {
+    editDraft((d) => {
       const sense = d.senses[senseId];
       if (sense === undefined) return d;
       return { ...d, senses: { ...d.senses, [senseId]: { ...sense, [field]: value } } };
@@ -311,7 +356,7 @@ function WordForm({
   }
 
   function setExample(exampleId: string, field: 'textEn' | 'textBn', value: string) {
-    setDraft((d) => {
+    editDraft((d) => {
       const example = d.examples[exampleId];
       if (example === undefined) return d;
       return { ...d, examples: { ...d.examples, [exampleId]: { ...example, [field]: value } } };
@@ -353,27 +398,31 @@ function WordForm({
           label={copy.wordsCefr}
           value={draft.cefr}
           options={CEFR_LEVELS}
-          onChange={(value) => setDraft((d) => ({ ...d, cefr: value as WordDraft['cefr'] }))}
+          onChange={(value) => editDraft((d) => ({ ...d, cefr: value as WordDraft['cefr'] }))}
         />
         <SelectField
           id="word-band"
           label={copy.wordsBand}
           value={draft.band}
           options={BANDS}
-          onChange={(value) => setDraft((d) => ({ ...d, band: value as WordDraft['band'] }))}
+          onChange={(value) => editDraft((d) => ({ ...d, band: value as WordDraft['band'] }))}
         />
         <TextField
           id="word-ipa-gb"
           label={copy.wordsIpaGb}
           value={draft.ipaGb}
-          onChange={(value) => setDraft((d) => ({ ...d, ipaGb: value }))}
+          script="ipa"
+          inRow
+          onChange={(value) => editDraft((d) => ({ ...d, ipaGb: value }))}
         />
         <AudioButton />
         <TextField
           id="word-ipa-us"
           label={copy.wordsIpaUs}
           value={draft.ipaUs}
-          onChange={(value) => setDraft((d) => ({ ...d, ipaUs: value }))}
+          script="ipa"
+          inRow
+          onChange={(value) => editDraft((d) => ({ ...d, ipaUs: value }))}
         />
         <AudioButton />
       </HStack>
@@ -386,7 +435,7 @@ function WordForm({
         label={copy.wordsFamily}
         value={draft.wordFamily}
         multiline
-        onChange={(value) => setDraft((d) => ({ ...d, wordFamily: value }))}
+        onChange={(value) => editDraft((d) => ({ ...d, wordFamily: value }))}
       />
 
       {word.senses.map((sense, senseIndex) => (
@@ -417,29 +466,17 @@ function WordForm({
         value={note}
         multiline
         inputRef={noteRef}
-        onChange={setNote}
+        onChange={(value) => {
+          setSaved(null);
+          setNote(value);
+        }}
       />
 
       {message !== null ? (
-        <div role="alert">
-          <Text token="body-m" color="danger/text">
-            {message}
-          </Text>
-          {gaps.length > 0 ? (
-            <ul aria-label={copy.wordsNotReady}>
-              {gaps.map((line) => (
-                <li key={line}>
-                  <Text token="body-s" color="danger/text">
-                    {line}
-                  </Text>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+        <ProblemBox message={message} lines={gaps} listLabel={copy.wordsNotReady} />
       ) : null}
 
-      <HStack gap={3} wrap>
+      <HStack gap={3} wrap align="center">
         {inReview ? (
           <>
             <Button label={copy.wordsApprove} disabled={busy} onPress={() => void run('approve')} />
@@ -463,10 +500,24 @@ function WordForm({
           disabled={busy}
           onPress={() => void run('save')}
         />
+        {/* Always mounted, so a screen reader hears the line when it is filled in. */}
+        <div role="status" aria-live="polite">
+          {saved !== null ? (
+            <Text token="body-m" color="success/text">
+              {saved}
+            </Text>
+          ) : null}
+        </div>
       </HStack>
     </Stack>
   );
 }
+
+/**
+ * The narrowest a field in a row gets before the row wraps it onto its own line:
+ * a quarter of the learner web column, wide enough for an IPA string or a short phrase.
+ */
+const FIELD_MIN_WIDTH = layout.contentMaxWidth / 4;
 
 function SenseEditor({
   sense,
@@ -490,91 +541,97 @@ function SenseEditor({
   if (form === undefined) return null;
   return (
     <section aria-label={wordsSense(sense.ordinal, sense.pos)}>
-      <Stack gap={3}>
-        <Text token="title-s">{wordsSense(sense.ordinal, sense.pos)}</Text>
-        <TextField
-          id={`sense-def-${sense.id}`}
-          label={copy.wordsDefinition}
-          value={form.defSimpleEn}
-          onChange={(v) => onSense(sense.id, 'defSimpleEn', v)}
-        />
-        <TextField
-          id={`sense-gloss-${sense.id}`}
-          label={copy.wordsGloss}
-          value={form.glossBn}
-          bangla
-          onChange={(v) => onSense(sense.id, 'glossBn', v)}
-        />
-        <TextField
-          id={`sense-gloss2-${sense.id}`}
-          label={copy.wordsGloss2}
-          value={form.glossBn2}
-          bangla
-          onChange={(v) => onSense(sense.id, 'glossBn2', v)}
-        />
-        <TextField
-          id={`sense-bd-note-${sense.id}`}
-          label={copy.wordsBdErrorNote}
-          value={form.bdErrorNote}
-          multiline
-          bangla
-          onChange={(v) => onSense(sense.id, 'bdErrorNote', v)}
-        />
-        <TextField
-          id={`sense-coll-${sense.id}`}
-          label={copy.wordsCollocations}
-          value={form.collocations}
-          multiline
-          onChange={(v) => onSense(sense.id, 'collocations', v)}
-        />
-        {sense.synonyms.length > 0 || sense.antonyms.length > 0 ? (
-          <Text token="body-s" color="text/secondary">
-            {`${copy.wordsSynonyms}: ${sense.synonyms.join(', ') || copy.wordsNone} · ${copy.wordsAntonyms}: ${sense.antonyms.join(', ') || copy.wordsNone}`}
+      <Card>
+        <Stack gap={4}>
+          <Text token="title-s" accessibilityRole="header">
+            {wordsSense(sense.ordinal, sense.pos)}
           </Text>
-        ) : null}
-        {sense.examples.map((example) => {
-          const ex = draft.examples[example.id];
-          if (ex === undefined) return null;
-          return (
-            <HStack key={example.id} gap={3} wrap align="flex-end">
-              <TextField
-                id={`example-en-${example.id}`}
-                label={`${copy.wordsExampleEn} ${example.ordinal}`}
-                value={ex.textEn}
-                onChange={(v) => onExample(example.id, 'textEn', v)}
-              />
-              <TextField
-                id={`example-bn-${example.id}`}
-                label={`${copy.wordsExampleBn} ${example.ordinal}`}
-                value={ex.textBn}
-                bangla
-                onChange={(v) => onExample(example.id, 'textBn', v)}
-              />
-              <AudioButton />
-            </HStack>
-          );
-        })}
-        <Stack gap={2}>
-          <Text token="label-m" color="text/secondary">
-            {copy.wordsMnemonics}
-          </Text>
-          {sense.mnemonics.length === 0 ? (
-            <Text token="body-m">{copy.wordsNoMnemonics}</Text>
-          ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: spaceAt(3) }}>
-              {sense.mnemonics.map((m, i) => (
-                <Candidate
-                  key={m.id}
-                  mnemonic={m}
-                  label={wordsCandidate(i, m.technique, keyed && i < PICK_KEYS)}
-                  selected={picked === m.id}
-                  onPick={() => onPick(m.id)}
+          <TextField
+            id={`sense-def-${sense.id}`}
+            label={copy.wordsDefinition}
+            value={form.defSimpleEn}
+            onChange={(v) => onSense(sense.id, 'defSimpleEn', v)}
+          />
+          <TextField
+            id={`sense-gloss-${sense.id}`}
+            label={copy.wordsGloss}
+            value={form.glossBn}
+            script="bangla"
+            onChange={(v) => onSense(sense.id, 'glossBn', v)}
+          />
+          <TextField
+            id={`sense-gloss2-${sense.id}`}
+            label={copy.wordsGloss2}
+            value={form.glossBn2}
+            script="bangla"
+            onChange={(v) => onSense(sense.id, 'glossBn2', v)}
+          />
+          <TextField
+            id={`sense-bd-note-${sense.id}`}
+            label={copy.wordsBdErrorNote}
+            value={form.bdErrorNote}
+            multiline
+            script="bangla"
+            onChange={(v) => onSense(sense.id, 'bdErrorNote', v)}
+          />
+          <TextField
+            id={`sense-coll-${sense.id}`}
+            label={copy.wordsCollocations}
+            value={form.collocations}
+            multiline
+            onChange={(v) => onSense(sense.id, 'collocations', v)}
+          />
+          {sense.synonyms.length > 0 || sense.antonyms.length > 0 ? (
+            <Text token="body-s" color="text/secondary">
+              {`${copy.wordsSynonyms}: ${sense.synonyms.join(', ') || copy.wordsNone} · ${copy.wordsAntonyms}: ${sense.antonyms.join(', ') || copy.wordsNone}`}
+            </Text>
+          ) : null}
+          {sense.examples.map((example) => {
+            const ex = draft.examples[example.id];
+            if (ex === undefined) return null;
+            return (
+              <HStack key={example.id} gap={3} wrap align="flex-end">
+                <TextField
+                  id={`example-en-${example.id}`}
+                  label={`${copy.wordsExampleEn} ${example.ordinal}`}
+                  value={ex.textEn}
+                  inRow
+                  onChange={(v) => onExample(example.id, 'textEn', v)}
                 />
-              ))}
-            </div>
-          )}
+                <TextField
+                  id={`example-bn-${example.id}`}
+                  label={`${copy.wordsExampleBn} ${example.ordinal}`}
+                  value={ex.textBn}
+                  script="bangla"
+                  inRow
+                  onChange={(v) => onExample(example.id, 'textBn', v)}
+                />
+                <AudioButton />
+              </HStack>
+            );
+          })}
+          <Stack gap={2}>
+            <Text token="label-m" color="text/secondary">
+              {copy.wordsMnemonics}
+            </Text>
+            {sense.mnemonics.length === 0 ? (
+              <Text token="body-m">{copy.wordsNoMnemonics}</Text>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: spaceAt(3) }}>
+                {sense.mnemonics.map((m, i) => (
+                  <Candidate
+                    key={m.id}
+                    mnemonic={m}
+                    label={wordsCandidate(i, m.technique, keyed && i < PICK_KEYS)}
+                    selected={picked === m.id}
+                    onPick={() => onPick(m.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </Stack>
         </Stack>
-      </Stack>
+      </Card>
     </section>
   );
 }
@@ -599,6 +656,10 @@ function Candidate({
       style={{
         flex: '1 1 0',
         minWidth: 0,
+        // A `<button>` centres its content vertically; the cards read top-down.
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'flex-start',
         textAlign: 'left',
         cursor: 'pointer',
         padding: spaceAt(4),
@@ -637,15 +698,27 @@ function Candidate({
  * so the control is shown disabled rather than hidden — the reviewer knows it is missing.
  */
 function AudioButton(): ReactNode {
-  return <Button label={copy.wordsPlay} variant="secondary" size="sm" disabled />;
+  // `Button` stretches to the row's height; this keeps it level with the inputs.
+  return (
+    <Box style={{ alignSelf: 'flex-end' }}>
+      <Button label={copy.wordsPlay} variant="secondary" size="sm" disabled />
+    </Box>
+  );
 }
 
+/**
+ * A labelled field. `inRow` is for fields that share an `HStack` (the IPA row, an
+ * example's English and Bangla): they split the row's width. In a vertical stack a
+ * field must keep its natural height — a zero flex-basis there collapsed every sense
+ * field onto the next, so a click landed in the wrong input.
+ */
 function TextField({
   id,
   label,
   value,
   multiline = false,
-  bangla = false,
+  script = 'latin',
+  inRow = false,
   inputRef,
   onChange,
 }: {
@@ -653,13 +726,19 @@ function TextField({
   readonly label: string;
   readonly value: string;
   readonly multiline?: boolean;
-  readonly bangla?: boolean;
+  readonly script?: ControlScript;
+  readonly inRow?: boolean;
   readonly inputRef?: Ref<HTMLTextAreaElement>;
   readonly onChange: (value: string) => void;
 }): ReactNode {
-  const control = useControlStyle(bangla ? 'bangla' : 'latin');
+  const control = useControlStyle(script);
+  const lang = script === 'bangla' ? 'bn' : 'en';
   return (
-    <Stack gap={2} grow style={{ flexBasis: 0, minWidth: 0 }}>
+    <Stack
+      gap={2}
+      testID={`field-${id}`}
+      {...(inRow ? { grow: true, style: { flexBasis: 0, minWidth: FIELD_MIN_WIDTH } } : {})}
+    >
       <label htmlFor={id}>
         <Text token="label-m" color="text/secondary">
           {label}
@@ -670,16 +749,22 @@ function TextField({
           id={id}
           ref={inputRef}
           value={value}
-          lang={bangla ? 'bn' : 'en'}
+          lang={lang}
           onChange={(event) => onChange(event.target.value)}
-          style={{ ...control, paddingTop: spaceAt(2), paddingBottom: spaceAt(2) }}
+          style={{
+            ...control,
+            minHeight: layout.adminTextAreaMinHeight,
+            resize: 'vertical',
+            paddingTop: spaceAt(2),
+            paddingBottom: spaceAt(2),
+          }}
         />
       ) : (
         <input
           id={id}
           type="text"
           value={value}
-          lang={bangla ? 'bn' : 'en'}
+          lang={lang}
           autoComplete="off"
           spellCheck={false}
           onChange={(event) => onChange(event.target.value)}
@@ -703,7 +788,7 @@ function SelectField({
   readonly options: readonly string[];
   readonly onChange: (value: string) => void;
 }): ReactNode {
-  const control = useControlStyle('latin');
+  const control = useControlStyle();
   return (
     <Stack gap={2}>
       <label htmlFor={id}>
@@ -726,36 +811,4 @@ function SelectField({
       </select>
     </Stack>
   );
-}
-
-function ErrorRetry({ onRetry }: { readonly onRetry: () => void }): ReactNode {
-  return (
-    <Stack gap={3}>
-      <Text token="body-m">{copy.unexpected}</Text>
-      <Button label={copy.retry} variant="secondary" onPress={onRetry} />
-    </Stack>
-  );
-}
-
-/** Bangla fields use the Bangla face and `lineHeightBn` (CLAUDE.md §8). */
-function useControlStyle(script: 'latin' | 'bangla'): CSSProperties {
-  const theme = useTheme();
-  const face = textStyle('body-l', script);
-  return {
-    boxSizing: 'border-box',
-    width: '100%',
-    color: theme.colors['text/primary'],
-    backgroundColor: theme.colors['bg/surface'],
-    borderColor: theme.colors['border/strong'],
-    // The same 1px hairline `Box` paints for `borderColor`.
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderRadius: radius.md,
-    paddingLeft: spaceAt(4),
-    paddingRight: spaceAt(4),
-    minHeight: layout.minTouchTarget,
-    fontFamily: face.fontFamily,
-    fontSize: face.fontSize,
-    lineHeight: `${face.lineHeight}px`,
-  };
 }

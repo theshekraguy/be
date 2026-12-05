@@ -1,6 +1,6 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copy, wordsGap } from '../copy';
+import { copy, wordsEmptyStatus, wordsGap } from '../copy';
 import { meResponse, problemResponse, renderAdmin, requestUrl } from './render';
 
 const W1 = '01900000-0000-7000-8000-0000000000a1';
@@ -199,7 +199,11 @@ describe('word editor screen (T-071)', () => {
     // `Text` splits a mixed-script run into one node per script, so read the whole card.
     expect(candidate(1).textContent).toContain('রি-লাক্ট্যান্ট → রিল্যাক্স');
     expect(screen.getByText('medium-core')).toBeTruthy();
-    expect(screen.getByText(copy.wordsKeys)).toBeTruthy();
+    const keys = screen.getByRole('region', { name: copy.wordsKeysLabel });
+    for (const shortcut of copy.wordsKeys) {
+      expect(within(keys).getByText(shortcut.keys)).toBeTruthy();
+      expect(within(keys).getByText(shortcut.does)).toBeTruthy();
+    }
     // Audio has no URL in v0.1 (AQ33): the control is there and off.
     expect(screen.getByText(copy.wordsAudioUnavailable)).toBeTruthy();
     for (const play of screen.getAllByRole('button', { name: copy.wordsPlay })) {
@@ -291,7 +295,7 @@ describe('word editor screen (T-071)', () => {
     fireEvent.keyDown(document.body, { key: 's' });
     expect(await screen.findByRole('heading', { name: 'eager' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: copy.wordsSkip }));
-    expect(await screen.findByText(copy.wordsEmpty)).toBeTruthy();
+    expect(await screen.findByText(copy.wordsEmptyReview)).toBeTruthy();
     expect(mutations(calls)).toEqual([]);
     expect(
       screen.getByText(`${copy.wordsQueue} 2 / 2 · 0 approved · 0 rejected · 2 skipped`),
@@ -485,7 +489,7 @@ describe('word editor screen (T-071)', () => {
     // Ctrl+Enter does nothing on a word that is not in review.
     fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true });
     fireEvent.click(screen.getByRole('button', { name: copy.wordsNext }));
-    expect(await screen.findByText(copy.wordsEmpty)).toBeTruthy();
+    expect(await screen.findByText(copy.wordsEmptyReview)).toBeTruthy();
   });
 
   it('changes the queue status from the filter and starts the count again', async () => {
@@ -517,5 +521,88 @@ describe('word editor screen (T-071)', () => {
     const { router } = renderAdmin('/words');
     expect(await screen.findByRole('heading', { name: copy.signInTitle })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it('says Saved after a save, clears it on the next edit, and says when there is nothing to save', async () => {
+    const calls = stubApi();
+    renderAdmin('/words');
+    await firstWord();
+
+    const status = screen.getByRole('status');
+    fireEvent.click(screen.getByRole('button', { name: copy.wordsSave }));
+    expect(await within(status).findByText(copy.wordsNothingToSave)).toBeTruthy();
+    expect(mutations(calls)).toEqual([]);
+
+    fireEvent.change(screen.getByLabelText(copy.wordsGloss), {
+      target: { value: 'অনিচ্ছুক, রাজি নয়' },
+    });
+    expect(within(status).queryByText(copy.wordsNothingToSave)).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.wordsSave }));
+    });
+    expect(await within(screen.getByRole('status')).findByText(copy.wordsSaved)).toBeTruthy();
+    expect(screen.getByRole('status').getAttribute('aria-live')).toBe('polite');
+    expect(mutations(calls)).toHaveLength(1);
+
+    fireEvent.change(screen.getByLabelText(copy.wordsDefinition), {
+      target: { value: 'not willing to do something' },
+    });
+    expect(screen.queryByText(copy.wordsSaved)).toBeNull();
+  });
+
+  it('shows a failed save as an error and never as Saved', async () => {
+    stubApi((call) => (call.method === 'PATCH' ? problemResponse(403, 'FORBIDDEN') : undefined));
+    renderAdmin('/words');
+    await firstWord();
+
+    fireEvent.change(screen.getByLabelText(copy.wordsGloss), {
+      target: { value: 'অনিচ্ছুক, রাজি নয়' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.wordsSave }));
+    });
+    expect(await screen.findByText(copy.wordsForbidden)).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(copy.wordsSaved)).toBeNull();
+  });
+
+  it('says how words reach review when the review queue is empty, and names the status otherwise', async () => {
+    stubApi(undefined, []);
+    renderAdmin('/words');
+    expect(await screen.findByText(copy.wordsEmptyReview)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(copy.contentStatus), { target: { value: 'archived' } });
+    expect(await screen.findByText(wordsEmptyStatus('archived'))).toBeTruthy();
+  });
+
+  it('stacks the sense fields one under another and splits only the paired rows', async () => {
+    stubApi();
+    renderAdmin('/words');
+    await firstWord();
+
+    // jsdom does no layout, so the overlap itself cannot be measured here (the
+    // supervisor checks it in a browser). What caused it can: a zero flex-basis on a
+    // field in a vertical stack. Only the side-by-side fields may carry one.
+    const basis = (id: string): string =>
+      getComputedStyle(screen.getByTestId(`field-${id}`)).flexBasis;
+    for (const id of [
+      `sense-def-${S1}`,
+      `sense-gloss-${S1}`,
+      `sense-gloss2-${S1}`,
+      `sense-bd-note-${S1}`,
+      `sense-coll-${S1}`,
+      'word-family',
+      'word-note',
+    ]) {
+      expect(['', 'auto']).toContain(basis(id));
+    }
+    for (const id of ['word-ipa-gb', 'word-ipa-us', `example-en-${E1}`, `example-bn-${E1}`]) {
+      expect(basis(id)).toMatch(/^0(px|%)?$/);
+    }
+    // Each sense is its own titled section, and a multi-line field starts tall.
+    expect(screen.getByRole('region', { name: 'Sense 1 (adj)' })).toBeTruthy();
+    expect(
+      (screen.getByLabelText(copy.wordsCollocations) as HTMLTextAreaElement).style.minHeight,
+    ).not.toBe('');
   });
 });

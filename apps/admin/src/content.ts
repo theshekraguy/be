@@ -7,6 +7,8 @@ import {
 } from '@boro/schemas';
 import { AdminApiError, adminFetch } from './api';
 import { copy } from './copy';
+import { shortId } from './quality';
+import { wordGapLines } from './words';
 
 /**
  * Content status screen (`20 §5.3` screen 4, AQ22, AQ23).
@@ -133,14 +135,47 @@ export function applyContentStatus(
   }));
 }
 
+/** The field code the API sends for a lesson exercise with no card target (EXT-1). */
+const EXERCISE_TARGET_MISSING = 'exercise_target_missing';
+
+/** The exercises a lesson's go-live check refused, or null for any other error. */
+function lessonGaps(err: unknown): AdminApiError['fields'] | null {
+  if (!(err instanceof AdminApiError) || err.status !== 422 || err.fields.length === 0) return null;
+  return err.fields.every((field) => field.code === EXERCISE_TARGET_MISSING) ? err.fields : null;
+}
+
 /**
- * Copy for a failed move, on that row. 403 is the role refusal. 409 is the
- * stale `from`. 422, 404 and anything else use the screen's generic error.
+ * Copy for a failed move, on that row. 403 is the role refusal, 409 the stale
+ * `from`. A word or lesson that fails its go-live check says it is not ready —
+ * nothing went wrong — and `contentMoveLines` lists what is missing. Any other
+ * 422 is a refused move, 404 a vanished item, and the rest the generic error.
  */
 export function contentMoveMessage(err: unknown): string {
-  if (err instanceof AdminApiError && err.status === 403) return copy.contentForbidden;
-  if (err instanceof AdminApiError && err.status === 409) return copy.contentConflict;
+  if (!(err instanceof AdminApiError)) return copy.unexpected;
+  if (err.status === 403) return copy.contentForbidden;
+  if (err.status === 409) return copy.contentConflict;
+  if (err.code === 'WORD_NOT_READY') return copy.wordsNotReady;
+  if (lessonGaps(err) !== null) return copy.contentLessonNotReady;
+  if (err.status === 422) return copy.contentInvalid;
+  if (err.status === 404) return copy.contentNotFound;
   return copy.unexpected;
+}
+
+/**
+ * What keeps the item from going live, one line each, under the message: the word
+ * editor's `WORD_NOT_READY` lines (NQ5), or each lesson exercise with nothing to
+ * remember (`exercises.<id>`). Empty for any other error.
+ */
+export function contentMoveLines(err: unknown): string[] {
+  if (err instanceof AdminApiError && err.code === 'WORD_NOT_READY') {
+    return wordGapLines(null, err);
+  }
+  const fields = lessonGaps(err);
+  if (fields === null) return [];
+  return fields.map((field) => {
+    const id = field.path.startsWith('exercises.') ? field.path.slice('exercises.'.length) : '';
+    return `${copy.contentExercise} ${id.length > 0 ? shortId(id) : field.path}: ${copy.contentExerciseNoTarget}`;
+  });
 }
 
 /**

@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONTENT_SEARCH_MAX, CONTENT_STATUS_FILTERS, formatContentUpdated } from '../content';
-import { copy } from '../copy';
+import { copy, wordsGap } from '../copy';
 import { meResponse, problemResponse, renderAdmin, requestUrl } from './render';
 
 const ID_A = '01900000-0000-7000-8000-0000000000c3';
@@ -311,7 +311,7 @@ describe('content status screen', () => {
     ]);
   });
 
-  it('shows the generic error on a 422 and leaves the row', async () => {
+  it('shows a refused move on a 422 and leaves the row', async () => {
     let lists = 0;
     stubContent((url) => {
       if (url.includes('/status')) return problemResponse(422, 'VALIDATION');
@@ -322,11 +322,65 @@ describe('content status screen', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: copy.contentSendToReview }));
 
-    expect(await screen.findByText(copy.unexpected)).toBeTruthy();
+    expect(await screen.findByText(copy.contentInvalid)).toBeTruthy();
     expect(screen.queryByRole('button', { name: copy.retry })).toBeNull();
     expect(screen.getByRole('cell', { name: 'draft' })).toBeTruthy();
     expect(screen.getByRole('button', { name: copy.contentSendToReview })).toBeTruthy();
     expect(lists).toBe(1);
+  });
+
+  it('says a word is not ready, and lists what it lacks, when approve meets 09 §4.1', async () => {
+    let lists = 0;
+    stubContent((url) => {
+      if (url.includes('/status')) {
+        return problemResponse(422, 'WORD_NOT_READY', [
+          { path: 'senses.0.glossBn', code: 'too_few_glosses' },
+          { path: 'audio', code: 'word_audio_missing' },
+        ]);
+      }
+      lists += 1;
+      return listJson([item({ kind: 'word', status: 'in_review', label: 'reluctant' })], null);
+    });
+    renderAdmin('/content');
+
+    fireEvent.click(await screen.findByRole('button', { name: copy.contentKind.word }));
+    fireEvent.click(await screen.findByRole('button', { name: copy.contentApprove }));
+    fireEvent.click(screen.getByRole('button', { name: copy.contentConfirmDo }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(copy.wordsNotReady)).toBeTruthy();
+    expect(screen.queryByText(copy.unexpected)).toBeNull();
+    const list = within(alert).getByRole('list', { name: copy.wordsNotReady });
+    expect(Array.from(list.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+      `Sense 1: ${wordsGap.too_few_glosses}`,
+      `Word: ${wordsGap.word_audio_missing}`,
+    ]);
+    expect(screen.getByRole('cell', { name: 'in_review' })).toBeTruthy();
+    expect(lists).toBe(2);
+  });
+
+  it('says a lesson is not ready when an exercise has nothing to remember', async () => {
+    stubContent((url) => {
+      if (url.includes('/status')) {
+        return problemResponse(422, 'VALIDATION_FAILED', [
+          { path: `exercises.${ID_B}`, code: 'exercise_target_missing' },
+        ]);
+      }
+      return listJson([item({ kind: 'lesson', status: 'in_review', label: 'lesson-1' })], null);
+    });
+    renderAdmin('/content');
+
+    fireEvent.click(await screen.findByRole('button', { name: copy.contentKind.lesson }));
+    fireEvent.click(await screen.findByRole('button', { name: copy.contentApprove }));
+    fireEvent.click(screen.getByRole('button', { name: copy.contentConfirmDo }));
+
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(copy.contentLessonNotReady)).toBeTruthy();
+    expect(
+      within(alert).getByText(
+        `${copy.contentExercise} ${ID_B.slice(0, 8)}: ${copy.contentExerciseNoTarget}`,
+      ),
+    ).toBeTruthy();
   });
 
   it('shows an empty line when nothing matches', async () => {

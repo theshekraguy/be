@@ -309,8 +309,11 @@ export function wordKeyAction(press: KeyPress, inTextField: boolean): WordKeyAct
  * The lines of a `WORD_NOT_READY` refusal (NQ5), one per missing item, in the server's
  * order: where it is (the word, or a sense and example as the screen numbers them) and
  * what is missing. Empty for any other error.
+ *
+ * Without the word's detail (Content status lists words, not their senses) a place is
+ * numbered by position — `Sense 1, example 2` — with no part of speech.
  */
-export function wordGapLines(word: AdminWordDetailType, err: unknown): string[] {
+export function wordGapLines(word: AdminWordDetailType | null, err: unknown): string[] {
   if (!(err instanceof AdminApiError) || err.code !== 'WORD_NOT_READY') return [];
   return err.fields.map((field) => {
     const gap = AdminWordLiveGap.safeParse(field.code);
@@ -320,14 +323,21 @@ export function wordGapLines(word: AdminWordDetailType, err: unknown): string[] 
 }
 
 /** `senses.0.examples.1.textBn` → `Sense 1 (adj), example 2`; a word field → `Word`. */
-function gapPlace(word: AdminWordDetailType, path: string): string {
+function gapPlace(word: AdminWordDetailType | null, path: string): string {
   const [head, senseAt, sub, exampleAt] = path.split('.');
-  const sense =
-    head === 'senses' && senseAt !== undefined ? word.senses[Number(senseAt)] : undefined;
+  const senseIndex = head === 'senses' && senseAt !== undefined ? Number(senseAt) : NaN;
+  const exampleIndex = sub === 'examples' && exampleAt !== undefined ? Number(exampleAt) : NaN;
+  if (word === null) {
+    if (!Number.isInteger(senseIndex)) return copy.wordsWord;
+    const place = `${copy.wordsSenseAt} ${senseIndex + 1}`;
+    return Number.isInteger(exampleIndex)
+      ? `${place}, ${copy.wordsExample} ${exampleIndex + 1}`
+      : place;
+  }
+  const sense = word.senses[senseIndex];
   if (sense === undefined) return copy.wordsWord;
   const place = wordsSense(sense.ordinal, sense.pos);
-  const example =
-    sub === 'examples' && exampleAt !== undefined ? sense.examples[Number(exampleAt)] : undefined;
+  const example = sense.examples[exampleIndex];
   return example === undefined ? place : `${place}, ${copy.wordsExample} ${example.ordinal}`;
 }
 

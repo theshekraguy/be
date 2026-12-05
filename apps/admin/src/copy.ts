@@ -28,10 +28,17 @@ export const copy = {
   /** TODO(spec): unknown URLs are not specified. */
   notFound: 'This page does not exist.',
   dashboardTitle: 'Admin',
+  /** The signed-in shell's links to each screen. */
+  navLabel: 'Admin screens',
+  navHome: 'Home',
   wordsTitle: 'Word editor',
   /** TODO(spec): `21 §7` shows the screen's fields and keys, not its labels or messages. */
   wordsQueue: 'Queue',
-  wordsEmpty: 'Nothing left in this queue.',
+  /** The `in_review` queue is empty. Says how a word gets there and where the others are. */
+  wordsEmptyReview:
+    'No words are waiting for review. A word appears here once it is in review: from Content status (Words tab, "Send to review") or loaded in review by the content pipeline. To see draft, live or archived words, change Status above.',
+  wordsSaved: 'Saved.',
+  wordsNothingToSave: 'No changes to save.',
   wordsApproved: 'approved',
   wordsRejected: 'rejected',
   wordsSkipped: 'skipped',
@@ -65,8 +72,15 @@ export const copy = {
   wordsSkip: 'Skip',
   wordsNext: 'Next',
   wordsSave: 'Save',
-  wordsKeys:
-    'Ctrl+Enter approve and next · 1/2/3 pick a mnemonic · s skip · x reject · Esc leaves a field',
+  wordsKeysLabel: 'Keyboard shortcuts',
+  /** Each shortcut and what it does. The bare keys work outside a text field. */
+  wordsKeys: [
+    { keys: 'Ctrl+Enter', does: 'approve and next' },
+    { keys: '1 / 2 / 3', does: 'pick a mnemonic' },
+    { keys: 's', does: 'skip' },
+    { keys: 'x', does: 'reject' },
+    { keys: 'Esc', does: 'leave a field' },
+  ],
   wordsPlay: 'Play',
   /** AQ33: `media_assets` ids have no playable URL in v0.1, so playback is off. */
   wordsAudioUnavailable: 'Audio playback is not available yet: no audio file has a URL.',
@@ -80,12 +94,15 @@ export const copy = {
   /** NQ5: approve refused — the word fails `09 §4.1`'s definition of live. */
   wordsNotReady: 'Not ready to go live (09 §4.1). Missing:',
   wordsWord: 'Word',
+  wordsSenseAt: 'Sense',
   wordsExample: 'example',
   qualityTitle: 'Content quality',
   learnersTitle: 'Learner support',
   learnersSearch: 'Search',
-  /** TODO(spec): the brief doesn't name the search field. */
-  learnersQuery: 'Learner',
+  /** What `searchLearners` matches: an exact id, an exact email, or a username prefix. */
+  learnersQuery: 'Learner id, email or username',
+  learnersQueryHelp:
+    'Paste a full learner id, type a full email address, or the start of a username. A guest has no email or username, so a guest can only be found by id.',
   learnersName: 'Name',
   learnersUsername: 'Username',
   learnersEmail: 'Email',
@@ -177,6 +194,12 @@ export const copy = {
   contentArchive: 'Archive',
   contentForbidden: "Your role can't make this change",
   contentConflict: 'Someone changed this — refreshed',
+  /** EXT-1 / DBQ11: a lesson with an exercise that has nothing to remember cannot go live. */
+  contentLessonNotReady: 'Not ready to go live. These exercises have no word or skill to remember:',
+  contentExerciseNoTarget: 'no word or skill to remember',
+  contentExercise: 'Exercise',
+  contentInvalid: 'The server refused this move.',
+  contentNotFound: 'This item no longer exists. Refresh the list.',
   contentConfirm: 'This makes it visible to learners',
   /** TODO(spec): the brief requires a confirm and does not name these buttons. */
   contentConfirmDo: 'Confirm',
@@ -208,6 +231,17 @@ export const copy = {
    * too, so a blank cell is not mistaken for a missing render.
    */
   qualityNone: '—',
+  /** One line per screen: what it is for. Home lists them; each screen repeats its own. */
+  screenAbout: {
+    words:
+      'Review one word at a time: edit its senses, pick a mnemonic, then approve it live or reject it.',
+    quality:
+      'Exercises whose answers look wrong: too easy, too hard, or not separating strong learners from weak ones.',
+    learners:
+      'Find a learner by id, email or username and read their account, level, streak and forest.',
+    content: 'Move units, lessons and words between draft, review, live and archived.',
+    audit: 'Every admin change and learner lookup, newest first, with what changed.',
+  },
   tasks: {
     words: 'T-071',
     quality: 'T-072',
@@ -281,6 +315,11 @@ export const wordsGap: Readonly<Record<AdminWordLiveGap, string>> = {
   band_missing: 'no band',
   no_pack: 'in no pack',
 };
+
+/** A queue with nothing in it, for a status other than `in_review`. */
+export function wordsEmptyStatus(status: string): string {
+  return `No ${status} words.`;
+}
 
 /** `Sense 1 (adj)`. */
 export function wordsSense(ordinal: number, pos: string): string {

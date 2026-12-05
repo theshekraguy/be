@@ -104,3 +104,15 @@ export function formatAuditJson(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   return JSON.stringify(value, null, JSON_INDENT);
 }
+
+/**
+ * An id as the audit table shows it: its last characters. Our ids are UUIDv7, whose
+ * first eight characters are a timestamp that rows written within a minute share,
+ * so the head would print the same text for every actor and entity. The tail is
+ * random. The full id is the cell's title and is shown whole on the expanded row.
+ */
+const AUDIT_ID_TAIL = 8;
+
+export function auditShortId(id: string): string {
+  return `…${id.slice(-AUDIT_ID_TAIL)}`;
+}

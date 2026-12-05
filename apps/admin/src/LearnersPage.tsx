@@ -1,15 +1,9 @@
-import {
-  useState,
-  type CSSProperties,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router';
-import { layout, radius, textStyle } from '@boro/tokens';
+import { layout } from '@boro/tokens';
 import type { LearnerDetail, LearnerSearchHit } from '@boro/schemas';
-import { Button, Card, HStack, Stack, Text, spaceAt, useTheme } from '@boro/ui';
+import { Button, Card, HStack, Stack, Text, spaceAt } from '@boro/ui';
 import { AdminApiError } from './api';
 import { copy } from './copy';
 import {
@@ -23,6 +17,13 @@ import {
   searchLearners,
   type LearnerQueryReason,
 } from './learners';
+import { ErrorRetry, HeaderText, PageHeader, useControlStyle, useTableStyles } from './ui';
+
+/** The search box is about as wide as the longest thing typed in it: a full UUID. */
+const SEARCH_MAX_WIDTH = layout.contentMaxWidth;
+
+/** A summary card's narrowest, so three sit side by side in the admin column. */
+const SUMMARY_CARD_MIN = layout.contentMaxWidth / 2;
 
 const COLUMN_HEADERS = [
   copy.learnersName,
@@ -99,10 +100,8 @@ export function LearnersPage(): ReactNode {
   }
 
   return (
-    <Stack gap={4}>
-      <Text token="title-l" accessibilityRole="header">
-        {copy.learnersTitle}
-      </Text>
+    <Stack gap={5}>
+      <PageHeader title={copy.learnersTitle} description={copy.screenAbout.learners} />
       <SearchForm draft={draft} error={fieldError} onChange={onChange} onSearch={submit} />
       <SearchResults
         active={activeQ !== null}
@@ -146,7 +145,7 @@ function SearchForm({
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <Stack gap={3}>
+      <Stack gap={3} align="flex-start">
         <SearchField
           value={draft}
           error={error === null ? undefined : queryErrorCopy(error)}
@@ -172,10 +171,9 @@ function SearchField({
   readonly onChange: (value: string) => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }): ReactNode {
-  const theme = useTheme();
-  const face = textStyle('body-l');
+  const control = useControlStyle();
   return (
-    <Stack gap={2}>
+    <Stack gap={2} style={{ width: '100%', maxWidth: SEARCH_MAX_WIDTH }}>
       <label htmlFor="learner-query">
         <Text token="label-m" color="text/secondary">
           {copy.learnersQuery}
@@ -190,26 +188,16 @@ function SearchField({
         autoCorrect="off"
         spellCheck={false}
         aria-invalid={error !== undefined}
+        aria-describedby="learner-query-help"
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        style={{
-          boxSizing: 'border-box',
-          width: '100%',
-          color: theme.colors['text/primary'],
-          backgroundColor: theme.colors['bg/surface'],
-          borderColor: theme.colors['border/strong'],
-          // The same 1px hairline `Box` paints for `borderColor`.
-          borderWidth: 1,
-          borderStyle: 'solid',
-          borderRadius: radius.md,
-          paddingLeft: spaceAt(4),
-          paddingRight: spaceAt(4),
-          minHeight: layout.minTouchTarget,
-          fontFamily: face.fontFamily,
-          fontSize: face.fontSize,
-          lineHeight: `${face.lineHeight}px`,
-        }}
+        style={control}
       />
+      <div id="learner-query-help">
+        <Text token="body-s" color="text/secondary">
+          {copy.learnersQueryHelp}
+        </Text>
+      </div>
       {error !== undefined ? (
         <Text token="body-s" color="danger/text">
           {error}
@@ -251,26 +239,6 @@ function SearchResults({
   return <ResultsTable hits={hits} onOpen={onOpen} />;
 }
 
-function ErrorRetry({ onRetry }: { readonly onRetry: () => void }): ReactNode {
-  return (
-    <Stack gap={3}>
-      <Text token="body-m">{copy.unexpected}</Text>
-      <Button label={copy.retry} variant="secondary" onPress={onRetry} />
-    </Stack>
-  );
-}
-
-function useLearnerCellStyle(): CSSProperties {
-  const theme = useTheme();
-  return {
-    textAlign: 'left',
-    verticalAlign: 'middle',
-    padding: spaceAt(3),
-    borderBottom: `1px solid ${theme.colors['border/hairline']}`,
-    whiteSpace: 'nowrap',
-  };
-}
-
 function ResultsTable({
   hits,
   onOpen,
@@ -278,20 +246,15 @@ function ResultsTable({
   readonly hits: readonly LearnerSearchHit[];
   readonly onOpen: (id: string) => void;
 }): ReactNode {
-  const cell = useLearnerCellStyle();
+  const { frame, table, head, cell } = useTableStyles();
   return (
-    <div style={{ overflowX: 'auto', width: '100%' }}>
-      <table
-        aria-label={copy.learnersTitle}
-        style={{ borderCollapse: 'collapse', width: 'max-content', minWidth: '100%' }}
-      >
+    <div style={frame}>
+      <table aria-label={copy.learnersTitle} style={table}>
         <thead>
           <tr>
             {COLUMN_HEADERS.map((header) => (
-              <th key={header} scope="col" style={cell}>
-                <Text token="label-m" color="text/secondary">
-                  {header}
-                </Text>
+              <th key={header} scope="col" style={head}>
+                <HeaderText>{header}</HeaderText>
               </th>
             ))}
           </tr>
@@ -350,10 +313,8 @@ export function LearnerDetailPage(): ReactNode {
   });
 
   return (
-    <Stack gap={4}>
-      <Text token="title-l" accessibilityRole="header">
-        {copy.learnersTitle}
-      </Text>
+    <Stack gap={5}>
+      <PageHeader title={copy.learnersTitle} />
       <BackToSearch />
       <DetailBody
         loading={detail.isLoading}
@@ -408,51 +369,60 @@ function DetailBody({
 function DetailSummary({ learner }: { readonly learner: LearnerDetail }): ReactNode {
   return (
     <Stack gap={4}>
-      <SummaryCard
-        title={copy.learnersAccount}
-        rows={[
-          [copy.learnersName, shown(learner.displayName)],
-          [copy.learnersUsername, shown(learner.username)],
-          [copy.learnersEmail, shown(learner.email)],
-          [copy.learnersGuest, learner.isGuest ? copy.learnersYes : copy.learnersNo],
-          [copy.learnersStatus, learner.status],
-          [copy.learnersJoined, formatLearnerTime(learner.createdAt)],
-          [copy.learnersLastActive, shownInstant(learner.lastActiveAt)],
-        ]}
-      />
-      <SummaryCard
-        title={copy.learnersLevel}
-        rows={[
-          [copy.learnersBand, learner.level.band],
-          [copy.learnersSubLevel, String(learner.level.subLevel)],
-        ]}
-      />
-      <SummaryCard
-        title={copy.learnersTotals}
-        rows={[
-          [copy.learnersXp, String(learner.totals.xp)],
-          [copy.learnersPearls, String(learner.totals.pearls)],
-          [copy.learnersLessons, String(learner.totals.lessonsCompleted)],
-          [copy.learnersMistakes, String(learner.totals.openMistakes)],
-        ]}
-      />
-      <SummaryCard
-        title={copy.learnersStreak}
-        rows={[
-          [copy.learnersCurrent, String(learner.streak.current)],
-          [copy.learnersLongest, String(learner.streak.longest)],
-          // A calendar day, not an instant. Formatting it as local time could
-          // move it across midnight for the person reading the card.
-          [copy.learnersLastActiveDay, shown(learner.streak.lastActiveDate)],
-        ]}
-      />
-      <SummaryCard
-        title={copy.learnersForest}
-        rows={[
-          [copy.learnersTrees, String(learner.forest.trees)],
-          [copy.learnersMatured, String(learner.forest.maturedWords)],
-        ]}
-      />
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(auto-fill, minmax(${SUMMARY_CARD_MIN}px, 1fr))`,
+          gap: spaceAt(4),
+          alignItems: 'start',
+        }}
+      >
+        <SummaryCard
+          title={copy.learnersAccount}
+          rows={[
+            [copy.learnersName, shown(learner.displayName)],
+            [copy.learnersUsername, shown(learner.username)],
+            [copy.learnersEmail, shown(learner.email)],
+            [copy.learnersGuest, learner.isGuest ? copy.learnersYes : copy.learnersNo],
+            [copy.learnersStatus, learner.status],
+            [copy.learnersJoined, formatLearnerTime(learner.createdAt)],
+            [copy.learnersLastActive, shownInstant(learner.lastActiveAt)],
+          ]}
+        />
+        <SummaryCard
+          title={copy.learnersLevel}
+          rows={[
+            [copy.learnersBand, learner.level.band],
+            [copy.learnersSubLevel, String(learner.level.subLevel)],
+          ]}
+        />
+        <SummaryCard
+          title={copy.learnersTotals}
+          rows={[
+            [copy.learnersXp, String(learner.totals.xp)],
+            [copy.learnersPearls, String(learner.totals.pearls)],
+            [copy.learnersLessons, String(learner.totals.lessonsCompleted)],
+            [copy.learnersMistakes, String(learner.totals.openMistakes)],
+          ]}
+        />
+        <SummaryCard
+          title={copy.learnersStreak}
+          rows={[
+            [copy.learnersCurrent, String(learner.streak.current)],
+            [copy.learnersLongest, String(learner.streak.longest)],
+            // A calendar day, not an instant. Formatting it as local time could
+            // move it across midnight for the person reading the card.
+            [copy.learnersLastActiveDay, shown(learner.streak.lastActiveDate)],
+          ]}
+        />
+        <SummaryCard
+          title={copy.learnersForest}
+          rows={[
+            [copy.learnersTrees, String(learner.forest.trees)],
+            [copy.learnersMatured, String(learner.forest.maturedWords)],
+          ]}
+        />
+      </div>
       <Text token="body-m">{copy.learnersUnavailable}</Text>
     </Stack>
   );
@@ -472,12 +442,12 @@ function SummaryCard({
           {title}
         </Text>
         {rows.map(([label, value]) => (
-          <Stack key={label} gap={1}>
-            <Text token="label-m" color="text/secondary">
+          <HStack key={label} gap={3} justify="space-between" align="center" wrap>
+            <Text token="body-m" color="text/secondary">
               {label}
             </Text>
-            <Text token="body-m">{value}</Text>
-          </Stack>
+            <Text token="label-m">{value}</Text>
+          </HStack>
         ))}
       </Stack>
     </Card>

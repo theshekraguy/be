@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { builtBy, copy } from '../copy';
 import { SCREENS } from '../screens';
@@ -55,8 +55,13 @@ describe('signed-in layout', () => {
     expect(await screen.findByText(`${copy.rolesLabel}: owner, content_editor`)).toBeTruthy();
     expect(screen.getByRole('heading', { name: copy.dashboardTitle })).toBeTruthy();
 
+    // Home says what each screen is for.
     for (const screenDef of SCREENS) {
-      fireEvent.click(screen.getByRole('link', { name: new RegExp(screenDef.title) }));
+      expect(screen.getByText(screenDef.about)).toBeTruthy();
+    }
+
+    for (const screenDef of SCREENS) {
+      fireEvent.click(screen.getByRole('link', { name: new RegExp(`^${screenDef.title} `) }));
       expect(await screen.findByRole('heading', { name: screenDef.title })).toBeTruthy();
       // Every screen but `/learners` fetches on arrival, and this stub has no rows for
       // them, so each shows the generic failure. `/learners` waits for a search, so it shows the form.
@@ -69,6 +74,32 @@ describe('signed-in layout', () => {
       await router.navigate({ to: '/' });
       expect(await screen.findByRole('heading', { name: copy.dashboardTitle })).toBeTruthy();
     }
+  });
+
+  it('links every screen from the top nav on every signed-in page, marking the current one', async () => {
+    stubMe(meResponse());
+    renderAdmin('/learners');
+
+    const nav = await screen.findByRole('navigation', { name: copy.navLabel });
+    const home = within(nav).getByRole('link', { name: copy.navHome });
+    expect(home.getAttribute('aria-current')).toBeNull();
+    expect(
+      within(nav).getByRole('link', { name: copy.learnersTitle }).getAttribute('aria-current'),
+    ).toBe('page');
+
+    // Straight from one screen to another, without going home.
+    fireEvent.click(within(nav).getByRole('link', { name: copy.auditTitle }));
+    expect(await screen.findByRole('heading', { name: copy.auditTitle })).toBeTruthy();
+    expect(
+      within(nav).getByRole('link', { name: copy.auditTitle }).getAttribute('aria-current'),
+    ).toBe('page');
+    expect(
+      within(nav).getByRole('link', { name: copy.learnersTitle }).getAttribute('aria-current'),
+    ).toBeNull();
+
+    fireEvent.click(home);
+    expect(await screen.findByRole('heading', { name: copy.dashboardTitle })).toBeTruthy();
+    expect(home.getAttribute('aria-current')).toBe('page');
   });
 
   it('shows the not-found copy for an unknown path', async () => {

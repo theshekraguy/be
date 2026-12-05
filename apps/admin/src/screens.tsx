@@ -66,6 +66,7 @@ export function SignedInLayout(): ReactNode {
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
+  const theme = useTheme();
   const me = useQuery({
     queryKey: adminMeKey,
     queryFn: fetchAdminMe,
@@ -103,50 +104,129 @@ export function SignedInLayout(): ReactNode {
 
   return (
     <Stack grow>
-      <Box background="bg/surface" paddingX={5} paddingY={3} borderColor="border/hairline">
-        <HStack justify="space-between" align="center" gap={4}>
-          <Stack gap={1}>
-            <Text token="label-l">{copy.appName}</Text>
-            <Text token="body-s" color="text/secondary">
-              {`${copy.rolesLabel}: ${roles}`}
-            </Text>
-          </Stack>
-          <Button
-            label={copy.signOut}
-            variant="secondary"
-            size="sm"
-            disabled={signingOut}
-            onPress={() => {
-              void signOut();
-            }}
-          />
-        </HStack>
+      <Box
+        background="bg/surface"
+        paddingY={3}
+        style={{ borderBottomWidth: 1, borderColor: theme.colors['border/hairline'] }}
+      >
+        <Box
+          paddingX={5}
+          style={{ width: '100%', maxWidth: layout.adminMaxWidth, alignSelf: 'center' }}
+        >
+          <HStack justify="space-between" align="center" gap={5} wrap>
+            <HStack align="center" gap={6} wrap>
+              <Text token="label-l">{copy.appName}</Text>
+              <AdminNav />
+            </HStack>
+            <HStack align="center" gap={4}>
+              <Text token="body-s" color="text/secondary">
+                {`${copy.rolesLabel}: ${roles}`}
+              </Text>
+              <Button
+                label={copy.signOut}
+                variant="secondary"
+                size="sm"
+                disabled={signingOut}
+                onPress={() => {
+                  void signOut();
+                }}
+              />
+            </HStack>
+          </HStack>
+        </Box>
       </Box>
-      <Column>
+      <Column maxWidth={layout.adminMaxWidth}>
         <Outlet />
       </Column>
     </Stack>
   );
 }
 
+/**
+ * Home and the five screens, on every signed-in page, so moving between screens
+ * never needs a trip back home. The current one is marked in words for a screen
+ * reader (`aria-current`) and by weight and colour for the eye.
+ */
+function AdminNav(): ReactNode {
+  const links = [{ to: '/', title: copy.navHome }, ...SCREENS] as const;
+  return (
+    <nav aria-label={copy.navLabel}>
+      <HStack gap={1} wrap align="center">
+        {links.map((link) => (
+          <Link
+            key={link.to}
+            to={link.to}
+            activeOptions={{ exact: link.to === '/' }}
+            style={{ textDecoration: 'none' }}
+          >
+            {({ isActive }) => <NavItem title={link.title} active={isActive} />}
+          </Link>
+        ))}
+      </HStack>
+    </nav>
+  );
+}
+
+function NavItem({
+  title,
+  active,
+}: {
+  readonly title: string;
+  readonly active: boolean;
+}): ReactNode {
+  return (
+    <Box
+      paddingX={3}
+      paddingY={2}
+      borderRadius="sm"
+      {...(active ? { background: 'brand/tint' as const } : {})}
+    >
+      <Text token={active ? 'label-m' : 'body-m'} color={active ? 'brand/text' : 'text/secondary'}>
+        {title}
+      </Text>
+    </Box>
+  );
+}
+
 export function DashboardPage(): ReactNode {
   return (
-    <Stack gap={4}>
+    <Stack gap={5}>
       <Text token="title-l" accessibilityRole="header">
         {copy.dashboardTitle}
       </Text>
-      {SCREENS.map((screen) => (
-        <Link key={screen.to} to={screen.to} style={{ textDecoration: 'none' }}>
-          <Card>
-            <Stack gap={2}>
-              <Text token="title-s">{screen.title}</Text>
-            </Stack>
-          </Card>
-        </Link>
-      ))}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(auto-fill, minmax(${DASHBOARD_CARD_MIN}px, 1fr))`,
+          gap: spaceAt(4),
+        }}
+      >
+        {SCREENS.map((screen) => (
+          <Link
+            key={screen.to}
+            to={screen.to}
+            style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column' }}
+          >
+            <Card>
+              <Stack gap={2}>
+                <Text token="title-s">{screen.title}</Text>
+                <Text token="body-m" color="text/secondary">
+                  {screen.about}
+                </Text>
+              </Stack>
+            </Card>
+          </Link>
+        ))}
+      </div>
     </Stack>
   );
 }
+
+/**
+ * The narrowest a home card gets before the grid drops a column: the learner web
+ * column split in two, so three cards sit side by side in the admin column.
+ */
+const DASHBOARD_CARD_MIN = layout.contentMaxWidth / 2;
 
 export function PlaceholderPage({
   title,
@@ -273,12 +353,19 @@ function Status({ text }: { readonly text: string }): ReactNode {
   );
 }
 
-function Column({ children }: { readonly children: ReactNode }): ReactNode {
+/**
+ * The centred content column. Sign-in keeps the narrow learner web column; the
+ * signed-in screens take the wider admin one (`layout.adminMaxWidth`).
+ */
+function Column({
+  children,
+  maxWidth = layout.contentMaxWidth,
+}: {
+  readonly children: ReactNode;
+  readonly maxWidth?: number;
+}): ReactNode {
   return (
-    <Box
-      padding={5}
-      style={{ width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center' }}
-    >
+    <Box paddingX={5} paddingY={6} style={{ width: '100%', maxWidth, alignSelf: 'center' }}>
       {children}
     </Box>
   );
@@ -346,9 +433,34 @@ function Field({
 }
 
 export const SCREENS = [
-  { to: '/words', title: copy.wordsTitle, task: copy.tasks.words },
-  { to: '/quality', title: copy.qualityTitle, task: copy.tasks.quality },
-  { to: '/learners', title: copy.learnersTitle, task: copy.tasks.learners },
-  { to: '/content', title: copy.contentTitle, task: copy.tasks.content },
-  { to: '/audit', title: copy.auditTitle, task: copy.tasks.audit },
+  {
+    to: '/words',
+    title: copy.wordsTitle,
+    about: copy.screenAbout.words,
+    task: copy.tasks.words,
+  },
+  {
+    to: '/quality',
+    title: copy.qualityTitle,
+    about: copy.screenAbout.quality,
+    task: copy.tasks.quality,
+  },
+  {
+    to: '/learners',
+    title: copy.learnersTitle,
+    about: copy.screenAbout.learners,
+    task: copy.tasks.learners,
+  },
+  {
+    to: '/content',
+    title: copy.contentTitle,
+    about: copy.screenAbout.content,
+    task: copy.tasks.content,
+  },
+  {
+    to: '/audit',
+    title: copy.auditTitle,
+    about: copy.screenAbout.audit,
+    task: copy.tasks.audit,
+  },
 ] as const;

@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { AdminTheme } from './screens';
+import { registerAdminFonts } from './fonts';
 import { createAdminRouter, createQueryClient } from './router';
 
+registerAdminFonts();
 const queryClient = createQueryClient();
 const router = createAdminRouter();
 

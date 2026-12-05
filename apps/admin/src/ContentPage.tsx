@@ -1,14 +1,14 @@
 import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
-import { layout, radius, textStyle } from '@boro/tokens';
+import { layout } from '@boro/tokens';
 import type {
   AdminContentItem,
   AdminContentKind,
   AdminContentListResponse,
   AdminContentStatus,
 } from '@boro/schemas';
-import { Button, HStack, Stack, Text, spaceAt, useTheme } from '@boro/ui';
+import { Button, HStack, Stack, Text } from '@boro/ui';
 import { AdminApiError } from './api';
 import {
   CONTENT_KINDS,
@@ -17,6 +17,7 @@ import {
   applyContentStatus,
   contentListKey,
   contentListQuery,
+  contentMoveLines,
   contentMoveMessage,
   contentMoveNeedsConfirm,
   fetchContentList,
@@ -27,6 +28,31 @@ import {
   type ContentStatusFilter,
 } from './content';
 import { copy } from './copy';
+import {
+  ErrorRetry,
+  HeaderText,
+  PageHeader,
+  ProblemBox,
+  useControlStyle,
+  useTableStyles,
+} from './ui';
+
+/** A refused move, on its row: the message, and anything to fix one per line. */
+interface RowMessage {
+  readonly text: string;
+  readonly lines: readonly string[];
+}
+
+type RowMessages = Readonly<Record<string, RowMessage>>;
+
+/** A filter's narrowest before the row wraps. */
+const CONTROL_MIN_WIDTH = layout.contentMaxWidth / 4;
+
+/**
+ * The move column: room for two buttons side by side and a refusal's list under
+ * them, so a long gap list wraps instead of widening the table.
+ */
+const ACTIONS_WIDTH = layout.contentMaxWidth / 2;
 
 /** Label, status, updated — plus the move buttons, which have no header. */
 const COLUMN_HEADERS = [copy.contentLabel, copy.contentStatus, copy.contentUpdated] as const;
@@ -45,7 +71,7 @@ export function ContentPage(): ReactNode {
   const [status, setStatus] = useState<ContentStatusFilter>('all');
   const [q, setQ] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Readonly<Record<string, string>>>({});
+  const [messages, setMessages] = useState<RowMessages>({});
   const [pendingId, setPendingId] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
 
@@ -124,7 +150,10 @@ export function ContentPage(): ReactNode {
         await navigate({ to: '/login', replace: true });
         return;
       }
-      setMessages((current) => ({ ...current, [item.id]: contentMoveMessage(err) }));
+      setMessages((current) => ({
+        ...current,
+        [item.id]: { text: contentMoveMessage(err), lines: contentMoveLines(err) },
+      }));
       if (err instanceof AdminApiError && err.status === 409) await list.refetch();
     } finally {
       pendingRef.current = null;
@@ -134,10 +163,8 @@ export function ContentPage(): ReactNode {
   }
 
   return (
-    <Stack gap={4}>
-      <Text token="title-l" accessibilityRole="header">
-        {copy.contentTitle}
-      </Text>
+    <Stack gap={5}>
+      <PageHeader title={copy.contentTitle} description={copy.screenAbout.content} />
       <KindTabs kind={kind} onChange={onKind} />
       <ContentFilters status={status} q={q} onStatus={onStatus} onQuery={onQuery} />
       <ContentResults
@@ -207,7 +234,7 @@ function ContentFilters({
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <HStack gap={3} align="flex-start" style={{ width: '100%' }}>
+      <HStack gap={3} align="flex-start" wrap style={{ width: '100%' }}>
         <LabeledControl id="content-status" label={copy.contentStatus}>
           <select
             id="content-status"
@@ -254,7 +281,7 @@ function LabeledControl({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <Stack gap={2} grow style={{ flexBasis: 0, minWidth: 0 }}>
+    <Stack gap={2} grow style={{ flexBasis: 0, minWidth: CONTROL_MIN_WIDTH }}>
       <label htmlFor={id}>
         <Text token="label-m" color="text/secondary">
           {label}
@@ -287,7 +314,7 @@ function ContentResults({
   readonly entries: readonly AdminContentItem[];
   readonly hasNextPage: boolean;
   readonly fetchingNext: boolean;
-  readonly messages: Readonly<Record<string, string>>;
+  readonly messages: RowMessages;
   readonly confirmId: string | null;
   readonly busy: boolean;
   readonly onMove: (item: AdminContentItem, to: AdminContentStatus) => void;
@@ -321,57 +348,17 @@ function ContentResults({
       )}
       {failed ? <ErrorRetry onRetry={onRetry} /> : null}
       {hasNextPage && !failed ? (
-        <Button
-          label={copy.contentLoadMore}
-          variant="secondary"
-          disabled={fetchingNext}
-          onPress={onLoadMore}
-        />
+        <HStack>
+          <Button
+            label={copy.contentLoadMore}
+            variant="secondary"
+            disabled={fetchingNext}
+            onPress={onLoadMore}
+          />
+        </HStack>
       ) : null}
     </Stack>
   );
-}
-
-function ErrorRetry({ onRetry }: { readonly onRetry: () => void }): ReactNode {
-  return (
-    <Stack gap={3}>
-      <Text token="body-m">{copy.unexpected}</Text>
-      <Button label={copy.retry} variant="secondary" onPress={onRetry} />
-    </Stack>
-  );
-}
-
-function useControlStyle(): CSSProperties {
-  const theme = useTheme();
-  const face = textStyle('body-l');
-  return {
-    boxSizing: 'border-box',
-    width: '100%',
-    color: theme.colors['text/primary'],
-    backgroundColor: theme.colors['bg/surface'],
-    borderColor: theme.colors['border/strong'],
-    // The same 1px hairline `Box` paints for `borderColor`.
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderRadius: radius.md,
-    paddingLeft: spaceAt(4),
-    paddingRight: spaceAt(4),
-    minHeight: layout.minTouchTarget,
-    fontFamily: face.fontFamily,
-    fontSize: face.fontSize,
-    lineHeight: `${face.lineHeight}px`,
-  };
-}
-
-function useContentCellStyle(): CSSProperties {
-  const theme = useTheme();
-  return {
-    textAlign: 'left',
-    verticalAlign: 'middle',
-    padding: spaceAt(3),
-    borderBottom: `1px solid ${theme.colors['border/hairline']}`,
-    whiteSpace: 'nowrap',
-  };
 }
 
 function ContentTable({
@@ -384,31 +371,26 @@ function ContentTable({
   onCancel,
 }: {
   readonly entries: readonly AdminContentItem[];
-  readonly messages: Readonly<Record<string, string>>;
+  readonly messages: RowMessages;
   readonly confirmId: string | null;
   readonly busy: boolean;
   readonly onMove: (item: AdminContentItem, to: AdminContentStatus) => void;
   readonly onConfirm: (item: AdminContentItem) => void;
   readonly onCancel: () => void;
 }): ReactNode {
-  const cell = useContentCellStyle();
+  const { frame, table, head, cell } = useTableStyles();
   return (
-    <div style={{ overflowX: 'auto', width: '100%' }}>
-      <table
-        aria-label={copy.contentTitle}
-        style={{ borderCollapse: 'collapse', width: 'max-content', minWidth: '100%' }}
-      >
+    <div style={frame}>
+      <table aria-label={copy.contentTitle} style={table}>
         <thead>
           <tr>
             {COLUMN_HEADERS.map((header) => (
-              <th key={header} scope="col" style={cell}>
-                <Text token="label-m" color="text/secondary">
-                  {header}
-                </Text>
+              <th key={header} scope="col" style={head}>
+                <HeaderText>{header}</HeaderText>
               </th>
             ))}
             {/* The move buttons name themselves, so this column has no header. */}
-            <th scope="col" style={cell} />
+            <th scope="col" style={head} />
           </tr>
         </thead>
         <tbody>
@@ -442,7 +424,7 @@ function ContentRow({
   onCancel,
 }: {
   readonly item: AdminContentItem;
-  readonly message: string | undefined;
+  readonly message: RowMessage | undefined;
   readonly confirming: boolean;
   readonly busy: boolean;
   readonly cell: CSSProperties;
@@ -462,7 +444,7 @@ function ContentRow({
       <td style={cell}>
         <Text token="body-m">{formatContentUpdated(item.updatedAt)}</Text>
       </td>
-      <td style={cell}>
+      <td style={{ ...cell, whiteSpace: 'normal', width: ACTIONS_WIDTH }}>
         <Stack gap={2}>
           {confirming ? (
             <Stack gap={2}>
@@ -498,9 +480,7 @@ function ContentRow({
             </HStack>
           )}
           {message !== undefined ? (
-            <Text token="body-m" color="danger/text">
-              {message}
-            </Text>
+            <ProblemBox message={message.text} lines={message.lines} />
           ) : null}
         </Stack>
       </td>
@@ -508,10 +488,7 @@ function ContentRow({
   );
 }
 
-function omitMessage(
-  current: Readonly<Record<string, string>>,
-  id: string,
-): Readonly<Record<string, string>> {
+function omitMessage(current: RowMessages, id: string): RowMessages {
   if (current[id] === undefined) return current;
   const next = { ...current };
   delete next[id];

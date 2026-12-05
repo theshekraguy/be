@@ -96,8 +96,9 @@ describe('audit log screen', () => {
       expect(screen.getByRole('columnheader', { name: header })).toBeTruthy();
     }
     expect(screen.getByText(formatAuditTime(String(newer.at)))).toBeTruthy();
-    expect(screen.getAllByText(ACTOR_ID)).toHaveLength(2);
-    expect(screen.getAllByText(`user ${ENTITY_ID}`)).toHaveLength(2);
+    // Ids are shortened in the row; the full id is on hover (see the id test below).
+    expect(screen.getAllByText(`…${ACTOR_ID.slice(-8)}`)).toHaveLength(2);
+    expect(screen.getAllByText(`user …${ENTITY_ID.slice(-8)}`)).toHaveLength(2);
     expect(screen.getAllByText('203.0.113.8')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: copy.auditLoadMore })).toBeNull();
 
@@ -269,5 +270,21 @@ describe('audit log screen', () => {
 
     expect(await screen.findByRole('heading', { name: copy.signInTitle })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it('shortens ids to their random tail in the row, keeps them whole on hover, and shows them whole when expanded', async () => {
+    stubAudit(() => auditJson([entry({ action: 'word.approve', entityType: 'word' })], null));
+    renderAdmin('/audit');
+
+    expect(await screen.findByText('word.approve')).toBeTruthy();
+    const actor = screen.getByText(`…${ACTOR_ID.slice(-8)}`);
+    expect(actor.closest('[title]')?.getAttribute('title')).toBe(ACTOR_ID);
+    const entity = screen.getByText(`word …${ENTITY_ID.slice(-8)}`);
+    expect(entity.closest('[title]')?.getAttribute('title')).toBe(`word ${ENTITY_ID}`);
+    expect(screen.queryByText(ACTOR_ID)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: copy.auditExpand }));
+    expect(screen.getByText(ACTOR_ID)).toBeTruthy();
+    expect(screen.getByText(ENTITY_ID)).toBeTruthy();
   });
 });

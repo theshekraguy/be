@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Navigate } from '@tanstack/react-router';
 import type { ContentQualityItem } from '@boro/schemas';
-import { Button, HStack, Stack, Text, spaceAt, useTheme } from '@boro/ui';
+import { Button, HStack, Stack, Text } from '@boro/ui';
 import { AdminApiError } from './api';
 import { copy } from './copy';
 import {
@@ -18,9 +18,9 @@ import {
   qualityListKey,
   qualityListQuery,
   qualityRuleLine,
-  shortId,
   type QualityFlagFilter,
 } from './quality';
+import { ErrorRetry, HeaderText, PageHeader, ShortId, useTableStyles } from './ui';
 
 const COLUMN_HEADERS = [
   copy.qualityExercise,
@@ -62,10 +62,8 @@ export function QualityPage(): ReactNode {
   }
 
   return (
-    <Stack gap={4}>
-      <Text token="title-l" accessibilityRole="header">
-        {copy.qualityTitle}
-      </Text>
+    <Stack gap={5}>
+      <PageHeader title={copy.qualityTitle} description={copy.screenAbout.quality} />
       <FlagChips flag={flag} onChange={onFlag} />
       <RuleLines />
       <QualityResults
@@ -161,52 +159,29 @@ function QualityResults({
       )}
       {failed ? <ErrorRetry onRetry={onRetry} /> : null}
       {hasNextPage && !failed ? (
-        <Button
-          label={copy.qualityLoadMore}
-          variant="secondary"
-          disabled={fetchingNext}
-          onPress={onLoadMore}
-        />
+        <HStack>
+          <Button
+            label={copy.qualityLoadMore}
+            variant="secondary"
+            disabled={fetchingNext}
+            onPress={onLoadMore}
+          />
+        </HStack>
       ) : null}
     </Stack>
   );
 }
 
-function ErrorRetry({ onRetry }: { readonly onRetry: () => void }): ReactNode {
-  return (
-    <Stack gap={3}>
-      <Text token="body-m">{copy.unexpected}</Text>
-      <Button label={copy.retry} variant="secondary" onPress={onRetry} />
-    </Stack>
-  );
-}
-
-function useCellStyle(): CSSProperties {
-  const theme = useTheme();
-  return {
-    textAlign: 'left',
-    verticalAlign: 'middle',
-    padding: spaceAt(3),
-    borderBottom: `1px solid ${theme.colors['border/hairline']}`,
-    whiteSpace: 'nowrap',
-  };
-}
-
 function QualityTable({ entries }: { readonly entries: readonly ContentQualityItem[] }): ReactNode {
-  const cell = useCellStyle();
+  const { frame, table, head, cell } = useTableStyles();
   return (
-    <div style={{ overflowX: 'auto', width: '100%' }}>
-      <table
-        aria-label={copy.qualityTitle}
-        style={{ borderCollapse: 'collapse', width: 'max-content', minWidth: '100%' }}
-      >
+    <div style={frame}>
+      <table aria-label={copy.qualityTitle} style={table}>
         <thead>
           <tr>
             {COLUMN_HEADERS.map((header) => (
-              <th key={header} scope="col" style={cell}>
-                <Text token="label-m" color="text/secondary">
-                  {header}
-                </Text>
+              <th key={header} scope="col" style={head}>
+                <HeaderText>{header}</HeaderText>
               </th>
             ))}
           </tr>
@@ -257,9 +232,7 @@ function QualityRow({
 function IdCell({ id, cell }: { readonly id: string; readonly cell: CSSProperties }): ReactNode {
   return (
     <td style={cell}>
-      <span title={id}>
-        <Text token="body-m">{shortId(id)}</Text>
-      </span>
+      <ShortId id={id} />
     </td>
   );
 }
