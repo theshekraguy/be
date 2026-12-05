@@ -28,6 +28,7 @@ import {
   type Database,
 } from '@boro/db';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
+import { clientInstant } from '../../common/time/client-time.js';
 import { CLIENT_RENDERED_TYPES } from '../learn/clientTypes.js';
 import { withGapLength } from '../learn/gapLength.js';
 import {
@@ -138,8 +139,9 @@ export class MistakesService {
       throw new AppError('EXERCISE_TARGET_MISSING', { meta: { exerciseId: exercise.id } });
     }
 
-    // An offline retry keeps the moment it was done (P39), never a future one.
-    const atMs = Math.min(Date.parse(req.clientTs), this.clock.now());
+    // An offline retry keeps the moment it was done (P39), never a future one and
+    // never one older than `C.time.maxClientLagDays` (AQ30, P131: clamped).
+    const atMs = clientInstant(req.clientTs, this.clock, 'mistake.retry');
     const at = new Date(atMs).toISOString();
     const graded = gradeItem(exercise, req);
     const correct = graded.result.ok;

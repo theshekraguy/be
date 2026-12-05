@@ -18,6 +18,7 @@ import {
 } from '@boro/schemas';
 import {
   createDb,
+  learnerCaptureTexts,
   learnerCards,
   seedMvp,
   seedReviewExercise,
@@ -249,6 +250,75 @@ describeDb('T-046 · My Words', () => {
     expect(res.statusCode, res.body).toBe(200);
     const body = CaptureMyWordResponse.parse(res.json());
     expect(body.myWord).toMatchObject({ text, state: 'pending', word: null });
+  });
+
+  it('never stores the sentence a word was met in, online or replayed (AQ39)', async () => {
+    const w = await ourWords();
+    const { token, userId } = await guest();
+    const pendingText = `${letters()}zz`;
+    const pending = await capture(token, {
+      text: pendingText,
+      source: 'paste',
+      contextSentence: `A private message mentioning ${pendingText}.`,
+    });
+    expect(pending.statusCode, pending.body).toBe(200);
+    const matched = await capture(token, {
+      text: w.lemmas[0],
+      source: 'typed',
+      contextSentence: `Another private line with ${w.lemmas[0]}.`,
+    });
+    expect(matched.statusCode, matched.body).toBe(200);
+    // An old client's queued `word.capture` with a sentence: accepted, sentence dropped.
+    const replayedId = randomUUID();
+    const replayedText = `${letters()}qq`;
+    const synced = await app.inject({
+      method: 'POST',
+      url: '/v1/sync/batch',
+      headers: auth(token),
+      payload: {
+        entries: [
+          {
+            key: randomUUID(),
+            operation: 'word.capture',
+            clientTs: new Date(Date.now() - 60_000).toISOString(),
+            tzOffsetMinutes: 360,
+            deviceInstallId: randomUUID(),
+            payload: {
+              captureId: replayedId,
+              body: { text: replayedText, source: 'paste', contextSentence: 'Sent offline.' },
+            },
+          },
+        ],
+      },
+    });
+    expect(synced.statusCode, synced.body).toBe(200);
+    expect(SyncBatchResponse.parse(synced.json()).results[0]?.status).toBe('applied');
+
+    const stored = await learnerCaptureTexts(db, userId);
+    expect(stored).toHaveLength(3);
+    expect(stored.map((r) => r.contextSentence)).toEqual([null, null, null]);
+    expect(stored.map((r) => r.rawInput).sort()).toEqual(
+      [pendingText, w.lemmas[0], replayedText].sort(),
+    );
+  });
+
+  it("deletes a removed capture's text, pending or matched (AQ39, P122)", async () => {
+    const w = await ourWords();
+    const { token, userId } = await guest();
+    const pendingId = randomUUID();
+    const matchedId = randomUUID();
+    const pendingText = `${letters()}zz`;
+    expect(
+      (await capture(token, { text: pendingText, source: 'typed' }, pendingId)).statusCode,
+    ).toBe(200);
+    expect(
+      (await capture(token, { text: w.lemmas[0], source: 'typed' }, matchedId)).statusCode,
+    ).toBe(200);
+
+    expect((await remove(token, pendingId)).statusCode).toBe(200);
+    expect((await remove(token, matchedId)).statusCode).toBe(200);
+    // No row, so no text: nothing for the content signal or anyone else to read.
+    expect(await learnerCaptureTexts(db, userId)).toEqual([]);
   });
 
   it('refuses text that is not one English word or phrase', async () => {

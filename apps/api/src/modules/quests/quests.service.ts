@@ -26,6 +26,7 @@ import {
   type Database,
 } from '@boro/db';
 import { AppError, NotFoundError } from '../../common/errors/app-error.js';
+import { clientInstant } from '../../common/time/client-time.js';
 import { parseOwnResponse, streakWrites, toEngineStreak } from '../learn/learn.service.js';
 import type { AchievementsService } from '../achievements/achievements.service.js';
 import { unlockAfterReward } from '../achievements/unlock.js';
@@ -107,7 +108,8 @@ export class QuestsService {
     req: ClaimChestRequest,
     idempotencyKey: string,
   ): Promise<ClaimChestResponse> {
-    const atMs = Math.min(Date.parse(req.clientTs), this.clock.now());
+    // The day whose chest this is: the device's, inside the AQ30 window (P131).
+    const atMs = clientInstant(req.clientTs, this.clock, 'quest.claim');
     const today = localDate(atMs, req.tzOffsetMinutes);
 
     let reward: ChestReward | null = null;

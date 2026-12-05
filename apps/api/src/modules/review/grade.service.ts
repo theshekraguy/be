@@ -35,6 +35,7 @@ import {
   type RewardWrites,
 } from '@boro/db';
 import { AppError, NotFoundError, UnauthenticatedError } from '../../common/errors/app-error.js';
+import { clientInstant } from '../../common/time/client-time.js';
 import {
   MAX_TRUSTED_ELAPSED_MS,
   assertServerGraded,
@@ -172,8 +173,9 @@ export class GradeService {
       throw new AppError('SRS_CARD_SUSPENDED', { meta: { cardId } });
     }
 
-    // An offline review keeps the moment it was done (P39's rule), never a future one.
-    const atMs = Math.min(Date.parse(req.clientTs), this.clock.now());
+    // An offline review keeps the moment it was done (P39's rule), never a future one
+    // and never one older than `C.time.maxClientLagDays` (AQ30, P131: clamped).
+    const atMs = clientInstant(req.clientTs, this.clock, 'review.grade');
     // `05 §8.3`: a review done before the card's latest one (an offline grade synced
     // after an online one) is slotted into the log, not applied on top (T-032b).
     const late =

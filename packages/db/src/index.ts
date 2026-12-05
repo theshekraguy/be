@@ -22,6 +22,7 @@ export {
 } from './seed/review.js';
 export type { ReviewCardSeed, ReviewExerciseSeed } from './seed/review.js';
 export {
+  backdateLessonVersion,
   clearExerciseCardTarget,
   seedJournal,
   seedLessonCompleted,
@@ -184,8 +185,8 @@ export { loadProgress } from './queries/progress.js';
 export { loadReport } from './queries/report.js';
 export type { ReportRows } from './queries/report.js';
 export { loadPath } from './queries/path.js';
-export { loadUnitPack } from './queries/lessonPack.js';
-export type { PackLessonRow, UnitPackRows } from './queries/lessonPack.js';
+export { findOfflinePlayRecord, loadUnitPack, recordPackServed } from './queries/lessonPack.js';
+export type { OfflinePlayRecord, PackLessonRow, UnitPackRows } from './queries/lessonPack.js';
 export {
   countSessionWrongs,
   listServableSkillExplanations,
@@ -385,6 +386,7 @@ export {
   findCapturedAmong,
   findLiveWordsByLemmas,
   findMyWord,
+  learnerCaptureTexts,
   listCapturedWordIds,
   listMyWords,
   removeMyWord,
@@ -395,6 +397,7 @@ export type {
   CaptureOutcome,
   CaptureRow,
   CaptureStatusValue,
+  StoredCaptureText,
 } from './queries/myWords.js';
 export type {
   NoteCursor,
