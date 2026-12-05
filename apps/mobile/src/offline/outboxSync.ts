@@ -72,6 +72,16 @@ export function pendingOutboxCount(): Promise<number> {
 }
 
 /**
+ * Entries still waiting to be sent, oldest first — what the device's offline mirror
+ * reads (the path after an offline lesson). Quarantined ones are left out: the server
+ * refused them, so nothing they did will happen.
+ */
+export async function pendingOutboxRows(): Promise<OutboxRow[]> {
+  const store = sqliteOutboxStore(offlineDb);
+  return store.pending(await store.pendingCount());
+}
+
+/**
  * Every entry not yet applied — pending and quarantined — as the Notebook's catch-up
  * reads them, so a note with an unsent or refused write is never overwritten (P127).
  */

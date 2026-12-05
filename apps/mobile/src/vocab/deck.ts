@@ -107,3 +107,36 @@ function deviceDay(d: Date): string {
 export function deckHasWork(deck: Pick<VocabDeckResponse, 'items'>): boolean {
   return playableDeck(deck.items).length > 0;
 }
+
+/** What the My Words list shows where Practise goes. */
+export type PractiseView =
+  | { readonly kind: 'practise' }
+  | { readonly kind: 'none' }
+  /** No Practise, and why: the same sentence the deck itself would say (P146). */
+  | { readonly kind: 'why'; readonly key: BnKey; readonly next: DeckNextReview | null };
+
+/**
+ * Practise, or the reason there is none (P130, P146). Practise needs a playable item
+ * (P130); until the deck answers, or if it fails, Practise stays, so a slow network
+ * hides nothing. Without one, the list says what the deck would say, in the deck's
+ * order (`deckEmptyKey`): today's new-word allowance is spent (a new word is waiting
+ * for tomorrow, `07 §2.3`), or every word is already scheduled, or nothing can be
+ * practised. Before P146 the list checked only "scheduled", so a learner whose
+ * allowance a lesson had spent saw no Practise and no reason (founder, 2026-12-05).
+ */
+export function myWordsPractise(
+  studyable: boolean,
+  deck:
+    | Pick<VocabDeckResponse, 'items' | 'newAvailable' | 'newCardsAllowedToday' | 'nextDueAt'>
+    | undefined,
+  now: Date,
+): PractiseView {
+  if (!studyable) return { kind: 'none' };
+  if (deck === undefined || deckHasWork(deck)) return { kind: 'practise' };
+  const key = deckEmptyKey(deck, 'myWords.deck.empty');
+  return {
+    kind: 'why',
+    key,
+    next: key === 'vocab.deck.scheduled' ? deckNextReview(deck.nextDueAt, now) : null,
+  };
+}

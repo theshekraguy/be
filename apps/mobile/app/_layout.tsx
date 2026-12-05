@@ -41,7 +41,7 @@ import {
   themeChoice,
 } from '../src/settings/device';
 import { SETTINGS_QUERY_KEY } from '../src/settings/state';
-import { connectivity, outcomeOf } from '../src/net/connectivity';
+import { connectivity, outcomeOf, reachedNetwork } from '../src/net/connectivity';
 import { useSyncLoop } from '../src/offline/useSyncLoop';
 
 // Held until the fonts are registered. Showing a frame of Latin fallback and then
@@ -56,9 +56,14 @@ void SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient({
   // Every request reports whether it reached the server, so the app shows ONE
   // offline banner instead of a "try again" card per section (`04 §6.11`).
+  // A read of the device's own database is not a request (`DEVICE_READ`).
   queryCache: new QueryCache({
-    onError: (err) => connectivity.report(outcomeOf(err)),
-    onSuccess: () => connectivity.report('ok'),
+    onError: (err, query) => {
+      if (reachedNetwork(query.meta)) connectivity.report(outcomeOf(err));
+    },
+    onSuccess: (_data, query) => {
+      if (reachedNetwork(query.meta)) connectivity.report('ok');
+    },
   }),
   mutationCache: new MutationCache({
     onError: (err) => connectivity.report(outcomeOf(err)),

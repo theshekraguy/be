@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
-import { createConnectivity, isNetworkFailure, outcomeOf } from '../connectivity';
+import {
+  DEVICE_READ,
+  createConnectivity,
+  isNetworkFailure,
+  outcomeOf,
+  reachedNetwork,
+} from '../connectivity';
 
 describe('connectivity (04 §6.11 — one offline banner)', () => {
   it('treats only a request that never arrived as a network failure', () => {
@@ -44,5 +50,14 @@ describe('connectivity (04 §6.11 — one offline banner)', () => {
     stop();
     c.report('network');
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('reachedNetwork', () => {
+  // A read of the outbox succeeds with the radio off; it must not end the offline banner.
+  it('leaves device reads out of the network signal', () => {
+    expect(reachedNetwork(DEVICE_READ)).toBe(false);
+    expect(reachedNetwork(undefined)).toBe(true);
+    expect(reachedNetwork({ other: true })).toBe(true);
   });
 });

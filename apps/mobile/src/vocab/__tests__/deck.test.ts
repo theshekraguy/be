@@ -9,6 +9,7 @@ import {
   deckNextReview,
   deckProgress,
   firstStep,
+  myWordsPractise,
   nextTally,
   playableDeck,
   vocabDeckQueryKey,
@@ -162,5 +163,57 @@ describe('deckHasWork', () => {
     expect(deckHasWork({ items: [] })).toBe(false);
     expect(deckHasWork({ items: [fresh()] })).toBe(true);
     expect(deckHasWork({ items: [review()] })).toBe(true);
+  });
+});
+
+// T-046 phone pass, 2026-12-05: a brand-new word in our list, after a lesson had spent
+// the day's new-word allowance, gave no Practise and no reason — or "already learning
+// these words", which was untrue for the word just added.
+describe('myWordsPractise', () => {
+  const now = new Date(2026, 11, 5, 10, 0);
+  const later = new Date(2026, 11, 5, 18, 0).toISOString();
+  const deck = (patch: Partial<Parameters<typeof myWordsPractise>[1] & object>) => ({
+    items: [],
+    newAvailable: 0,
+    newCardsAllowedToday: 5,
+    nextDueAt: null,
+    ...patch,
+  });
+
+  it('offers Practise when the deck can play something, and while it has not answered', () => {
+    expect(myWordsPractise(true, deck({ items: [fresh()], newAvailable: 1 }), now)).toEqual({
+      kind: 'practise',
+    });
+    expect(myWordsPractise(true, undefined, now)).toEqual({ kind: 'practise' });
+  });
+
+  it('says the new word waits for tomorrow when the allowance is spent, not that it is scheduled', () => {
+    expect(
+      myWordsPractise(
+        true,
+        deck({ newAvailable: 1, newCardsAllowedToday: 0, nextDueAt: later }),
+        now,
+      ),
+    ).toEqual({ kind: 'why', key: 'vocab.deck.limitReached', next: null });
+  });
+
+  it('says when the next review is when every word is already scheduled (P130)', () => {
+    expect(myWordsPractise(true, deck({ nextDueAt: later }), now)).toEqual({
+      kind: 'why',
+      key: 'vocab.deck.scheduled',
+      next: { kind: 'today' },
+    });
+  });
+
+  it('says there is nothing to practise for words with no item to ask', () => {
+    expect(myWordsPractise(true, deck({}), now)).toEqual({
+      kind: 'why',
+      key: 'myWords.deck.empty',
+      next: null,
+    });
+  });
+
+  it('shows nothing until one of the words is ours', () => {
+    expect(myWordsPractise(false, deck({ items: [fresh()] }), now)).toEqual({ kind: 'none' });
   });
 });
