@@ -2,7 +2,8 @@ import { Controller, Get, Header, Inject, Param, Req, Res, UseGuards } from '@ne
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { LessonPackManifest } from '@boro/schemas';
-import { AuthGuard } from '../auth/auth.guard.js';
+import { AuthGuard, CurrentLearner } from '../auth/auth.guard.js';
+import type { AuthenticatedLearner } from '../auth/auth.service.js';
 import type { PackService } from './pack.service.js';
 import { PACK_SERVICE } from './path.tokens.js';
 
@@ -35,8 +36,9 @@ export class PackController {
     @Res() reply: FastifyReply,
     @Param('unitId') unitId: string,
     @Param('packId') packId: string,
+    @CurrentLearner() learner: AuthenticatedLearner,
   ): Promise<void> {
-    const pack = await this.packs.body(unitId, packId);
+    const pack = await this.packs.body(learner.userId, unitId, packId);
     const etag = `"${pack.sha256}"`;
     void reply.header('ETag', etag).header('Cache-Control', 'private, max-age=31536000, immutable');
     if (matches(req.headers['if-none-match'], etag)) {

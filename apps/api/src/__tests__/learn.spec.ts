@@ -760,26 +760,70 @@ describeDb('T-008 · one exercise end to end', () => {
       expect(body.streak).toMatchObject({ currentLength: 10, freezesHeld: 1 });
     });
 
-    describe('AQ30 (P131): the day a completion earns is inside [now − 7 days, now]', () => {
+    describe('AQ30 (P131): the day a completion earns is inside [max(now − 7 d, session start), now]', () => {
       const DAY = 86_400_000;
       const at = (ms: number) => ({
         ...completeBody(),
         clientCompletedAt: new Date(ms).toISOString(),
       });
-      /** Local days (UTC+6) the window's first instant can fall on while the test runs. */
-      const windowStart = (before: number, after: number) =>
-        new Set([
-          localDate(before - MAX_CLIENT_LAG_MS, 360),
-          localDate(after - MAX_CLIENT_LAG_MS, 360),
-        ]);
+      /** Local days (UTC+6) an instant `ago` before now can fall on while the test runs. */
+      const daysAround = (before: number, after: number, ago: number) =>
+        new Set([localDate(before - ago, 360), localDate(after - ago, 360)]);
 
-      it('keeps a completion from inside the window on the day it happened (P39)', async () => {
-        const threeDaysAgo = Date.now() - 3 * DAY;
-        const res = await complete(await answeredSession(), randomUUID(), at(threeDaysAgo));
+      /**
+       * A session row whose recorded start is `startedAgo` in the past — one replayed
+       * from an offline pack, or made before P131 — answered correctly online.
+       */
+      async function answeredOldSession(startedAgo: number): Promise<string> {
+        const session = await createLessonSession(db, {
+          userId: LEARNER,
+          lessonId: SEED_IDS.completableLesson,
+          lessonVersion: 1,
+          mode: 'normal',
+          itemCount: 1,
+          srsInjected: 0,
+          itemIds: [SEED_IDS.completableExercise],
+          startedAt: new Date(Date.now() - startedAgo).toISOString(),
+          clientTzOffsetMinutes: 360,
+        });
+        const answered = await app.inject({
+          method: 'POST',
+          url: `/v1/learn/lesson-sessions/${session.id}/answers`,
+          headers: headers(randomUUID()),
+          payload: { ...answerBody('a'), itemId: SEED_IDS.completableExercise },
+        });
+        expect(answered.statusCode, answered.body).toBe(201);
+        return session.id;
+      }
+
+      it('lands an online completion sent 3 days back on the day the session was created: today (P131 (1))', async () => {
+        const before = Date.now();
+        const sessionId = await answeredSession();
+        const res = await complete(sessionId, randomUUID(), at(before - 3 * DAY));
+        const after = Date.now();
         expect(res.statusCode, res.body).toBe(200);
         const body = CompleteSessionResponse.parse(res.json());
-        expect(body.streak.lastActiveDate).toBe(localDate(threeDaysAgo, 360));
+        // Clamped, not refused: the lesson earns in full, on the day it was really played.
+        expect(body.xp.total).toBe(27);
+        expect(daysAround(before, after, 0)).toContain(body.streak.lastActiveDate);
         expect(body.streak.extendedToday).toBe(true);
+      });
+
+      it('cannot fill yesterday from an online session either', async () => {
+        const before = Date.now();
+        // Last active two days ago: completing "yesterday" would extend the streak to 4.
+        await seedStreak(db, LEARNER, {
+          currentLength: 3,
+          longestLength: 3,
+          lastActiveDate: localDate(before - 2 * DAY, 360),
+        });
+        const res = await complete(await answeredSession(), randomUUID(), at(before - DAY));
+        expect(res.statusCode, res.body).toBe(200);
+        const body = CompleteSessionResponse.parse(res.json());
+        expect(daysAround(before, Date.now(), 0)).toContain(body.streak.lastActiveDate);
+        // Today, two days after the last active day: the streak is not extended.
+        expect(body.streak.currentLength).toBe(1);
+        expect(body.streak.longestLength).toBe(3);
       });
 
       it('lands a completion from a clock set forward on today, not tomorrow', async () => {
@@ -788,26 +832,37 @@ describeDb('T-008 · one exercise end to end', () => {
         const after = Date.now();
         expect(res.statusCode, res.body).toBe(200);
         const body = CompleteSessionResponse.parse(res.json());
-        expect([localDate(before, 360), localDate(after, 360)]).toContain(
-          body.streak.lastActiveDate,
+        expect(daysAround(before, after, 0)).toContain(body.streak.lastActiveDate);
+      });
+
+      it('keeps a completion after its recorded start, inside the window, on its own day (P39)', async () => {
+        const threeDaysAgo = Date.now() - 3 * DAY;
+        const res = await complete(
+          await answeredOldSession(4 * DAY),
+          randomUUID(),
+          at(threeDaysAgo),
         );
+        expect(res.statusCode, res.body).toBe(200);
+        const body = CompleteSessionResponse.parse(res.json());
+        expect(body.streak.lastActiveDate).toBe(localDate(threeDaysAgo, 360));
       });
 
       it('cannot fill a missed day older than the window: it is clamped, and still earns', async () => {
-        // Last active 9 days ago; a clock set back 8 days would extend the streak to 6.
+        // Last active 9 days ago; a completion dated 8 days ago would extend the streak to 6.
         const before = Date.now();
         await seedStreak(db, LEARNER, {
           currentLength: 5,
           longestLength: 5,
           lastActiveDate: localDate(before - 9 * DAY, 360),
         });
-        const res = await complete(await answeredSession(), randomUUID(), at(before - 8 * DAY));
+        const sessionId = await answeredOldSession(10 * DAY);
+        const res = await complete(sessionId, randomUUID(), at(before - 8 * DAY));
         const after = Date.now();
         expect(res.statusCode, res.body).toBe(200);
         const body = CompleteSessionResponse.parse(res.json());
         // The lesson is not refused: its XP stands (I4), on the window's first day.
         expect(body.xp.total).toBeGreaterThan(0);
-        expect(windowStart(before, after)).toContain(body.streak.lastActiveDate);
+        expect(daysAround(before, after, MAX_CLIENT_LAG_MS)).toContain(body.streak.lastActiveDate);
         // That day is two after the last active one: no extension, and nothing lost.
         expect(body.streak.currentLength).toBe(1);
         expect(body.streak.longestLength).toBe(5);

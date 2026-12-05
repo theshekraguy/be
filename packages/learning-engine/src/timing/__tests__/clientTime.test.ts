@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_CLIENT_LAG_MS, boundClientTime } from '../clientTime.js';
+import { MAX_CLIENT_LAG_MS, boundClientTime, offlinePlayFloor } from '../clientTime.js';
 import { localDate } from '../localDay.js';
 import { fixedClock } from '../../clock.js';
 import { C } from '../../constants.js';
@@ -56,5 +56,69 @@ describe('boundClientTime — AQ30, P131', () => {
     const later = fixedClock(NOW + 30 * DAY_MS);
     expect(boundClientTime(NOW, later)).toMatchObject({ clamped: 'behind' });
     expect(boundClientTime(NOW, clock)).toMatchObject({ clamped: 'none' });
+  });
+});
+
+describe('boundClientTime with a server-recorded floor — P131 (1), (2)', () => {
+  it('lifts a time before the floor to the floor: an online session cannot end before it began', () => {
+    const startedAt = NOW - 60 * 60_000;
+    const threeDaysAgo = NOW - 3 * DAY_MS;
+    expect(boundClientTime(threeDaysAgo, clock, startedAt)).toEqual({
+      atMs: startedAt,
+      clamped: 'floor',
+      offByMs: threeDaysAgo - startedAt,
+    });
+    expect(localDate(boundClientTime(threeDaysAgo, clock, startedAt).atMs, DHAKA)).toBe(
+      localDate(NOW, DHAKA),
+    );
+  });
+
+  it('keeps a time at or after the floor as sent', () => {
+    const floor = NOW - DAY_MS;
+    expect(boundClientTime(floor, clock, floor)).toEqual({
+      atMs: floor,
+      clamped: 'none',
+      offByMs: 0,
+    });
+    expect(boundClientTime(NOW - 1, clock, floor).clamped).toBe('none');
+  });
+
+  it('never lets a floor older than the window widen it', () => {
+    const b = boundClientTime(NOW - 10 * DAY_MS, clock, NOW - 30 * DAY_MS);
+    expect(b).toMatchObject({ atMs: NOW - MAX_CLIENT_LAG_MS, clamped: 'behind' });
+  });
+
+  it("caps a floor after the server's now at now", () => {
+    expect(boundClientTime(NOW - DAY_MS, clock, NOW + DAY_MS)).toMatchObject({
+      atMs: NOW,
+      clamped: 'floor',
+    });
+  });
+
+  it('ignores a floor that is not a time', () => {
+    expect(boundClientTime(NOW - DAY_MS, clock, Number.NaN).clamped).toBe('none');
+  });
+});
+
+describe('offlinePlayFloor — P131 (2)', () => {
+  it('is the later of the first download and the version publication', () => {
+    expect(
+      offlinePlayFloor(
+        { firstServedAtMs: NOW - 5 * DAY_MS, versionPublishedAtMs: NOW - 9 * DAY_MS },
+        clock,
+      ),
+    ).toBe(NOW - 5 * DAY_MS);
+    expect(
+      offlinePlayFloor(
+        { firstServedAtMs: NOW - 9 * DAY_MS, versionPublishedAtMs: NOW - 2 * DAY_MS },
+        clock,
+      ),
+    ).toBe(NOW - 2 * DAY_MS);
+  });
+
+  it("is the server's now when this learner was never served the pack", () => {
+    expect(
+      offlinePlayFloor({ firstServedAtMs: null, versionPublishedAtMs: NOW - 9 * DAY_MS }, clock),
+    ).toBe(NOW);
   });
 });

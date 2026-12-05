@@ -17,7 +17,9 @@ import {
   createDb,
   learnerRewardTotals,
   loadUnitPack,
+  backdateLessonVersion,
   publishLessonVersion,
+  recordPackServed,
   seedMvp,
   seedStreak,
   type Database,
@@ -387,36 +389,94 @@ describeDb('T-032a · POST /v1/sync/batch', () => {
     expect(again.results.map((r) => r.status)).toEqual(['replayed', 'replayed', 'replayed']);
   });
 
-  it('applies a lesson from a clock set back past the window, on its first day (AQ30, P131)', async () => {
+  describe('AQ30, P131 (2): an offline lesson cannot predate its pack', () => {
     const DAY = 86_400_000;
-    const v = await publishedVersion();
-    const before = Date.now();
-    // Last active 9 days ago, so an 8-day-old completion would extend the streak.
-    await seedStreak(db, LEARNER, {
-      currentLength: 5,
-      longestLength: 5,
-      lastActiveDate: localDate(before - 9 * DAY, TZ),
-    });
-    const [create, answer, complete] = offlineFromPack(v).map((e) => {
-      const shifted = (iso: string) => new Date(Date.parse(iso) - 8 * DAY).toISOString();
-      const body = (e.payload as { body: Record<string, unknown> }).body;
-      for (const field of ['clientStartedAt', 'clientTs', 'clientCompletedAt']) {
-        if (typeof body[field] === 'string') body[field] = shifted(body[field]);
-      }
-      return { ...e, clientTs: shifted(e.clientTs) };
-    });
-    const res = await sync([create!, answer!, complete!]);
-    const after = Date.now();
 
-    // Clamped, never refused: the offline lesson and everything it earned are kept.
-    expect(res.results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
-    const done = CompleteSessionResponse.parse(res.results[2]?.result);
-    expect(done.xp.total).toBeGreaterThan(0);
-    expect([
-      localDate(before - MAX_CLIENT_LAG_MS, TZ),
-      localDate(after - MAX_CLIENT_LAG_MS, TZ),
-    ]).toContain(done.streak.lastActiveDate);
-    expect(done.streak.currentLength).toBe(1);
+    /** `offlineFromPack`, every client time moved `back` into the past. */
+    function playedAgo(v: { lessonVersionId: string; itemIds: string[] }, back: number) {
+      return offlineFromPack(v).map((e) => {
+        const shifted = (iso: string) => new Date(Date.parse(iso) - back).toISOString();
+        const body = (e.payload as { body: Record<string, unknown> }).body;
+        for (const field of ['clientStartedAt', 'clientTs', 'clientCompletedAt']) {
+          if (typeof body[field] === 'string') body[field] = shifted(body[field]);
+        }
+        return { ...e, clientTs: shifted(e.clientTs) };
+      });
+    }
+
+    /** A version published, and first served to this learner, `publishedAgo` / `servedAgo` back. */
+    async function packFrom(publishedAgo: number, servedAgo: number) {
+      const v = await publishedVersion();
+      await backdateLessonVersion(
+        db,
+        v.lessonVersionId,
+        new Date(Date.now() - publishedAgo).toISOString(),
+      );
+      await recordPackServed(db, {
+        userId: LEARNER,
+        unitId: SEED_IDS.unit,
+        at: new Date(Date.now() - servedAgo).toISOString(),
+      });
+      return v;
+    }
+
+    const completion = (res: SyncBatchResponse) => {
+      expect(res.results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
+      return CompleteSessionResponse.parse(res.results[2]?.result);
+    };
+
+    it('keeps a genuine offline lesson on the day it was played', async () => {
+      const v = await packFrom(5 * DAY, 4 * DAY);
+      const done = completion(await sync(playedAgo(v, 3 * DAY)));
+      expect(done.streak.lastActiveDate).toBe(localDate(Date.now() - 3 * DAY - 30_000, TZ));
+    });
+
+    it('lands a clock set back past the download on the download, never before', async () => {
+      const v = await packFrom(5 * DAY, 2 * DAY);
+      const before = Date.now();
+      const done = completion(await sync(playedAgo(v, 4 * DAY)));
+      const after = Date.now();
+      expect(done.xp.total).toBeGreaterThan(0);
+      expect([localDate(before - 2 * DAY, TZ), localDate(after - 2 * DAY, TZ)]).toContain(
+        done.streak.lastActiveDate,
+      );
+    });
+
+    it('counts a lesson from a pack this learner was never served on the day it syncs', async () => {
+      // The ids are the same for every learner (e.g. another account's download), so
+      // nothing proves when this one was played: it still earns in full, today.
+      const v = await publishedVersion();
+      await backdateLessonVersion(
+        db,
+        v.lessonVersionId,
+        new Date(Date.now() - 5 * DAY).toISOString(),
+      );
+      const before = Date.now();
+      const done = completion(await sync(playedAgo(v, 2 * DAY)));
+      const after = Date.now();
+      expect(done.xp.total).toBeGreaterThan(0);
+      expect([localDate(before, TZ), localDate(after, TZ)]).toContain(done.streak.lastActiveDate);
+    });
+
+    it('applies a lesson from a clock set back past the window, on its first day', async () => {
+      const v = await packFrom(10 * DAY, 9 * DAY);
+      const before = Date.now();
+      // Last active 9 days ago, so an 8-day-old completion would extend the streak.
+      await seedStreak(db, LEARNER, {
+        currentLength: 5,
+        longestLength: 5,
+        lastActiveDate: localDate(before - 9 * DAY, TZ),
+      });
+      const done = completion(await sync(playedAgo(v, 8 * DAY)));
+      const after = Date.now();
+      // Clamped, never refused: the offline lesson and everything it earned are kept.
+      expect(done.xp.total).toBeGreaterThan(0);
+      expect([
+        localDate(before - MAX_CLIENT_LAG_MS, TZ),
+        localDate(after - MAX_CLIENT_LAG_MS, TZ),
+      ]).toContain(done.streak.lastActiveDate);
+      expect(done.streak.currentLength).toBe(1);
+    });
   });
 
   it('accepts the version the device played after the lesson was republished (05 §8.3)', async () => {

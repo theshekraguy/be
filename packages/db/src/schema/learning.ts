@@ -917,6 +917,9 @@ export const unitProgress = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
       .defaultNow()
       .notNull(),
+    // `0014_unit_pack_first_served.sql` (AQ30, P131): when the server first served this
+    // learner the unit's offline pack — the floor of a lesson played from it.
+    packFirstServedAt: timestamp('pack_first_served_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
     index('unit_progress_unit_id_fk_idx').using(

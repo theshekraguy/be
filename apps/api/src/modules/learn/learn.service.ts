@@ -20,6 +20,7 @@ import {
   localDate,
   mistakeStep,
   nextRefillAt,
+  offlinePlayFloor,
   newCard,
   reviewSlotCount,
   scheduleCard,
@@ -69,6 +70,7 @@ import {
   createLessonSession,
   findLessonVersion,
   insertOfflineSession,
+  findOfflinePlayRecord,
   ensureHeartsState,
   findLiveLesson,
   findOpenSession,
@@ -165,8 +167,9 @@ export class LearnService {
       itemCount: placed.length,
       srsInjected,
       itemIds: placed.map((item) => item.itemId),
-      // AQ30 (P131): stored bounded, like every client time; it earns nothing itself.
-      startedAt: clientInstantIso(req.clientStartedAt, this.clock, 'session.start'),
+      // AQ30, P131 (1): an online session starts when the SERVER receives it. That is
+      // the floor its completion is clamped to, so a clock set back cannot move it.
+      startedAt: new Date(nowMs).toISOString(),
       clientTzOffsetMinutes: req.tzOffsetMinutes,
       ...(idempotencyKey !== null ? { idempotencyKey } : {}),
     });
@@ -219,6 +222,25 @@ export class LearnService {
       });
     }
 
+    // AQ30, P131 (2): a lesson played from a pack cannot have started before this
+    // learner was first served the unit's pack, nor before the version existed.
+    const played = await findOfflinePlayRecord(this.db, {
+      userId,
+      lessonId: req.lessonId,
+      lessonVersionId: req.lessonVersionId,
+    });
+    const floorMs =
+      played === null
+        ? this.clock.now()
+        : offlinePlayFloor(
+            {
+              firstServedAtMs:
+                played.packFirstServedAt === null ? null : Date.parse(played.packFirstServedAt),
+              versionPublishedAtMs: Date.parse(played.versionPublishedAt),
+            },
+            this.clock,
+          );
+
     const session = await insertOfflineSession(this.db, {
       id: sessionId,
       userId,
@@ -229,7 +251,7 @@ export class LearnService {
       // Offline, the device plays the pack alone: no due reviews are mixed in.
       srsInjected: 0,
       itemIds: snapshotIds,
-      startedAt: clientInstantIso(req.clientStartedAt, this.clock, 'session.start'),
+      startedAt: clientInstantIso(req.clientStartedAt, this.clock, 'session.start', floorMs),
       clientTzOffsetMinutes: req.tzOffsetMinutes,
       idempotencyKey,
     });
@@ -436,11 +458,18 @@ export class LearnService {
     req: CompleteSessionRequest,
     idempotencyKey: string,
   ): Promise<CompleteSessionResponse> {
-    // A completion cannot be in the future (P39), nor more than
-    // `C.time.maxClientLagDays` in the past (AQ30, P131): it is clamped into that
-    // window, never refused. An offline one arriving late keeps the moment the
-    // learner finished, so it lands on the day they earned it.
-    const completedAtMs = clientInstant(req.clientCompletedAt, this.clock, 'session.complete');
+    // A completion cannot be in the future (P39), more than `C.time.maxClientLagDays`
+    // in the past, or before its session started as the server recorded it (AQ30,
+    // P131): it is clamped into that window, never refused. An offline one arriving
+    // late keeps the moment the learner finished, so it lands on the day they earned
+    // it. A session that is gone or done fails in the claim below, whatever the time.
+    const open = await findOpenSession(this.db, sessionId, userId);
+    const completedAtMs = clientInstant(
+      req.clientCompletedAt,
+      this.clock,
+      'session.complete',
+      open === null ? null : Date.parse(open.startedAt),
+    );
     const today = localDate(completedAtMs, req.tzOffsetMinutes);
 
     let decided: Decided | null = null;

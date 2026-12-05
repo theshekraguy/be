@@ -56,7 +56,7 @@ export {
   wholeDaysElapsed,
 } from './timing/localDay.js';
 export type { LocalDate, OffsetJump } from './timing/localDay.js';
-export { MAX_CLIENT_LAG_MS, boundClientTime } from './timing/clientTime.js';
+export { MAX_CLIENT_LAG_MS, boundClientTime, offlinePlayFloor } from './timing/clientTime.js';
 export type { BoundedClientTime, ClientTimeClamp } from './timing/clientTime.js';
 
 // notebook

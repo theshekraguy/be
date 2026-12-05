@@ -13,7 +13,7 @@ import { EMPTY_STREAK, qualifies, resolveStreak, type StreakState } from '../gam
 import { clampTheta, updateTheta } from '../ability/irt.js';
 import { hilshaRank } from '../ability/level.js';
 import { addDays, daysBetween, localDate } from '../timing/localDay.js';
-import { MAX_CLIENT_LAG_MS, boundClientTime } from '../timing/clientTime.js';
+import { MAX_CLIENT_LAG_MS, boundClientTime, offlinePlayFloor } from '../timing/clientTime.js';
 import { fixedClock } from '../clock.js';
 import {
   breakTypeRuns,
@@ -491,6 +491,81 @@ describe('Client clock: no value can earn a day outside [now − 7 d, now] (AQ30
           boundClientTime(hi, clock).atMs,
         );
       }),
+    );
+  });
+
+  // P131 (1), (2): a server-recorded floor — anywhere, even after now or far before.
+  const FLOOR = fc.oneof(
+    fc.constant(null),
+    fc.integer({ min: T0 - 400 * DAY_MS, max: T0 + 4_000 * DAY_MS }),
+  );
+
+  it('with a floor: never below the floor (nor the window), never above now', () => {
+    fc.assert(
+      fc.property(CLIENT, SERVER_NOW, FLOOR, (client, now, floor) => {
+        const { atMs } = boundClientTime(client, fixedClock(now), floor);
+        expect(atMs).toBeLessThanOrEqual(now);
+        expect(atMs).toBeGreaterThanOrEqual(now - MAX_CLIENT_LAG_MS);
+        if (floor !== null) expect(atMs).toBeGreaterThanOrEqual(Math.min(floor, now));
+      }),
+    );
+  });
+
+  it('with a floor: only ever narrows — never earlier than without it', () => {
+    fc.assert(
+      fc.property(CLIENT, SERVER_NOW, FLOOR, (client, now, floor) => {
+        const clock = fixedClock(now);
+        expect(boundClientTime(client, clock, floor).atMs).toBeGreaterThanOrEqual(
+          boundClientTime(client, clock).atMs,
+        );
+      }),
+    );
+  });
+
+  it('with a floor: a genuine time at or after it, inside the window, is kept as sent', () => {
+    fc.assert(
+      fc.property(
+        SERVER_NOW,
+        fc.integer({ min: 0, max: MAX_CLIENT_LAG_MS }),
+        fc.integer({ min: 0, max: MAX_CLIENT_LAG_MS }),
+        (now, a, b) => {
+          const [floorAgo, clientAgo] = a >= b ? [a, b] : [b, a];
+          const client = now - clientAgo;
+          expect(boundClientTime(client, fixedClock(now), now - floorAgo)).toEqual({
+            atMs: client,
+            clamped: 'none',
+            offByMs: 0,
+          });
+        },
+      ),
+    );
+  });
+
+  it('with a floor: still lands every earned day in the window, in any recorded offset', () => {
+    fc.assert(
+      fc.property(CLIENT, SERVER_NOW, FLOOR, OFFSET, (client, now, floor, tz) => {
+        const day = localDate(boundClientTime(client, fixedClock(now), floor).atMs, tz);
+        expect(daysBetween(localDate(now - MAX_CLIENT_LAG_MS, tz), day)).toBeGreaterThanOrEqual(0);
+        expect(daysBetween(day, localDate(now, tz))).toBeGreaterThanOrEqual(0);
+      }),
+    );
+  });
+
+  it('offlinePlayFloor: never before the version existed, and now when no download is recorded', () => {
+    fc.assert(
+      fc.property(
+        fc.option(fc.integer({ min: T0, max: T0 + 4_000 * DAY_MS }), { nil: null }),
+        fc.integer({ min: T0, max: T0 + 4_000 * DAY_MS }),
+        SERVER_NOW,
+        (served, published, now) => {
+          const floor = offlinePlayFloor(
+            { firstServedAtMs: served, versionPublishedAtMs: published },
+            fixedClock(now),
+          );
+          if (served === null) expect(floor).toBe(now);
+          else expect(floor).toBe(Math.max(served, published));
+        },
+      ),
     );
   });
 
