@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { Module, VersioningType } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { systemClock } from '@boro/learning-engine';
+import { entitlementsFor, systemClock } from '@boro/learning-engine';
 import { AuthResponse, LessonPackContent, LessonPackManifest } from '@boro/schemas';
 import {
   SEED_IDS,
@@ -33,6 +33,17 @@ const describeDb = DATABASE_URL === undefined ? describe.skip : describe;
 if (DATABASE_URL === undefined) {
   console.warn('pack.spec: DATABASE_URL is not set — the integration suite was SKIPPED.');
 }
+
+/**
+ * Downloading is a Super feature (AQ32): learners in this set hold a comp period, so
+ * the engine's own recompute makes them Super — the way a real comp would.
+ */
+const superLearners = new Set<string>();
+const entitlementsOf = (userId: string) =>
+  entitlementsFor(
+    superLearners.has(userId) ? [{ source: 'comp', expiresAtMs: Date.now() + 86_400_000 }] : [],
+    Date.now(),
+  ).features;
 
 describeDb('lesson packs', () => {
   let db: Database;
@@ -97,6 +108,7 @@ describeDb('lesson packs', () => {
             new PackService(
               db,
               systemClock(() => Date.now()),
+              entitlementsOf,
             ),
         },
         AuthGuard,
@@ -121,6 +133,7 @@ describeDb('lesson packs', () => {
     const body = AuthResponse.parse(g.json());
     token = body.tokens.accessToken;
     userId = body.user.id;
+    superLearners.add(userId);
 
     await db.insert(schema.units).values({
       id: unitId,
@@ -261,6 +274,86 @@ describeDb('lesson packs', () => {
       status: 'live',
     });
     expect((await get(`/v1/learn/units/${empty}/pack`)).statusCode).toBe(404);
+  });
+
+  /** A new guest learner, free unless added to `superLearners`. */
+  async function learner(ip: string): Promise<{ token: string; userId: string }> {
+    const g = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/guest',
+      remoteAddress: ip,
+      headers: { 'content-type': 'application/json' },
+      payload: { deviceInstallId: randomUUID() },
+    });
+    const body = AuthResponse.parse(g.json());
+    return { token: body.tokens.accessToken, userId: body.user.id };
+  }
+  /** The lesson's version in today's pack, read as the (Super) main learner. */
+  async function latestVersionId(lessonId: string): Promise<string | undefined> {
+    const m = await manifest();
+    const content = LessonPackContent.parse((await get(pathOf(m.url))).json());
+    return content.lessons.find((l) => l.lessonId === lessonId)?.lessonVersionId;
+  }
+  const as = (t: string, url: string, headers: Record<string, string> = {}) =>
+    app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${t}`, ...headers } });
+
+  describe('offline download is a Super feature (AQ32, P142)', () => {
+    it('refuses a free learner the body — 402 ENTITLEMENT_REQUIRED, conditional or not — and records nothing', async () => {
+      const free = await learner('10.31.0.2');
+      // The manifest is the size, not the lessons: still served.
+      const m = await as(free.token, `/v1/learn/units/${unitId}/pack`);
+      expect(m.statusCode, m.body).toBe(200);
+      const manifest = LessonPackManifest.parse(m.json());
+
+      const conditional: Record<string, string> = { 'if-none-match': `"${manifest.sha256}"` };
+      for (const headers of [{}, conditional]) {
+        const res = await as(free.token, pathOf(manifest.url), headers);
+        expect(res.statusCode).toBe(402);
+        expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+        expect(res.json()).toMatchObject({ code: 'ENTITLEMENT_REQUIRED' });
+      }
+      const served = await findOfflinePlayRecord(db, {
+        userId: free.userId,
+        lessonId: first,
+        lessonVersionId: (await latestVersionId(first)) ?? '',
+      });
+      expect(served?.packFirstServedAt ?? null).toBeNull();
+    });
+
+    it('serves a Super learner (comp) every unit, unlimited', async () => {
+      const sup = await learner('10.31.0.3');
+      superLearners.add(sup.userId);
+      const m = LessonPackManifest.parse(
+        (await as(sup.token, `/v1/learn/units/${unitId}/pack`)).json(),
+      );
+      expect((await as(sup.token, pathOf(m.url))).statusCode).toBe(200);
+      expect(
+        (await as(sup.token, pathOf(m.url), { 'if-none-match': `"${m.sha256}"` })).statusCode,
+      ).toBe(304);
+    });
+
+    it('leaving Super stops new downloads but takes nothing away (P143)', async () => {
+      const was = await learner('10.31.0.4');
+      superLearners.add(was.userId);
+      const m = LessonPackManifest.parse(
+        (await as(was.token, `/v1/learn/units/${unitId}/pack`)).json(),
+      );
+      expect((await as(was.token, pathOf(m.url))).statusCode).toBe(200);
+      const args = {
+        userId: was.userId,
+        lessonId: first,
+        lessonVersionId: (await latestVersionId(first)) ?? '',
+      };
+      const before = await findOfflinePlayRecord(db, args);
+      expect(before?.packFirstServedAt).not.toBeNull();
+
+      superLearners.delete(was.userId);
+      const again = await as(was.token, pathOf(m.url));
+      expect(again.statusCode).toBe(402);
+      expect(again.json()).toMatchObject({ code: 'ENTITLEMENT_REQUIRED' });
+      // The download record that bounds offline replay of the pack they still have stays.
+      expect(await findOfflinePlayRecord(db, args)).toEqual(before);
+    });
   });
 
   it('is 401 without a token', async () => {

@@ -3,9 +3,9 @@
  * takes as arguments. Screens call these; tests call `packSync.ts` with fakes.
  */
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
-import type { LessonPackContent, LessonPackManifest } from '@boro/schemas';
+import type { Entitlements, LessonPackContent, LessonPackManifest } from '@boro/schemas';
 import { analytics } from '../analytics/analytics';
-import { getPackBody, getUnitPackManifest } from '../api/client';
+import { getEntitlements, getPackBody, getUnitPackManifest } from '../api/client';
 import { apiConfig } from '../api/config';
 import { offlineDb } from './db/client';
 import { sqlitePackStore, type StoredPackMeta } from './packStore';
@@ -57,6 +57,15 @@ export function removeUnitPack(unitId: string): Promise<void> {
 /** The manifest alone: what the size-before-download step shows (`03 PA-6`). */
 export function fetchPackManifest(unitId: string): Promise<LessonPackManifest> {
   return deps().fetchManifest(unitId);
+}
+
+/**
+ * What the learner's plan includes (`08 §6`): whether the download sheet offers the
+ * download or explains Super (AQ32). Read fresh each time the sheet opens — `08 §6`
+ * rule 1, "always re-check before a metered action".
+ */
+export function fetchEntitlements(): Promise<Entitlements> {
+  return getEntitlements(apiConfig());
 }
 
 /** Every pack on the device, without bodies: the unit banners' "available offline". */

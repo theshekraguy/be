@@ -1,6 +1,7 @@
 /**
  * "Download for offline" on a unit banner (`03 PA-6`, T-031c, P102). The size is
- * shown in a sheet before anything is downloaded. A stored unit says so and can be
+ * shown in a sheet before anything is downloaded. Offline download is a Super
+ * feature (AQ32, P144): for a free learner the same sheet explains that instead. A stored unit says so and can be
  * removed to free the space; one left unopened for 30 days is pruned anyway (P97,
  * P109).
  *
@@ -13,12 +14,13 @@ import { BottomSheet, Button, HStack, Icon, Stack, Text, TextSkeleton, useLocale
 import { typography } from '@boro/tokens';
 import {
   downloadUnitPack,
+  fetchEntitlements,
   fetchPackManifest,
   listStoredPacks,
   pruneIdlePacks,
   removeUnitPack,
 } from './packs';
-import { isNetworkFailure } from '../net/connectivity';
+import { downloadFailureKey, downloadGate } from './downloadGate';
 import { packSizeLabel } from './size';
 
 export const STORED_PACKS_QUERY_KEY = ['offline', 'packs'] as const;
@@ -114,9 +116,19 @@ function DownloadSheet({
 }: UnitPackControlProps & { readonly onClose: () => void }): React.ReactElement {
   const { t } = useLocale();
   const queryClient = useQueryClient();
+  // `08 §6` rule 1: re-checked every time the sheet opens. Failing to read it is not
+  // a refusal — the server decides on the download itself (I8).
+  const entitlements = useQuery({
+    queryKey: ['billing', 'entitlements'],
+    queryFn: fetchEntitlements,
+    staleTime: 0,
+    retry: 1,
+  });
+  const gate = entitlements.isPending ? 'pending' : downloadGate(entitlements.data);
   const manifest = useQuery({
     queryKey: ['offline', 'manifest', unitId],
     queryFn: () => fetchPackManifest(unitId),
+    enabled: gate === 'allowed' || gate === 'unknown',
     staleTime: 0,
     gcTime: 0,
     retry: 1,
@@ -132,10 +144,9 @@ function DownloadSheet({
 
   const size = manifest.data === undefined ? null : packSizeLabel(manifest.data.sizeBytes);
   const error = manifest.error ?? download.error;
-  // A dropped connection is worth retrying; a unit with nothing published to pack is
-  // not, and telling that learner to check their internet would be a lie (P102).
-  const failure =
-    error === null ? null : isNetworkFailure(error) ? 'offline.failed' : 'offline.unavailable';
+  const failure = error === null ? null : downloadFailureKey(error);
+
+  if (gate === 'super_only') return <SuperOnlySheet onClose={onClose} />;
 
   return (
     <BottomSheet
@@ -150,7 +161,7 @@ function DownloadSheet({
         </Text>
         {size !== null ? (
           <Text token="body-m">{t('offline.sheetBody', { size: t(size.key, { n: size.n }) })}</Text>
-        ) : manifest.isPending ? (
+        ) : manifest.isPending || gate === 'pending' ? (
           <TextSkeleton lineHeight={BODY_LINE} lines={2} gap={2} />
         ) : null}
         {failure !== null ? (
@@ -168,6 +179,36 @@ function DownloadSheet({
           />
           <Button label={t('offline.cancel')} variant="plain" onPress={onClose} />
         </Stack>
+      </Stack>
+    </BottomSheet>
+  );
+}
+
+/**
+ * A free learner's download sheet (AQ32, P144): offline is part of Super. There is no
+ * way to buy Super in v0.1 (`20 §4`, CLAUDE.md §6), so this explains and closes.
+ * TODO(spec): `08 §2.5` names no offline conversion surface (`08 §10` MQ11); when one
+ * is decided, its offer goes here.
+ */
+function SuperOnlySheet({ onClose }: { readonly onClose: () => void }): React.ReactElement {
+  const { t } = useLocale();
+  return (
+    <BottomSheet
+      visible
+      onClose={onClose}
+      accessibilityLabel={t('offline.superOnlyTitle')}
+      testID="unit-pack-super-only"
+    >
+      <Stack gap={4}>
+        <Text token="title-m" accessibilityRole="header">
+          {t('offline.superOnlyTitle')}
+        </Text>
+        <Text token="body-m">{t('offline.superOnlyBody')}</Text>
+        <Button
+          label={t('offline.superOnlyClose')}
+          onPress={onClose}
+          testID="unit-pack-super-only-close"
+        />
       </Stack>
     </BottomSheet>
   );

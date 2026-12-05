@@ -204,12 +204,14 @@ export class AppModule {
         },
         {
           provide: PACK_SERVICE,
-          useFactory: (db: Database): PackService =>
+          useFactory: (db: Database, billing: BillingService): PackService =>
             new PackService(
               db,
               systemClock(() => Date.now()),
+              // I8: the one source of truth for what a learner may do (`08 §6` rule 1).
+              (userId) => billing.entitlements(userId).features,
             ),
-          inject: [DATABASE],
+          inject: [DATABASE, BILLING_SERVICE],
         },
         {
           provide: VOCAB_SERVICE,

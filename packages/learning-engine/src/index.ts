@@ -364,6 +364,7 @@ export type {
 // billing
 export { ENTITLEMENTS, ENTITLEMENT_GRACE_MS, entitlementsFor } from './billing/entitlements.js';
 export type { EntitlementDecision, EntitlementValues, PaidPeriod } from './billing/entitlements.js';
+export { offlineDownloadAllowed } from './billing/offlinePacks.js';
 
 // notifications (`03 NT-*`, `05 §12`, T-055)
 export {

@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Module, VersioningType } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { systemClock } from '@boro/learning-engine';
+import { ENTITLEMENTS, systemClock } from '@boro/learning-engine';
 import {
   AuthResponse,
   CompleteSessionResponse,
@@ -79,6 +79,8 @@ describeDb('showcase fixture — played end to end', () => {
             new PackService(
               db,
               systemClock(() => Date.now()),
+              // The content is under test, not the tier: downloading is Super's (AQ32).
+              () => ENTITLEMENTS.super,
             ),
         },
         AuthGuard,

@@ -43,6 +43,9 @@ const LEARNER_FACING: Partial<Record<ProblemCode, BnKey>> = {
   // `20 §4`: a failed speech or writing score never costs a heart and never blocks.
   AD_REWARD_UNVERIFIED: 'error.generic',
 
+  // entitlements — `08 §6`. Offline download is the first feature behind one (AQ32).
+  ENTITLEMENT_REQUIRED: 'error.entitlementRequired',
+
   // the forest
   GP_DAILY_CAP_REACHED: 'forest.gpCapped',
 

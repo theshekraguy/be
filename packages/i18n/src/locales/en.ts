@@ -384,6 +384,12 @@ export const en: Record<BnKey, string> = {
   'offline.sizeMb': '{{n}} MB',
   'offline.failed': "Couldn't download. Check your connection and try again.",
   'offline.unavailable': "This unit can't be downloaded yet.",
+  // TODO(copy): offline download is a Super feature (AQ32, P144). Explanation only —
+  // there is no way to buy Super in v0.1, and `08 §2.5` names no offline paywall.
+  'offline.superOnlyTitle': 'Offline lessons are part of Boro Super',
+  'offline.superOnlyBody':
+    'With Super, you can download any unit and learn without internet. Online, every lesson works as before.',
+  'offline.superOnlyClose': 'Got it',
   // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
   'lesson.offlineDoneTitle': 'Lesson done — saved on this phone',
   'lesson.offlineDoneBody': "Your XP and progress will be added when you're back online.",
@@ -442,6 +448,8 @@ export const en: Record<BnKey, string> = {
   'error.questNotComplete': "Finish all of today's quests to open the chest",
   'error.sessionIncomplete': 'Some questions in this lesson are still left. Finish them first',
   'error.outOfHearts': 'Out of hearts. Wait, or do some reviews to get one back',
+  /** TODO(copy): `ENTITLEMENT_REQUIRED` — a feature the learner's plan does not include (AQ32). */
+  'error.entitlementRequired': 'This is part of Boro Super. Everything else works as before',
   'error.mistakeNotFound': 'That mistake is not open in your ledger. Choose another',
   /** TODO(copy): `NEW_CARD_LIMIT_REACHED` (P114). */
   'error.newCardLimit': "That's all the new words for today. Try again tomorrow",
