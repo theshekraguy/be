@@ -7,7 +7,7 @@ import {
   WORKERS_AI_MAX_COMPLETION_TOKENS,
   WORKERS_AI_TIMEOUT_MS,
 } from './constants.js';
-import { EnrichStop, type CompleteFn, type Completion } from './enrich.js';
+import { EnrichStop, ReportableCallError, type CompleteFn, type Completion } from './enrich.js';
 
 /**
  * The `04-enrich-ai` vendor adapter (`21 §13` CSQ6, decided 2026-12-05): Cloudflare
@@ -89,7 +89,7 @@ export interface WorkersAiDeps {
 }
 
 /** A call that failed after its retries, or could not be retried. Counts toward the breaker. */
-export class WorkersAiError extends Error {
+export class WorkersAiError extends ReportableCallError {
   override readonly name = 'WorkersAiError';
 }
 
