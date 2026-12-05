@@ -5,6 +5,7 @@
  */
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { DEVICE_READ } from '../net/connectivity';
 import { onOutboxChange, pendingOutboxCount } from './outboxSync';
 
 export const PENDING_SYNC_KEY = ['outbox', 'pending'] as const;
@@ -15,6 +16,7 @@ export function usePendingSync(): boolean {
     queryFn: pendingOutboxCount,
     // No database (Expo web, a failed open): nothing can be pending, so no dot.
     retry: false,
+    meta: DEVICE_READ,
   });
   const { refetch } = pending;
   useEffect(() => onOutboxChange(() => void refetch()), [refetch]);

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, TextInput, View, type ListRenderItem } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,7 +18,7 @@ import {
   useLocale,
   useTheme,
 } from '@boro/ui';
-import { MY_WORD_LIMITS, type MyWord, type MyWordSource } from '@boro/schemas';
+import { MY_WORD_LIMITS, type MyWord, type MyWordSource, type SessionUser } from '@boro/schemas';
 import { analytics } from '../../src/analytics/analytics';
 import { apiConfig } from '../../src/api/config';
 import {
@@ -30,14 +30,16 @@ import {
   removeMyWord,
 } from '../../src/api/client';
 import { learnerCopy, learnerDate } from '../../src/copy';
-import { deckHasWork, deckNextReview } from '../../src/vocab/deck';
+import { myWordsPractise } from '../../src/vocab/deck';
 import { ANSWER_SCROLL_TAPS } from '../../src/exercise/keyboard';
 import { sectionPending, sectionView } from '../../src/home/state';
-import { isNetworkFailure } from '../../src/net/connectivity';
-import { queueOffline } from '../../src/offline/outboxSync';
+import { DEVICE_READ, isNetworkFailure } from '../../src/net/connectivity';
+import { onOutboxChange, queueOffline } from '../../src/offline/outboxSync';
+import { keepMyWordsCopy, readMyWordsOnDevice } from '../../src/myWords/device';
 import { reviewErrorKey } from '../../src/review/session';
 import {
   MY_WORDS_DECK_SUMMARY_KEY,
+  MY_WORDS_DEVICE_KEY,
   MY_WORDS_LIST_KEY,
   canStudy,
   captureNote,
@@ -47,6 +49,7 @@ import {
   myWordRows,
   pickables,
   readCaptureInput,
+  withQueuedCaptures,
   type CaptureOutcome,
   type Pickable,
 } from '../../src/myWords/state';
@@ -69,6 +72,10 @@ const LOAD_MORE_AT = 0.5;
  *
  * The pasted sentence itself is not sent to be kept (P121, AQ39): only the words
  * picked from it.
+ *
+ * Offline (I2, P147) the list is this device's last copy of the first page, with the
+ * captures still waiting in the outbox on top, so the screen opens and capture works
+ * with the radio off.
  */
 export default function MyWordsScreen(): React.ReactElement {
   const copy = useLocale();
@@ -77,9 +84,17 @@ export default function MyWordsScreen(): React.ReactElement {
   const router = useRouter();
   const queryClient = useQueryClient();
 
+  // The learner the device copy belongs to; home read it at start (P147).
+  const userId = queryClient.getQueryData<SessionUser>(['me'])?.id ?? null;
+
   const list = useInfiniteQuery({
     queryKey: MY_WORDS_LIST_KEY,
-    queryFn: ({ pageParam }) => getMyWords(apiConfig(), pageParam),
+    queryFn: async ({ pageParam }) => {
+      const page = await getMyWords(apiConfig(), pageParam);
+      // The first page is what this screen shows next time the radio is off.
+      if (pageParam === undefined) void keepMyWordsCopy(userId, page);
+      return page;
+    },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     retry: 1,
@@ -96,13 +111,39 @@ export default function MyWordsScreen(): React.ReactElement {
     isFetchNextPageError,
     fetchNextPage,
   } = list;
-  const rows = myWordRows(data?.pages ?? []);
-  const view = sectionView({
-    hasData: data !== undefined,
-    isPending: sectionPending(data, isPending, isFetching),
-    isError,
-    networkFailure: isNetworkFailure(error),
+  const device = useQuery({
+    queryKey: [...MY_WORDS_DEVICE_KEY, userId],
+    queryFn: () => readMyWordsOnDevice(userId),
+    retry: false,
+    staleTime: 0,
+    meta: DEVICE_READ,
   });
+  const { refetch: refetchDevice } = device;
+  // A capture queued offline shows at once; a sync takes it off the queue.
+  useEffect(() => onOutboxChange(() => void refetchDevice()), [refetchDevice]);
+
+  const deviceCopy = device.data?.copy ?? null;
+  const rows = withQueuedCaptures(
+    data !== undefined ? myWordRows(data.pages) : (deviceCopy ?? []),
+    device.data?.queued ?? [],
+  );
+  // Nothing from the server this time: the device's copy stands in, and with no copy
+  // and no network the add field still works (the banner says why the list is short).
+  const fromDevice =
+    data === undefined &&
+    device.data !== undefined &&
+    (deviceCopy !== null || (isError && isNetworkFailure(error)));
+  // TODO(spec): offline with no copy on this device, the list is only the queued
+  // captures, with no empty-state line (which would claim the learner has no words).
+  const noCopyOffline = fromDevice && deviceCopy === null;
+  const view = fromDevice
+    ? 'data'
+    : sectionView({
+        hasData: data !== undefined,
+        isPending: sectionPending(data, isPending, isFetching),
+        isError,
+        networkFailure: isNetworkFailure(error),
+      });
 
   const [text, setText] = useState('');
   const [note, setNote] = useState<string | null>(null);
@@ -153,6 +194,7 @@ export default function MyWordsScreen(): React.ReactElement {
 
   // P130: Practise appears only when the deck has something to play now. Until the
   // deck answers (or if it fails) the button stays, so a slow network hides nothing.
+  // Without it, the line says why, as the deck would (P146).
   const studyable = canStudy(rows);
   const deckSummary = useQuery({
     queryKey: MY_WORDS_DECK_SUMMARY_KEY,
@@ -166,12 +208,7 @@ export default function MyWordsScreen(): React.ReactElement {
       if (studyable) void refetchDeckSummary();
     }, [studyable, refetchDeckSummary]),
   );
-  const showPractise =
-    studyable && (deckSummary.data === undefined || deckHasWork(deckSummary.data));
-  const next =
-    studyable && deckSummary.data !== undefined && !showPractise
-      ? deckNextReview(deckSummary.data.nextDueAt, new Date())
-      : null;
+  const practise = myWordsPractise(studyable, deckSummary.data, new Date());
 
   const onAdd = useCallback(async () => {
     const input = readCaptureInput(text);
@@ -229,7 +266,7 @@ export default function MyWordsScreen(): React.ReactElement {
       {picker !== null && picker.length > 0 ? (
         <PickerCard picks={picker} onPick={onPick} onDone={() => setPicker(null)} />
       ) : null}
-      {showPractise ? (
+      {practise.kind === 'practise' ? (
         <Button
           variant="slab"
           size="lg"
@@ -237,14 +274,19 @@ export default function MyWordsScreen(): React.ReactElement {
           onPress={() => router.push('/my-words/deck')}
           testID="my-words-study"
         />
-      ) : next !== null ? (
-        <Stack gap={1} testID="my-words-scheduled">
-          <Text token="body-l">{t('vocab.deck.scheduled')}</Text>
-          <Text token="body-m" color="text/secondary">
-            {next.kind === 'today'
-              ? t('vocab.deck.nextReviewToday')
-              : t('vocab.deck.nextReviewOn', { date: learnerDate(copy, next.day) })}
-          </Text>
+      ) : practise.kind === 'why' ? (
+        // TODO(copy): the deck's own sentences, reused on the list (P146).
+        <Stack gap={1} testID="my-words-no-practise">
+          <Text token="body-l">{t(practise.key)}</Text>
+          {practise.next !== null ? (
+            <Text token="body-m" color="text/secondary">
+              {practise.next.kind === 'today'
+                ? t('vocab.deck.nextReviewToday')
+                : t('vocab.deck.nextReviewOn', {
+                    date: learnerDate(copy, practise.next.day),
+                  })}
+            </Text>
+          ) : null}
         </Stack>
       ) : null}
     </Stack>
@@ -276,7 +318,7 @@ export default function MyWordsScreen(): React.ReactElement {
           renderItem={renderItem}
           ListHeaderComponent={header}
           ItemSeparatorComponent={RowSeparator}
-          ListEmptyComponent={EmptyList}
+          ListEmptyComponent={noCopyOffline ? undefined : EmptyList}
           ListFooterComponent={
             isFetchingNextPage ? (
               <FooterSkeleton />

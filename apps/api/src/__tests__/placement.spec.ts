@@ -10,6 +10,8 @@ import {
   retirePlacementExams,
   seedMvp,
   seedPlacementExam,
+  seedShowcasePlacement,
+  showcasePlacementPlan,
   type Database,
 } from '@boro/db';
 import { randomUUID } from 'node:crypto';
@@ -233,6 +235,39 @@ describeDb('T-022 · placement', () => {
     const retake = await take(token, [false, false, false]);
     expect(retake.responses[2]?.result).toMatchObject({ subLevel: 1, stoppedEarly: true });
     expect(await findLearnerLevel(db, userId)).toMatchObject({ band: 'beginner', subLevel: 5 });
+  });
+
+  // The development form (`seed/showcasePlacement.ts`): with no live form the app skips
+  // placement, which is what a phone on the showcase database did (2026-12-05).
+  it('runs the showcase form to a result: every authored answer, a tapped chip included, is right', async () => {
+    await retirePlacementExams(db);
+    try {
+      await seedShowcasePlacement(db);
+      const plan = showcasePlacementPlan();
+      const { token, userId } = await guest();
+      const s = PlacementStartResponse.parse((await start(token)).json());
+      expect(s.items.map((i) => i.itemId)).toEqual(plan.map((p) => p.id));
+      const responses: PlacementAnswerResponse[] = [];
+      for (const item of s.items) {
+        const authored = plan.find((p) => p.id === item.itemId);
+        const res = await app.inject({
+          method: 'POST',
+          url: `/v1/assess/placement/${s.attemptId}/answers`,
+          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          payload: { itemId: item.itemId, answer: authored?.answer, elapsedMs: 1500 },
+        });
+        expect(res.statusCode, `${item.exercise.type}: ${res.body}`).toBe(200);
+        responses.push(PlacementAnswerResponse.parse(res.json()));
+      }
+      expect(responses.at(-1)).toMatchObject({
+        done: true,
+        result: { subLevel: 5, score: 15, hitCeiling: true, stoppedEarly: false },
+      });
+      expect(await findLearnerLevel(db, userId)).toMatchObject({ band: 'beginner', subLevel: 5 });
+    } finally {
+      // Leave no live showcase form behind for the next case's own fixture.
+      await retirePlacementExams(db);
+    }
   });
 
   it('expires an unfinished attempt after a day and starts a fresh one', async () => {
