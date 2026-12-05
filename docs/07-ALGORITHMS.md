@@ -854,9 +854,12 @@ rejects offsets that jump more than ±6 h between events less than 2 h apart (lo
 usually real travel).
 
 **A clock set back or forward (AQ30, `24 §5` P131):** an event's client time is clamped to
-`[serverNow − C.time.maxClientLagDays, serverNow]` before its local day is taken (`boundClientTime`, `timing/clientTime.ts`).
-A future time earns nothing early; a time more than 7 days old is kept, never refused, but lands on the window's first day,
-so it cannot fill a streak gap older than the window.
+`[max(serverNow − C.time.maxClientLagDays, floor), serverNow]` before its local day is taken (`boundClientTime`,
+`timing/clientTime.ts`). The floor is a moment the server recorded that the event cannot precede: a lesson completion's
+session start — for an online session, when the server received it; for one played offline from a pack, the later of the
+learner's first download of that unit's pack and the played version's publication (`offlinePlayFloor`). A future time
+earns nothing early; an earlier one is kept, never refused, but lands on the oldest moment the bounds allow, so a clock
+set back cannot fill a missed streak day.
 
 **Repair (`03 GM-4`):** within 48 h of a break, completing a 15-item repair session restores
 `previousLengthForRepair + 1`. Free once per rolling 30 days; after that it costs 100 pearls. **Never money.**
