@@ -59,7 +59,7 @@ subscription must carry the business; ads monetise the long free tail and fund r
 | Adda Mode (AI conversation) | 2 sessions / day | 20 / day |
 | IELTS full mocks | **1 lifetime** | **unlimited** (6 per 90-day journey) |
 | IELTS practice sections | 3 / day | unlimited |
-| Offline lesson packs | 2 units at a time | unlimited |
+| Offline lesson packs | ✗ — a Super feature (founder, 2026-12-05, `05 §16` AQ32; was 2 units at a time) | unlimited |
 | Milestone exams & certificates | ✅ (the certificate is **never** paywalled) | ✅ |
 | Detailed reports & θ history | last 7 days | full history + exports |
 | Streak freezes | earn 1 per 10 streak days, hold 2 | 2 / month granted, hold 4 |
@@ -433,7 +433,7 @@ export const FREE_ENTITLEMENTS = {
   ads_free: false, unlimited_hearts: false,
   speech_quota: 20, writing_quota: 2, adda_quota: 2,
   ielts_mocks_unlimited: false, ielts_practice_quota: 3,
-  active_journeys: 1, offline_packs: 2,
+  active_journeys: 1, offline_packs: 0,   // 2026-12-05, AQ32: Super only (was 2)
   tournament_host_per_week: 3, tournament_host_ad_grants_per_week: 3,
   full_history: false, vacation_mode: false,
   exclusive_cosmetics: false, monthly_freezes: 0,
@@ -459,6 +459,14 @@ export const SUPER_ENTITLEMENTS = {
    promos + comps. A pure recompute function means a bug can always be fixed by re-running it.
 4. Grace: 3 days of full access after a failed/missed renewal, then downgrade. Progress is never affected.
 5. Comps (`source: 'comp'`) are admin-granted, audit-logged, and time-boxed.
+
+**Offline packs — founder decision, 2026-12-05 (`05 §16` AQ32).** Offline download is a **Super feature**:
+free `offline_packs` is **0** (it was 2). The founder first chose one unit at a time, then Super only, the
+same day: "I don't want the user to download every section offline… at least without subscription they
+need to watch ads." The server refuses a free learner the pack **body** with `402 ENTITLEMENT_REQUIRED`
+(the manifest, which only states the size, is still served); a pack already on a device keeps working
+offline, and leaving Super deletes nothing (`24 §5` P142–P143). Offline remains in the MVP (`20` PA-6), behind
+Super. Where the offline upsell appears is open (MQ11).
 
 ---
 
@@ -564,5 +572,6 @@ pathway system get as much design attention as the lessons.
 | MQ7 | Is 3 hosted tournaments / 7 days the right free allowance? It is the one number that trades acquisition reach directly against conversion pressure. Instrument `tournament.host_quota_blocked` from launch and revisit at 5,000 MAU (`PLAN.md` Q9). |
 | MQ9 | Confirm AdMob rewarded-video **fill rate and median load time in Bangladesh** before launch. The ad-funded hosting model assumes an ad is usually available within a few seconds; if fill is poor, raise the ad-free allowance instead of leaving hosts stuck behind an ad that never loads. |
 | MQ8 | Should a Super subscriber be able to *gift* a host slot to a free friend? It would deepen the social loop at negligible cost, but adds a gifting surface to build and abuse-check. Leaning yes for v1.5. |
+| MQ11 | **Where does offline download sell Super, and what does it say?** Offline is Super only (AQ32, 2026-12-05), but `§2.5` lists no offline conversion trigger, and v0.1 has no way to buy Super (`20 §4`). Today a free learner who taps "download" gets a sheet that explains offline is part of Super, and nothing to tap but "got it" (`24 §5` P144). Before payments ship: is this a `§2.5` trigger (rank, copy, the variant offered), should a rewarded ad unlock a download, as hosting does (D15)? And `§2.5` says never to paywall the first 3 days of a new account: the server refuses a new free learner's download the same as anyone's — is the explanation sheet a paywall in that sense? |
 | MQ6 | Re-verify every figure in §5 against Apple's and Google's own documentation, and record the verification date here. |
 | MQ10 | **The entitlements contract disagrees with `§6`.** `§6` defines 15 feature keys (`speech_quota: 20`, `offline_packs: 2`, `tournament_host_per_week: 3`, …); `packages/schemas` `Entitlements.features` has 7 different ones (`offlineDownloads: boolean`, `personalisedRetention`, `speechDailyQuota`, …) and none of the tournament quotas. `Entitlements.source` is `none|play|appstore|web|comp`; `06`'s `entitlements.source` is `subscription|promo|comp|family|trial`. Changing the schema is an API-contract change (`CLAUDE.md §3.5`). Which shape is right? **Blocks T-056.** ✅ **Decided 2026-11-17 (founder):** **`§6` is canonical.** `packages/schemas` `Entitlements` is rewritten to `§6`'s keys and `06`'s `entitlements.source` enum (contract change). Unblocks `T-056`. **Done (FU-6):** `EntitlementFeatures` / `EntitlementSource` in `packages/schemas` (camelCase keys per `05 §4.3`); the per-tier values and the pure recompute `entitlementsFor` live in `learning-engine` (`CLAUDE.md §3.3`: "Does this user have Super?" is the engine's); an `apps/api` parity test ties the two — delegated to Claude. |

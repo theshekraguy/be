@@ -456,6 +456,12 @@ export const bn = {
   'offline.sizeMb': '{{n}} এমবি',
   'offline.failed': 'নামানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করো।',
   'offline.unavailable': 'এই ইউনিট এখনো নামানো যায় না।',
+  // TODO(copy): offline download is a Super feature (AQ32, P144). Explanation only —
+  // there is no way to buy Super in v0.1, and `08 §2.5` names no offline paywall.
+  'offline.superOnlyTitle': 'অফলাইন পাঠ Boro Super-এর অংশ',
+  'offline.superOnlyBody':
+    'Super থাকলে যেকোনো ইউনিট নামিয়ে ইন্টারনেট ছাড়াই শিখতে পারবে। ইন্টারনেটে সব পাঠ আগের মতোই চলবে।',
+  'offline.superOnlyClose': 'বুঝেছি',
   // TODO(spec): the offline end-of-lesson words are not in the docs (P105).
   'lesson.offlineDoneTitle': 'পাঠ শেষ — ফোনে রাখা হলো',
   'lesson.offlineDoneBody': 'ইন্টারনেট ফিরলে তোমার XP আর অগ্রগতি যোগ হবে।',
@@ -516,6 +522,8 @@ export const bn = {
   'error.questNotComplete': 'সিন্দুক খুলতে আজকের তিনটা কোয়েস্টই শেষ করো',
   'error.sessionIncomplete': 'পাঠের সব প্রশ্ন এখনো শেষ হয়নি। বাকিগুলো করে নাও',
   'error.outOfHearts': 'হার্ট শেষ। অপেক্ষা করো, বা রিভিউ করে ফিরিয়ে নাও',
+  /** TODO(copy): `ENTITLEMENT_REQUIRED` — a feature the learner's plan does not include (AQ32). */
+  'error.entitlementRequired': 'এটা Boro Super-এর অংশ। বাকি সব আগের মতোই চালিয়ে যেতে পারো',
   'error.mistakeNotFound': 'এই ভুলটা খাতায় খোলা নেই। অন্য একটা বেছে নাও',
   /** TODO(copy): `NEW_CARD_LIMIT_REACHED` (P114). */
   'error.newCardLimit': 'আজকের নতুন শব্দের সীমা শেষ। কাল আবার চেষ্টা করো',

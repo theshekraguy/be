@@ -99,7 +99,8 @@ export class SyncService {
       'session.answer': route(
         SyncSessionAnswerPayload,
         (p) => `/v1/learn/lesson-sessions/${p.sessionId}/answers`,
-        (l, p, key) => learn.submitAnswer(l.userId, p.sessionId, p.body, key, l.createdAt),
+        // AQ32: an offline answer is never refused for hearts; it spends down to 0.
+        (l, p, key) => learn.submitAnswer(l.userId, p.sessionId, p.body, key, l.createdAt, true),
       ),
       'session.complete': route(
         SyncSessionCompletePayload,

@@ -275,6 +275,8 @@ export class LearnService {
     req: SubmitAnswerRequest,
     idempotencyKey: string | null,
     accountCreatedAt: string,
+    /** True when `POST /v1/sync/batch` replays an answer played offline (AQ32). */
+    offlineReplay = false,
   ): Promise<SubmitAnswerResponse> {
     const session = await findOpenSession(this.db, sessionId, userId);
     if (session === null) throw new NotFoundError('SESSION_NOT_FOUND', { meta: { sessionId } });
@@ -305,7 +307,11 @@ export class LearnService {
     // `02 §5.4`: with hearts on and none left, refuse before any write. A replay
     // that already recorded the review fails on `srs_reviews_idem` before a second
     // heart can be spent, because the spend is after `recordReview`.
-    if (hearts.enabled && currentHearts(hearts.state, reviewedAtMs) === 0) {
+    // An answer played OFFLINE is never refused for hearts (founder decision AQ32,
+    // `24 §5` P145): the learner already played it, and refusing would quarantine the
+    // learning. It still spends a heart below, down to 0 and never below.
+    const heartsAtStart = hearts.enabled ? currentHearts(hearts.state, reviewedAtMs) : null;
+    if (heartsAtStart === 0 && !offlineReplay) {
       throw new AppError('OUT_OF_HEARTS', { meta: { sessionId } });
     }
 
@@ -382,7 +388,8 @@ export class LearnService {
     let heartsLost = 0;
     // `lessons.hearts_enabled` is part of the gate: a lesson that turned hearts off
     // does not spend one, even when the account is past the grace period.
-    if (!correct && hearts.enabled) {
+    // At 0 there is nothing to spend: no write, so the refill clock keeps running.
+    if (!correct && hearts.enabled && heartsAtStart !== 0) {
       const loss = applyWrongAttempt(
         heartsState,
         reviewedAtMs,

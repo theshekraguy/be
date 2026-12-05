@@ -9,6 +9,7 @@ import {
   AuthResponse,
   CompleteSessionResponse,
   CreateSessionResponse,
+  SubmitAnswerResponse,
   SyncBatchResponse,
   type OutboxEntry,
 } from '@boro/schemas';
@@ -19,8 +20,11 @@ import {
   loadUnitPack,
   backdateLessonVersion,
   publishLessonVersion,
+  findOpenSession,
   recordPackServed,
+  saveHeartsState,
   seedMvp,
+  setAccountCreatedAt,
   seedStreak,
   type Database,
 } from '@boro/db';
@@ -476,6 +480,64 @@ describeDb('T-032a · POST /v1/sync/batch', () => {
         localDate(after - MAX_CLIENT_LAG_MS, TZ),
       ]).toContain(done.streak.lastActiveDate);
       expect(done.streak.currentLength).toBe(1);
+    });
+  });
+
+  describe('AQ32, P145: an offline answer is never refused for hearts', () => {
+    const wrongBody = (clientTs: string) => ({
+      ...answerBody(clientTs),
+      answer: { kind: 'option', optionId: 'b' },
+      // The attempt that costs a heart (`02 §5.4`).
+      attemptNo: 2,
+    });
+
+    async function withHearts(hearts: number): Promise<string> {
+      // Past the new-learner grace, so hearts are on.
+      await setAccountCreatedAt(db, LEARNER, ago(4 * 86_400_000));
+      const sessionId = await openSession();
+      await saveHeartsState(db, LEARNER, {
+        hearts,
+        lastRefillAt: new Date().toISOString(),
+        unlimitedUntil: null,
+      });
+      return sessionId;
+    }
+
+    it('applies the learning when none are left, spends nothing below 0, and online still refuses', async () => {
+      const sessionId = await withHearts(0);
+      const body = wrongBody(ago(60_000));
+      const res = await sync([entry('session.answer', body.clientTs, { sessionId, body })]);
+      const result = res.results[0];
+      expect(result?.status, JSON.stringify(result)).toBe('applied');
+      const answer = SubmitAnswerResponse.parse(
+        result?.status === 'applied' ? result.result : null,
+      );
+      expect(answer.correct).toBe(false);
+      expect(answer.hearts).toMatchObject({ enabled: true, hearts: 0 });
+      expect((await findOpenSession(db, sessionId, LEARNER))?.heartsLost).toBe(0);
+
+      // The same state online: `02 §5.4`'s refusal stands.
+      const online = await app.inject({
+        method: 'POST',
+        url: `/v1/learn/lesson-sessions/${sessionId}/answers`,
+        headers: headers(randomUUID()),
+        payload: answerBody(ago(30_000)),
+      });
+      expect(online.statusCode).toBe(403);
+      expect(online.json()).toMatchObject({ code: 'OUT_OF_HEARTS' });
+    });
+
+    it('spends the last heart down to 0 when an offline wrong answer syncs', async () => {
+      const sessionId = await withHearts(1);
+      const body = wrongBody(ago(60_000));
+      const res = await sync([entry('session.answer', body.clientTs, { sessionId, body })]);
+      const result = res.results[0];
+      expect(result?.status).toBe('applied');
+      const answer = SubmitAnswerResponse.parse(
+        result?.status === 'applied' ? result.result : null,
+      );
+      expect(answer.hearts).toMatchObject({ enabled: true, hearts: 0 });
+      expect((await findOpenSession(db, sessionId, LEARNER))?.heartsLost).toBe(1);
     });
   });
 

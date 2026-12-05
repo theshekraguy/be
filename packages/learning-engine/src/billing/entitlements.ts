@@ -36,7 +36,8 @@ export const ENTITLEMENTS = {
     activeJourneys: 1,
     tournamentHostPerWeek: 3,
     tournamentHostAdGrantsPerWeek: 3,
-    offlinePacks: 2,
+    // Offline download is a Super feature — founder decision AQ32, 2026-12-05 (was 2).
+    offlinePacks: 0,
     fullHistory: false,
     vacationMode: false,
     exclusiveCosmetics: false,
