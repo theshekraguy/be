@@ -15,7 +15,23 @@ import { captureRef } from 'react-native-view-shot';
 
 export type ShareOutcome = 'shared' | 'cancelled';
 
-export async function captureShareCardPng(ref: RefObject<unknown>): Promise<string> {
+/**
+ * The PNG's name, as the receiving app shows it: `boro-eilish-forest-<local date>-`.
+ * view-shot's default prefix is `ReactNative-snapshot-image` (founder's phone pass,
+ * 2026-12-05, P157); Android's `File.createTempFile` appends its own digits and the
+ * `.png`, which keeps two shares on one day apart.
+ */
+export function shareCardFileName(now: Date): string {
+  const yyyy = String(now.getFullYear());
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `boro-eilish-forest-${yyyy}-${mm}-${dd}-`;
+}
+
+export async function captureShareCardPng(
+  ref: RefObject<unknown>,
+  now: Date = new Date(),
+): Promise<string> {
   const node = ref.current;
   if (node === null || node === undefined) {
     throw new Error('share-card: nothing to capture');
@@ -26,6 +42,7 @@ export async function captureShareCardPng(ref: RefObject<unknown>): Promise<stri
     width: SHARE_CARD.width,
     height: SHARE_CARD.height,
     result: 'tmpfile',
+    fileName: shareCardFileName(now),
   });
 }
 
