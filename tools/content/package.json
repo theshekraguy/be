@@ -8,6 +8,7 @@
     "normalise": "tsx 01-normalise.ts",
     "join": "tsx 02-join.ts",
     "select": "tsx 03-select.ts",
+    "export-words": "tsx 05b-export.ts",
     "generate-ex": "tsx 07-generate-ex.ts",
     "validate": "tsx 08-validate.ts",
     "test": "vitest run",
@@ -16,6 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@boro/db": "workspace:*",
     "@boro/schemas": "workspace:*",
     "csv-parse": "7.0.3",
     "read-excel-file": "9.3.14",

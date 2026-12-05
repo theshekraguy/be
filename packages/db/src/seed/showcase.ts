@@ -135,7 +135,7 @@ interface UnitDraft {
 
 /**
  * Instruction lines. The same wording as the content generator's (`tools/content/src/
- * prompts.ts`, P106), which `packages/db` cannot import; `word_form` has none there.
+ * prompts.ts`, P106), which `packages/db` cannot import.
  */
 const PROMPT = {
   mcqText: (gloss: string): LocalisedText => ({

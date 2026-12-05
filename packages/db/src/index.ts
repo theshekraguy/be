@@ -257,6 +257,8 @@ export type {
   WordQueueRow,
   WordReviewOutcome,
 } from './queries/adminWords.js';
+export { listApprovedWords } from './queries/contentExport.js';
+export type { ApprovedWordRow } from './queries/contentExport.js';
 export { inspectReviewWord, seedReviewWord } from './seed/reviewWord.js';
 export type { ReviewWordState, SeededReviewWord } from './seed/reviewWord.js';
 export {

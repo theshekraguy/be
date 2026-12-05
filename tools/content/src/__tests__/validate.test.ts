@@ -307,6 +307,19 @@ describe('rule details', () => {
     expect(
       validateContent({ ...clean(), forbiddenTerms: [] }).report.rules['forbidden-terms'].sample,
     ).toEqual([{ subject: '*', detail: 'no-term-list' }]);
+    // CSQ11: the word family is English text a learner sees, so it is scanned too.
+    const family = withWord(clean(), 'money', (w) => ({
+      ...w,
+      wordFamily: ['moneys (noun)', 'badword (adj)'],
+    }));
+    expect(validateContent(family).report.rules['forbidden-terms'].sample).toEqual([
+      { subject: 'money', detail: 'family2:badword' },
+    ]);
+  });
+
+  it('a spine word whose only pack is its band pack passes pack membership (CSQ13)', () => {
+    const banded = withWord(clean(), 'money', (w) => ({ ...w, packs: ['beginner-core'] }));
+    expect(validateContent(banded).report.rules['pack-membership'].failures).toBe(0);
   });
 
   it('answer keys: blank, duplicate ids, a key naming no option, no pairs', () => {

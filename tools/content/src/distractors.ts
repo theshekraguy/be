@@ -1,6 +1,7 @@
 import { DISTRACTOR_FREQUENCY_TOLERANCE } from './constants.js';
 import { confusionPairs, type ErrorPattern } from './patterns.js';
 import { shuffled, type Rng } from './seeded.js';
+import { isBandPack } from './select.js';
 import { compareLemmas } from './text.js';
 import { allGlosses, bandOf, glossKey, type WordRecord, type WordSense } from './word.js';
 
@@ -88,7 +89,9 @@ export function pickDistractors(
   distinctGloss: boolean,
 ): Distractor[] | null {
   const confusions = index.confusions.get(answer.lemma.toLowerCase()) ?? new Set<string>();
-  const packs = new Set(answer.packs);
+  // A band pack (CSQ13) holds every spine word of the band, and distractors are already
+  // band-matched, so sharing it says nothing about theme: only themed packs count here.
+  const packs = new Set(answer.packs.filter((p) => !isBandPack(p)));
   const pool: Distractor[] = [];
   for (const word of shuffled(index.records, rng)) {
     const match = eligibleSense(index, answer, sense, word);

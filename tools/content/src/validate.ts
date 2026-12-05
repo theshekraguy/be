@@ -95,6 +95,7 @@ function englishStrings(word: WordRecord): { at: string; text: string }[] {
   return [
     { at: 'lemma', text: word.lemma },
     ...(word.defSimpleEn === null ? [] : [{ at: 'def', text: word.defSimpleEn }]),
+    ...word.wordFamily.map((f, k) => ({ at: `family${k + 1}`, text: f })),
     ...word.senses.flatMap((s, i) => [
       ...s.examples.map((e, k) => ({ at: `s${i + 1}.e${k + 1}`, text: e.en })),
       ...s.collocations.map((c, k) => ({ at: `s${i + 1}.c${k + 1}`, text: c })),

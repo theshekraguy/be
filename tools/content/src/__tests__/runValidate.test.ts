@@ -56,7 +56,7 @@ describe('runValidate', () => {
       expect(report.validate.rules['answer-key-sane'].failures).toBe(0);
       expect(report.validate.rules['distractors-not-valid'].failures).toBe(0);
       expect(String(log.mock.calls[0]?.[0])).toMatch(
-        /^validate: FAIL words=11 exercises=\d+ .*reviewed=11/,
+        /^validate: FAIL source=draft words=11 exercises=\d+ .*reviewed=11/,
       );
       const file = await readFile(join(stageDir, 'validate.report.json'), 'utf8');
       expect(JSON.parse(file)).toEqual(report);
@@ -85,7 +85,9 @@ describe('runValidate', () => {
         log,
       );
       expect(report.validate.passed).toBe(true);
-      expect(log).toHaveBeenCalledWith('validate: PASS words=0 exercises=0 notEnriched=0');
+      expect(log).toHaveBeenCalledWith(
+        'validate: PASS source=draft words=0 exercises=0 notEnriched=0',
+      );
     });
   });
 

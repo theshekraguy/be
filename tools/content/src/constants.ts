@@ -33,10 +33,16 @@ export const MVP_BD_SIZE = 400;
 export const PRIORITY_PACKS: readonly string[] = ['01', '02', '18'];
 
 /**
+ * `21 §13` CSQ13 (a): a spine word's band-level pack is `<band>-core`, the slug shape of
+ * `13 §8` (`beginner-core`) and `02 §6.3` (`medium-core`).
+ */
+export const BAND_PACK_SUFFIX = '-core';
+
+/**
  * `07-generate-ex` (`09 §5`). Bump on ANY change to what a generator emits for the same
  * input; every generated row records it, like `PROMPT_VERSION` does for enrichment.
  */
-export const GENERATOR_VERSION = 'generate-v1';
+export const GENERATOR_VERSION = 'generate-v2';
 
 /**
  * Namespace for the name-based (RFC 9562 v5) ids the generator mints. A fixed value, so
@@ -57,6 +63,9 @@ export const MATCH_PAIRS_COUNT = 5;
 /** `packages/schemas` `TapBuildExercise.tiles`: 2–14 tiles. */
 export const TAP_BUILD_MIN_TILES = 2;
 export const TAP_BUILD_MAX_TILES = 14;
+
+/** `09 §5`: `word_form` "needs word_family ≥ 2" — two forms besides the headword (CSQ11). */
+export const WORD_FORM_MIN_FAMILY = 2;
 
 /** `07 §3.2`: `tap_build` allows up to 3 alternate orders. */
 export const TAP_BUILD_MAX_ALTERNATES = 3;

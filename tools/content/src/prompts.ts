@@ -17,6 +17,8 @@ export const PROMPTS = {
   tapBuild: { bn: 'বাক্যটি ইংরেজিতে সাজাও', en: 'Build the sentence in English' },
   typeTranslateEn: { bn: 'ইংরেজিতে লেখো', en: 'Write this in English' },
   fillBlank: { bn: 'খালি জায়গায় সঠিক শব্দটি বসাও', en: 'Fill in the blank' },
+  /** The showcase seed's wording (`packages/db/src/seed/showcase.ts`), the one precedent. */
+  wordForm: { bn: 'বন্ধনীর শব্দটির সঠিক রূপ লেখো', en: 'Write the correct form of the word' },
   dictation: { bn: 'যা শুনছ তা লেখো', en: 'Type what you hear' },
   errorCorrect: { bn: 'ভুলটি খুঁজে ঠিক করো', en: 'Find and fix the mistake' },
   mnemonicRecall: {

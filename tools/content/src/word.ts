@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { PROMPT_VERSION, enrichedSenseSchema, type EnrichedRow } from './enrich.js';
+import {
+  PROMPT_VERSION,
+  enrichedSenseSchema,
+  wordFamilySchema,
+  type EnrichedRow,
+} from './enrich.js';
 import { selectedWordSchema, type SelectedWord } from './schema.js';
 import { compareLemmas } from './text.js';
 
@@ -7,10 +12,11 @@ import { compareLemmas } from './text.js';
  * The word record stages 7 and 8 read: a selected word (`03-select`) with its enriched
  * senses (`04-enrich-ai`) and, once a human has reviewed it (`21 §7`), the review.
  *
- * `review` is null for every record built from files today: the review is written to
- * Postgres by the word editor (T-071), and how a reviewed record comes back to the
- * pipeline is `21 §13` CSQ10. Generation still runs on unreviewed records (every row it
- * writes is a `draft`); `08-validate` refuses to pass them.
+ * `review` is null for a record built from the draft files (`buildWordRecords`). The
+ * review is written to Postgres by the word editor (T-071); `05b-export` writes the
+ * approved words back as `data/final/words.jsonl` with `review` set (`21 §13` CSQ10).
+ * Generation still runs on unreviewed records (every row it writes is a `draft`);
+ * `08-validate` refuses to pass them.
  */
 export const wordReviewSchema = z.object({
   reviewedAt: z.iso.datetime(),
@@ -22,6 +28,8 @@ export type WordReview = z.infer<typeof wordReviewSchema>;
 export const wordRecordSchema = selectedWordSchema
   .extend({
     senses: z.array(enrichedSenseSchema).min(1),
+    /** CSQ11: the other forms of the word, `"form (pos)"` (`06 §4.3` `words.word_family`). */
+    wordFamily: wordFamilySchema,
     review: wordReviewSchema.nullable(),
   })
   .superRefine((word, ctx) => {
@@ -76,7 +84,7 @@ export function buildWordRecords(
       notEnriched += 1;
       continue;
     }
-    records.push({ ...word, senses: row.senses, review: null });
+    records.push({ ...word, senses: row.senses, wordFamily: row.wordFamily, review: null });
   }
   records.sort((a, b) => compareLemmas(a.lemma, b.lemma));
   return {
@@ -88,6 +96,25 @@ export function buildWordRecords(
       stalePromptVersion: stale,
       enrichedNotSelected: [...byLemma.keys()].filter((l) => !selectedLemmas.has(l)).length,
     },
+  };
+}
+
+/**
+ * The same report for records read from the reviewed export (`05b-export`, CSQ10):
+ * `notEnriched` counts selected words with no reviewed record; nothing is stale.
+ */
+export function reviewedRecordsReport(
+  selected: readonly SelectedWord[],
+  records: readonly WordRecord[],
+): BuildRecordsReport {
+  const have = new Set(records.map((r) => r.lemma));
+  const selectedLemmas = new Set(selected.map((w) => w.lemma));
+  return {
+    selected: selected.length,
+    records: records.length,
+    notEnriched: selected.filter((w) => !have.has(w.lemma)).length,
+    stalePromptVersion: 0,
+    enrichedNotSelected: records.filter((r) => !selectedLemmas.has(r.lemma)).length,
   };
 }
 

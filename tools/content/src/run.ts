@@ -44,6 +44,7 @@ import {
 import {
   DRAFT_BASE,
   ENRICH_REPORT,
+  EXPORT_REPORT,
   FETCH_REPORT,
   FINAL_BASE,
   GENERATE_REPORT,
@@ -55,7 +56,15 @@ import {
 } from './sources.js';
 import type { StageReport } from './report.js';
 import { validateContent, type ValidateInput, type ValidateReport } from './validate.js';
-import { buildWordRecords, type BuildRecordsReport } from './word.js';
+import { approvedToRecords, type ExportReport } from './exportWords.js';
+import type { ApprovedWordRow } from '@boro/db';
+import {
+  buildWordRecords,
+  reviewedRecordsReport,
+  wordRecordSchema,
+  type BuildRecordsReport,
+  type WordRecord,
+} from './word.js';
 
 export async function runNormalise(
   rawDir: string,
@@ -263,14 +272,72 @@ export async function runEnrich(
   return report;
 }
 
+/**
+ * Stage 5b (`21 §3`, CSQ10): the approved words (`listApprovedWords`, injected so a test
+ * needs no database) joined to `mvp-words.jsonl`, written to `finalDir/words.jsonl` —
+ * every row parsed as a word record — with `stageDir/export.report.json`. Rewrites the
+ * file whole each run, so a word un-approved since the last run leaves it.
+ */
+export async function runExport(
+  stageDir: string,
+  finalDir: string,
+  loadApproved: () => Promise<readonly ApprovedWordRow[]>,
+  log: (message: string) => void = console.log,
+): Promise<ExportReport> {
+  const selected = selectedWordSchema
+    .array()
+    .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`)));
+  const { records, report } = approvedToRecords(await loadApproved(), selected);
+  await writeJsonlFile(
+    join(finalDir, `${FINAL_BASE.words}.jsonl`),
+    records.map((r) => wordRecordSchema.parse(r)),
+  );
+  await writeJsonFile(join(stageDir, EXPORT_REPORT), report);
+  log(
+    `export: approved=${report.approved} exported=${report.exported} ` +
+      `invalid=${report.invalid.length} notSelected=${report.notSelected.length} ` +
+      `selectedNotApproved=${report.selectedNotApproved}`,
+  );
+  return report;
+}
+
+/** Where stages 7 and 8 got their word records. */
+export type RecordSource = 'reviewed' | 'draft';
+
+/**
+ * The word records stages 7 and 8 read (`21 §3`, CSQ10): `finalDir/words.jsonl`, the
+ * reviewed export, when it exists — then only reviewed words are generated for and
+ * validated, and only they can be distractors. Without it, the unreviewed drafts
+ * (`mvp-words.jsonl` + `enriched.jsonl`), which `08-validate` will not pass.
+ */
+async function loadRecords(
+  stageDir: string,
+  draftDir: string,
+  finalDir: string,
+): Promise<{ records: WordRecord[]; report: BuildRecordsReport; source: RecordSource }> {
+  const selected = selectedWordSchema
+    .array()
+    .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`)));
+  const reviewedPath = join(finalDir, `${FINAL_BASE.words}.jsonl`);
+  if (await exists(reviewedPath)) {
+    const records = wordRecordSchema.array().parse(await readJsonlFile(reviewedPath));
+    return { records, report: reviewedRecordsReport(selected, records), source: 'reviewed' };
+  }
+  const enriched = enrichedRowSchema
+    .array()
+    .parse(await readIfExists(join(draftDir, `${DRAFT_BASE.enriched}.jsonl`)));
+  return { ...buildWordRecords(selected, enriched), source: 'draft' };
+}
+
 export interface GenerateStageReport {
+  readonly source: RecordSource;
   readonly records: BuildRecordsReport;
   readonly generate: GenerateReport;
 }
 
 /**
- * Stage 7 (`09 §5`, `21 §3`): joins `mvp-words.jsonl` to `draftDir/enriched.jsonl`,
- * generates, and writes `finalDir/exercises.jsonl` (every row schema-parsed) and
+ * Stage 7 (`09 §5`, `21 §3`): reads the word records (`loadRecords`: the reviewed export,
+ * else the drafts), generates, and writes `finalDir/exercises.jsonl` (every row schema-parsed) and
  * `stageDir/generate-ex.report.json`. Byte-identical on rerun.
  */
 export async function runGenerate(
@@ -280,28 +347,27 @@ export async function runGenerate(
   options: GenerateOptions = {},
   log: (message: string) => void = console.log,
 ): Promise<GenerateStageReport> {
-  const selected = selectedWordSchema
-    .array()
-    .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`)));
-  const enriched = enrichedRowSchema
-    .array()
-    .parse(await readIfExists(join(draftDir, `${DRAFT_BASE.enriched}.jsonl`)));
-  const { records, report: recordsReport } = buildWordRecords(selected, enriched);
+  const {
+    records,
+    report: recordsReport,
+    source,
+  } = await loadRecords(stageDir, draftDir, finalDir);
   const { items, report } = generateExercises(records, options);
   await writeJsonlFile(
     join(finalDir, `${FINAL_BASE.exercises}.jsonl`),
     items.map((item) => generatedExerciseSchema.parse(item)),
   );
-  const stageReport: GenerateStageReport = { records: recordsReport, generate: report };
+  const stageReport: GenerateStageReport = { source, records: recordsReport, generate: report };
   await writeJsonFile(join(stageDir, GENERATE_REPORT), stageReport);
   log(
-    `generate-ex: words=${report.words} senses=${report.senses} items=${report.items} ` +
+    `generate-ex: source=${source} words=${report.words} senses=${report.senses} items=${report.items} ` +
       `notEnriched=${recordsReport.notEnriched} spotCheck=${report.spotCheck}`,
   );
   return stageReport;
 }
 
 export interface ValidateStageReport {
+  readonly source: RecordSource;
   /** How many selected words have a record at all — a word never enriched is not checked. */
   readonly records: BuildRecordsReport;
   readonly validate: ValidateReport;
@@ -319,37 +385,39 @@ export async function runValidate(
   options: Partial<Pick<ValidateInput, 'audioFor' | 'forbiddenTerms'>> = {},
   log: (message: string) => void = console.log,
 ): Promise<ValidateStageReport> {
-  const selected = selectedWordSchema
-    .array()
-    .parse(await readJsonlFile(join(stageDir, `${STAGE_BASE.mvpWords}.jsonl`)));
-  const enriched = enrichedRowSchema
-    .array()
-    .parse(await readIfExists(join(draftDir, `${DRAFT_BASE.enriched}.jsonl`)));
+  const {
+    records,
+    report: recordsReport,
+    source,
+  } = await loadRecords(stageDir, draftDir, finalDir);
   const exercises = generatedExerciseSchema
     .array()
     .parse(await readJsonlFile(join(finalDir, `${FINAL_BASE.exercises}.jsonl`)));
-  const { records, report: recordsReport } = buildWordRecords(selected, enriched);
   const { report } = validateContent({ words: records, exercises, ...options });
-  const stageReport: ValidateStageReport = { records: recordsReport, validate: report };
+  const stageReport: ValidateStageReport = { source, records: recordsReport, validate: report };
   await writeJsonFile(join(stageDir, VALIDATE_REPORT), stageReport);
   const failing = Object.entries(report.rules)
     .filter(([, r]) => r.failures > 0)
     .map(([id, r]) => `${id}=${r.failures}`);
   log(
-    `validate: ${report.passed ? 'PASS' : 'FAIL'} words=${report.words} exercises=${report.exercises} ` +
+    `validate: ${report.passed ? 'PASS' : 'FAIL'} source=${source} words=${report.words} exercises=${report.exercises} ` +
       `notEnriched=${recordsReport.notEnriched}` +
       (failing.length > 0 ? ` ${failing.join(' ')}` : ''),
   );
   return stageReport;
 }
 
-async function readIfExists(path: string): Promise<unknown[]> {
+async function exists(path: string): Promise<boolean> {
   try {
     await access(path);
+    return true;
   } catch {
-    return [];
+    return false;
   }
-  return readJsonlFile(path);
+}
+
+async function readIfExists(path: string): Promise<unknown[]> {
+  return (await exists(path)) ? readJsonlFile(path) : [];
 }
 
 export function fetchReportPath(stageDir: string): string {

@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ENRICH_PROMPT,
   PROMPT_VERSION,
+  WORD_FAMILY_MAX,
+  enrichedRowSchema,
+  parseFamilyEntry,
   enrichWord,
   parseEnrichment,
   planEnrichment,
@@ -46,9 +49,41 @@ const SENSE = {
   mnemonic: { needed: false, technique: 'direct_map', candidates: ['প্রাইস — একটাই টিপ।'] },
   bdErrorNote: null,
 };
-const GOOD = JSON.stringify({ senses: [SENSE] });
+const FAMILY = ['prices (noun)', 'priced (verb)'];
+const GOOD = JSON.stringify({ senses: [SENSE], wordFamily: FAMILY });
+const withFamily = (wordFamily: unknown) => JSON.stringify({ senses: [SENSE], wordFamily });
 
 const reply = (text: string) => ({ text, model: 'test-model', inputTokens: 10, outputTokens: 20 });
+
+describe('ENRICH_PROMPT', () => {
+  it('is the prompt in docs/21 §6, character for character', async () => {
+    const doc = await readFile(
+      join(import.meta.dirname, '..', '..', '..', '..', 'docs', '21-CONTENT-SOURCING.md'),
+      'utf8',
+    );
+    const m = /export const ENRICH_PROMPT = `([^`]*)`;/u.exec(doc.replace(/\r\n/g, '\n'));
+    expect(m?.[1]).toBe(ENRICH_PROMPT);
+  });
+
+  it('asks for the word family and states its cap (CSQ11)', () => {
+    expect(ENRICH_PROMPT).toContain('"wordFamily": [');
+    expect(ENRICH_PROMPT).toContain(`At most ${WORD_FAMILY_MAX}.`);
+    expect(PROMPT_VERSION).toBe('enrich-v2');
+  });
+
+  it('still reads an enrich-v1 row, which has no family, as an empty one', () => {
+    const v1 = {
+      lemma: 'price',
+      senses: [SENSE],
+      model: 'm',
+      promptVersion: 'enrich-v1',
+      timestamp: NOW,
+      inputTokens: 1,
+      outputTokens: 1,
+    };
+    expect(enrichedRowSchema.parse(v1).wordFamily).toEqual([]);
+  });
+});
 
 describe('renderPrompt', () => {
   it('fills every placeholder and keeps the rest of the prompt verbatim', () => {
@@ -80,18 +115,49 @@ describe('parseEnrichment', () => {
   it('holds the mnemonic rules: three candidates when needed, one tip for direct_map', () => {
     const needed = { ...SENSE, mnemonic: { needed: true, technique: 'story', candidates: ['a'] } };
     const tip = { ...SENSE, mnemonic: { needed: false, technique: 'story', candidates: ['a'] } };
-    expect(parseEnrichment(JSON.stringify({ senses: [needed] }))).toMatchObject({
+    expect(parseEnrichment(JSON.stringify({ senses: [needed], wordFamily: [] }))).toMatchObject({
       ok: false,
       reason: 'schema',
     });
-    expect(parseEnrichment(JSON.stringify({ senses: [tip] })).ok).toBe(false);
+    expect(parseEnrichment(JSON.stringify({ senses: [tip], wordFamily: [] })).ok).toBe(false);
     const three = { ...needed, mnemonic: { ...needed.mnemonic, candidates: ['a', 'b', 'c'] } };
-    expect(parseEnrichment(JSON.stringify({ senses: [three] })).ok).toBe(true);
+    expect(parseEnrichment(JSON.stringify({ senses: [three], wordFamily: [] })).ok).toBe(true);
   });
 
   it('requires exactly two examples', () => {
     const one = { ...SENSE, examples: [SENSE.examples[0]] };
-    expect(parseEnrichment(JSON.stringify({ senses: [one] })).ok).toBe(false);
+    expect(parseEnrichment(JSON.stringify({ senses: [one], wordFamily: [] })).ok).toBe(false);
+  });
+
+  it('requires a word family of "form (pos)" entries, at most eight, no form twice (CSQ11)', () => {
+    expect(parseEnrichment(JSON.stringify({ senses: [SENSE] }))).toMatchObject({ ok: false });
+    expect(parseEnrichment(withFamily([])).ok).toBe(true);
+    expect(parseEnrichment(withFamily(['price tag (noun)'])).ok).toBe(true);
+    for (const bad of ['prices', 'prices (n)', 'prices (noun) ', ' (noun)', 'prices(noun)']) {
+      expect(parseEnrichment(withFamily([bad])), bad).toMatchObject({
+        ok: false,
+        reason: 'schema',
+      });
+    }
+    expect(parseEnrichment(withFamily(['Prices (noun)', 'prices (verb)'])).ok).toBe(false);
+    const nine = Array.from({ length: WORD_FAMILY_MAX + 1 }, (_, i) => `f${i} (noun)`);
+    expect(parseEnrichment(withFamily(nine)).ok).toBe(false);
+    expect(parseEnrichment(withFamily(nine.slice(1))).ok).toBe(true);
+  });
+
+  it('refuses a family that lists the word itself, given the lemma', () => {
+    const self = withFamily(['Price (verb)', 'prices (noun)']);
+    expect(parseEnrichment(self).ok).toBe(true);
+    expect(parseEnrichment(self, 'price')).toEqual({
+      ok: false,
+      reason: 'schema',
+      issues: ['wordFamily.0: the word itself'],
+    });
+  });
+
+  it('splits a family entry into form and part of speech', () => {
+    expect(parseFamilyEntry('per kilo (adv)')).toEqual({ form: 'per kilo', pos: 'adv' });
+    expect(parseFamilyEntry('kilos')).toBeNull();
   });
 });
 
@@ -103,6 +169,7 @@ describe('enrichWord', () => {
       row: {
         lemma: 'price',
         senses: [SENSE],
+        wordFamily: FAMILY,
         model: 'test-model',
         promptVersion: PROMPT_VERSION,
         timestamp: NOW,

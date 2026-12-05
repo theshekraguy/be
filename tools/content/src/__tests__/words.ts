@@ -39,6 +39,7 @@ export interface WordOpts extends SenseOpts {
   readonly packs?: readonly string[];
   readonly senses?: readonly WordSense[];
   readonly review?: WordRecord['review'];
+  readonly family?: readonly string[];
 }
 
 export function word(lemma: string, opts: WordOpts = {}): WordRecord {
@@ -57,6 +58,7 @@ export function word(lemma: string, opts: WordOpts = {}): WordRecord {
     packs: [...(opts.packs ?? [])],
     needsDefinition: false,
     senses: [...(opts.senses ?? [sense(lemma, opts)])],
+    wordFamily: [...(opts.family ?? [])],
     review: opts.review ?? null,
   };
 }

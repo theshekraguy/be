@@ -79,6 +79,8 @@ export const ENRICH_REPORT = 'enrich.report.json';
  * stays gitignored (`*.jsonl`) while every record is unreviewed; the PR whose output
  * first passes `08-validate` un-ignores it (P-row).
  */
-export const FINAL_BASE = { exercises: 'exercises' } as const;
+export const FINAL_BASE = { exercises: 'exercises', words: 'words' } as const;
+/** `05b-export` (CSQ10): how many approved words were written, and which were not. */
+export const EXPORT_REPORT = 'export.report.json';
 export const GENERATE_REPORT = 'generate-ex.report.json';
 export const VALIDATE_REPORT = 'validate.report.json';
