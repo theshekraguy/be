@@ -61,12 +61,27 @@ const GLOSSES = [
 const FILLER = ['I', 'see', 'the', 'a', 'my', 'today', 'is', 'here', 'we', 'like', 'and'];
 const BN = ['আমি দেখি।', 'এটা এখানে।', 'আমরা পছন্দ করি।'];
 
+/** CSQ11: forms a word family may list; sentences use them so `word_form` has gaps to make. */
+const familyOf = (lemma: string): string[] => [
+  `${lemma}s (noun)`,
+  `${lemma}ed (verb)`,
+  `${lemma}ing (verb)`,
+  `${lemma}ly (adv)`,
+];
+
 const sentence = (lemma: string): fc.Arbitrary<string> =>
   fc
-    .array(fc.oneof(fc.constantFrom(...FILLER), fc.constant(lemma)), {
-      minLength: 1,
-      maxLength: 16,
-    })
+    .array(
+      fc.oneof(
+        fc.constantFrom(...FILLER),
+        fc.constant(lemma),
+        fc.constantFrom(`${lemma}s`, `${lemma}ed`, `${lemma}ly`),
+      ),
+      {
+        minLength: 1,
+        maxLength: 16,
+      },
+    )
     .chain((words) => fc.constantFrom('.', '?', '!', '').map((end) => `${words.join(' ')}${end}`));
 
 const senseArb = (lemma: string) =>
@@ -96,12 +111,13 @@ const wordArb = (lemma: string): fc.Arbitrary<WordRecord> =>
     .record({
       rank: fc.option(fc.integer({ min: 80, max: 130 }), { nil: null }),
       level: fc.constantFrom('A1' as const, 'A2' as const, 'B1' as const, null),
-      packs: fc.uniqueArray(fc.constantFrom('01', '02'), { maxLength: 2 }),
+      packs: fc.uniqueArray(fc.constantFrom('01', '02', 'beginner-core'), { maxLength: 3 }),
+      family: fc.uniqueArray(fc.constantFrom(...familyOf(lemma)), { maxLength: 4 }),
       senses: fc.array(senseArb(lemma), { minLength: 1, maxLength: 2 }),
       reviewed: fc.boolean(),
       pick: fc.integer({ min: 0, max: 2 }),
     })
-    .map(({ rank, level, packs, senses, reviewed, pick }) =>
+    .map(({ rank, level, packs, family, senses, reviewed, pick }) =>
       wordRecordSchema.parse({
         lemma,
         pos: [senses[0]?.pos ?? 'noun'],
@@ -116,6 +132,7 @@ const wordArb = (lemma: string): fc.Arbitrary<WordRecord> =>
         packs,
         needsDefinition: false,
         senses,
+        wordFamily: family,
         review: reviewed
           ? {
               reviewedAt: '2026-12-04T00:00:00.000Z',
@@ -195,6 +212,20 @@ function checkItem(item: GeneratedExercise, byLemma: Map<string, WordRecord>): v
         true,
       );
     }
+  }
+  if (ex.type === 'word_form') {
+    const forms = answer.wordFamily.map((f) => f.replace(/ \(\w+\)$/u, '').toLowerCase());
+    expect(answer.wordFamily.length).toBeGreaterThanOrEqual(2);
+    expect(ex.lemma).toBe(item.lemma);
+    expect(forms).toContain(String(key.correct).toLowerCase());
+    expect(ex.template.split('___')).toHaveLength(2);
+    const examples = answer.senses[item.senseIndex]?.examples.map((e) => e.en) ?? [];
+    expect(examples).toContain(ex.template.replace('___', String(key.correct)));
+  }
+  if (ex.type === 'type_translate_en') {
+    const alternates = key.alternates.map(String);
+    expect(alternates).not.toContain(item.lemma);
+    expect(new Set(alternates).size).toBe(alternates.length);
   }
   if (ex.type === 'match_pairs') {
     const pairs = key.pairs ?? {};

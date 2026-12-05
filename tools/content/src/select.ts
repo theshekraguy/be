@@ -1,5 +1,6 @@
-import { MVP_BD_SIZE, MVP_SPINE_SIZE, PRIORITY_PACKS } from './constants.js';
+import { BAND_PACK_SUFFIX, MVP_BD_SIZE, MVP_SPINE_SIZE, PRIORITY_PACKS } from './constants.js';
 import type { LexiconRow, SelectedWord } from './schema.js';
+import { bandOf } from './word.js';
 
 /** A BD-context pack (`13 §3`): its number (`01`) and its lemmas in file order. */
 export interface BdPack {
@@ -46,10 +47,31 @@ const byFrequency = (a: LexiconRow, b: LexiconRow): number =>
   a.lemma.localeCompare(b.lemma);
 
 /**
+ * `21 §13` CSQ13 (a): every spine word is in its band-level pack, `<band>-core` — the
+ * naming of `13 §8` (`beginner-core`) and `02 §6.3` (`medium-core`) — so `21 §9`'s "at
+ * least one pack membership" holds for a spine word that no BD pack lists. The spine is
+ * A1–A2 only, so today this is always `beginner-core`.
+ */
+export function bandPackOf(row: Pick<LexiconRow, 'lemma' | 'cefrjLevel'>): string {
+  const band = bandOf(row.cefrjLevel);
+  // The spine filter admits only A1 and A2, so a spine row always has a band.
+  if (band === null) throw new Error(`spine word without a level: ${row.lemma}`);
+  return `${band}${BAND_PACK_SUFFIX}`;
+}
+
+/** Whether a pack id is a band-level pack (`bandPackOf`), not a themed one. */
+export function isBandPack(id: string): boolean {
+  return (['beginner', 'medium', 'advanced'] as const).some(
+    (b) => id === `${b}${BAND_PACK_SUFFIX}`,
+  );
+}
+
+/**
  * `21 §5` — the v0.1 set: 1,100 words from the frequency spine (A1 first, then A2, each
  * by frequency) and up to 400 from the BD-context packs. A spine word must have a simple
  * definition; a BD-pack lemma is kept regardless and marked `needsDefinition` when it has
- * none. Pure and deterministic: the same inputs always give the same list.
+ * none. Every spine word is also in its band pack (`bandPackOf`); a BD word is not — it
+ * has its BD packs. Pure and deterministic: the same inputs always give the same list.
  */
 export function selectMvpWords(
   rows: readonly LexiconRow[],
@@ -86,7 +108,7 @@ export function selectMvpWords(
     ...spine.map((r): SelectedWord => ({
       ...r,
       source: 'spine',
-      packs: packsOf.get(r.lemma) ?? [],
+      packs: [...(packsOf.get(r.lemma) ?? []), bandPackOf(r)],
       needsDefinition: false,
     })),
     ...bdLemmas.map((lemma): SelectedWord => {

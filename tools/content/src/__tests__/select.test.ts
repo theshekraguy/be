@@ -5,7 +5,7 @@ import { MVP_BD_SIZE, MVP_SPINE_SIZE } from '../constants.js';
 import { serialiseJsonl } from '../io.js';
 import { runSelect } from '../run.js';
 import type { CefrjLevel, LexiconRow } from '../schema.js';
-import { orderPacks, parsePack, selectMvpWords } from '../select.js';
+import { bandPackOf, isBandPack, orderPacks, parsePack, selectMvpWords } from '../select.js';
 import { withTempDir } from './tmp.js';
 
 function row(
@@ -101,12 +101,33 @@ describe('selectMvpWords — 21 §5', () => {
       ],
     );
     expect(words.map((w) => [w.lemma, w.source, w.packs])).toEqual([
-      ['price', 'spine', ['01', '02']],
-      ['market', 'spine', []],
+      ['price', 'spine', ['01', '02', 'beginner-core']],
+      ['market', 'spine', ['beginner-core']],
       ['haggle', 'bd', ['01']],
       ['rickshaw', 'bd', ['02']],
     ]);
     expect(report.bd).toMatchObject({ listed: 3, inSpine: 1, selected: 2 });
+  });
+
+  it('puts every spine word in its band pack and no BD word in one (CSQ13)', () => {
+    const { words } = selectMvpWords(
+      [row('go', 'A1', 1), row('market', 'A2', 2), row('haggle', 'B1', 3)],
+      [{ id: '01', lemmas: ['market', 'haggle'] }],
+    );
+    expect(words.map((w) => [w.lemma, w.packs])).toEqual([
+      ['go', ['beginner-core']],
+      ['market', ['01', 'beginner-core']],
+      ['haggle', ['01']],
+    ]);
+    expect(words.every((w) => w.packs.length > 0)).toBe(true);
+  });
+
+  it('names band packs <band>-core and tells them from themed packs', () => {
+    expect(bandPackOf({ lemma: 'go', cefrjLevel: 'A1' })).toBe('beginner-core');
+    expect(bandPackOf({ lemma: 'go', cefrjLevel: 'B2' })).toBe('medium-core');
+    expect(() => bandPackOf({ lemma: 'go', cefrjLevel: null })).toThrow(/without a level/);
+    expect(['beginner-core', 'medium-core', 'advanced-core'].every(isBandPack)).toBe(true);
+    expect(['01', 'core', 'beginner', 'beginner-core-2'].some(isBandPack)).toBe(false);
   });
 
   it('marks a pack lemma needsDefinition only when the lexicon has no usable definition', () => {

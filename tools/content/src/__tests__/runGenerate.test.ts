@@ -39,7 +39,9 @@ describe('runGenerate', () => {
       const log = vi.fn();
       const report = await runGenerate(stageDir, draftDir, finalDir, {}, log);
       expect(report.records).toMatchObject({ selected: 11, records: 10, notEnriched: 1 });
-      expect(String(log.mock.calls[0]?.[0])).toMatch(/^generate-ex: words=10 senses=10 items=\d+/);
+      expect(String(log.mock.calls[0]?.[0])).toMatch(
+        /^generate-ex: source=draft words=10 senses=10 items=\d+/,
+      );
 
       const out = await readFile(join(finalDir, 'exercises.jsonl'), 'utf8');
       const rows = parseJsonl(out);

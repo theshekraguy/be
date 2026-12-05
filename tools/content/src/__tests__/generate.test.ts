@@ -78,6 +78,18 @@ describe('generateExercises — mcq_text', () => {
     expect(again?.[0]).toMatchObject({ tier: 0, word: { lemma: 'money' } });
   });
 
+  it('does not count a shared band pack as a shared theme (CSQ13)', () => {
+    const words = bazaar().map((w) =>
+      w.packs.includes('01') ? w : { ...w, packs: [...w.packs, 'beginner-core'] },
+    );
+    const price = words[0];
+    if (price === undefined) throw new Error('fixture');
+    const withBand = { ...price, packs: ['beginner-core'] };
+    const index = buildIndex([withBand, ...words.slice(1)], []);
+    const picked = pickDistractors(index, withBand, withBand.senses[0]!, seededRng('x'), 3, false);
+    expect(picked?.map((d) => d.tier)).toEqual([2, 2, 2]);
+  });
+
   it('skips when fewer than three words qualify', () => {
     const { items, report } = generateExercises([word('alpha'), word('beta'), word('gamma')]);
     expect(items.filter((i) => i.exercise.type === 'mcq_text')).toHaveLength(0);
@@ -214,6 +226,17 @@ describe('generateExercises — type_translate_en', () => {
     expect(item.exercise.sourceBn).toBe('দাম');
     expect(item.answerKey).toMatchObject({ correct: 'price', alternates: ['cost'] });
   });
+
+  it('adds family forms of the same part of speech, never the word itself (CSQ11)', () => {
+    const words = bazaar();
+    words[0] = word('price', {
+      rank: 100,
+      gloss: ['দাম'],
+      family: ['prices (noun)', 'priced (verb)', 'PRICE (noun)', 'cost (noun)', 'bad entry'],
+    });
+    const item = only(generateExercises(words).items, 'price', 'type_translate_en');
+    expect(item.answerKey.alternates).toEqual(['cost', 'prices']);
+  });
 });
 
 describe('generateExercises — fill_blank', () => {
@@ -262,8 +285,58 @@ describe('generateExercises — fill_blank', () => {
 });
 
 describe('generateExercises — word_form', () => {
-  it('is skipped for every sense: enrichment has no word family', () => {
+  const decide = (examples: readonly (readonly [string, string])[], family?: string[]) =>
+    word('decide', {
+      pos: 'verb',
+      family: family ?? ['decides (verb)', 'decided (verb)', 'deciding (verb)', 'decision (noun)'],
+      examples,
+    });
+
+  it('blanks a family form in an example and shows the headword (CSQ11)', () => {
+    const w = decide([
+      ['We decide today.', 'আমরা আজ ঠিক করি।'],
+      ['She decided to stay home.', 'সে বাড়িতে থাকার সিদ্ধান্ত নিল।'],
+    ]);
+    const item = only(generateExercises([w]).items, 'decide', 'word_form');
+    const ex = item.exercise;
+    if (ex.type !== 'word_form') throw new Error('type');
+    expect(ex.template).toBe('She ___ to stay home.');
+    expect(ex.lemma).toBe('decide');
+    expect(ex.prompt.bn.length).toBeGreaterThan(0);
+    expect(item.answerKey).toMatchObject({ correct: 'decided', alternates: [] });
+  });
+
+  it('keeps the sentence case and prefers the longest form', () => {
+    const w = decide([
+      ['Deciding is hard.', 'ঠিক করা কঠিন।'],
+      ['No.', 'না।'],
+    ]);
+    const item = only(generateExercises([w]).items, 'decide', 'word_form');
+    if (item.exercise.type !== 'word_form') throw new Error('type');
+    expect(item.exercise.template).toBe('___ is hard.');
+    expect(item.answerKey.correct).toBe('Deciding');
+  });
+
+  it('skips with fewer than two other forms — the headword itself does not count', () => {
+    const one = decide(
+      [
+        ['She decided.', 'সে ঠিক করল।'],
+        ['No.', 'না।'],
+      ],
+      ['decided (verb)', 'Decide (verb)'],
+    );
+    expect(generateExercises([one]).report.skipped.word_form).toEqual({ 'no-word-family': 1 });
     expect(generateExercises(bazaar()).report.skipped.word_form).toEqual({ 'no-word-family': 11 });
+  });
+
+  it('skips when no example holds a family form exactly once', () => {
+    const w = decide([
+      ['We decide today.', 'আমরা আজ ঠিক করি।'],
+      ['He decided, then decided again.', 'সে আবার ঠিক করল।'],
+    ]);
+    expect(generateExercises([w]).report.skipped.word_form).toEqual({
+      'no-family-form-in-example': 1,
+    });
   });
 });
 

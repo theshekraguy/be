@@ -6,7 +6,7 @@ import { bandOf, buildWordRecords, wordRecordSchema } from '../word.js';
 import { sense, word } from './words.js';
 
 function selected(lemma: string): SelectedWord {
-  const { senses: _senses, review: _review, ...rest } = word(lemma);
+  const { senses: _senses, wordFamily: _family, review: _review, ...rest } = word(lemma);
   return rest;
 }
 
@@ -14,6 +14,7 @@ function enriched(lemma: string, promptVersion = PROMPT_VERSION): EnrichedRow {
   return {
     lemma,
     senses: [sense(lemma)],
+    wordFamily: [`${lemma}s (noun)`],
     model: 'test-model',
     promptVersion,
     timestamp: '2026-12-04T00:00:00.000Z',
@@ -30,6 +31,7 @@ describe('buildWordRecords', () => {
     );
     expect(records.map((r) => r.lemma)).toEqual(['bus', 'tea']);
     expect(records.every((r) => r.review === null)).toBe(true);
+    expect(records.map((r) => r.wordFamily)).toEqual([['buss (noun)'], ['teas (noun)']]);
     expect(report).toEqual({
       selected: 3,
       records: 2,

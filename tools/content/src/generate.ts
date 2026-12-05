@@ -17,8 +17,10 @@ import {
   TAP_BUILD_MAX_ALTERNATES,
   TAP_BUILD_MAX_TILES,
   TAP_BUILD_MIN_TILES,
+  WORD_FORM_MIN_FAMILY,
 } from './constants.js';
 import { buildIndex, disjoint, pickDistractors, type WordIndex } from './distractors.js';
+import { parseFamilyEntry, type SensePos } from './enrich.js';
 import { corrections, errorSpan, lemmaPattern, type ErrorPattern } from './patterns.js';
 import { PROMPTS } from './prompts.js';
 import { contentUuid, inSample, seededRng, shuffled, type Rng } from './seeded.js';
@@ -60,8 +62,10 @@ export const SKIP_REASONS = [
   'no-buildable-example',
   /** `fill_blank`: no example contains the lemma exactly once, as written. */
   'lemma-not-in-example',
-  /** `word_form`: needs a word family (`09 §5`); enrichment does not produce one. */
+  /** `word_form`: the word family has fewer than two other forms (`09 §5`). */
   'no-word-family',
+  /** `word_form`: no example contains one of the family's forms exactly once. */
+  'no-family-form-in-example',
   /** `error_correct`: no `13 §5` pattern involves this word. */
   'no-error-pattern',
   /** `error_correct`: patterns are per word, so only the first sense gets one. */
@@ -281,15 +285,32 @@ const genTapBuild: Generator = ({ sense, rng }) => {
 };
 
 /**
+ * The word's family (CSQ11) as forms, the headword itself and malformed entries dropped,
+ * so a hand-edited `word_family` from Postgres cannot make the word its own alternate.
+ */
+function familyForms(word: WordRecord): { form: string; pos: SensePos }[] {
+  const own = word.lemma.toLowerCase();
+  return word.wordFamily
+    .map(parseFamilyEntry)
+    .filter((f): f is { form: string; pos: SensePos } => f !== null)
+    .filter((f) => f.form.toLowerCase() !== own);
+}
+
+/**
  * `type_translate_en`: Bangla gloss → type the English. Any other word in the set with
  * that same gloss is also right, so it is an alternate — a learner must not lose a heart
- * for a true synonym. (`09 §5`'s `word_family` alternates: enrichment has none.)
+ * for a true synonym. `09 §5` adds "alternates from word_family": the family forms of
+ * this sense's part of speech (an adverb does not answer an adjective's gloss).
+ * TODO(spec): which family forms answer a gloss — this takes same-POS forms, so a verb's
+ * inflections ("decided" for "decide") are accepted.
  */
 const genTypeTranslateEn: Generator = ({ word, sense, index }) => {
   const gloss = primaryGloss(sense);
-  const alternates = (index.lemmasByGloss.get(glossKey(gloss)) ?? [])
-    .filter((l) => l !== word.lemma)
-    .slice(0, ANSWER_KEY_MAX_ALTERNATES);
+  const synonyms = (index.lemmasByGloss.get(glossKey(gloss)) ?? []).filter((l) => l !== word.lemma);
+  const family = familyForms(word)
+    .filter((f) => f.pos === sense.pos)
+    .map((f) => f.form);
+  const alternates = [...new Set([...synonyms, ...family])].slice(0, ANSWER_KEY_MAX_ALTERNATES);
   return {
     fields: { prompt: PROMPTS.typeTranslateEn, sourceBn: gloss },
     key: { correct: word.lemma, alternates },
@@ -332,8 +353,41 @@ const genFillBlank: Generator = ({ word, sense, rng, index }) => {
   return 'lemma-not-in-example';
 };
 
-/** `word_form` needs `word_family ≥ 2` (`09 §5`); the `21 §6` enrichment has no family field. */
-const genWordForm: Generator = () => 'no-word-family';
+/**
+ * `word_form` (`02 §5.2` "right form of the verb/word"; `09 §5` "needs word_family ≥ 2"):
+ * an example sentence with one family form blanked, the headword in brackets
+ * (`WordFormExercise.lemma`, "(go)"), the blanked form as the key. The first example, and
+ * in it the longest form, that occurs exactly once as written wins — longest first so
+ * "deciding" is not matched as "decide". No alternates: which other forms would also fit
+ * the gap is not knowable here, so `09 §5.2`'s 10% spot check is the guard.
+ * TODO(spec): alternates for a gap two forms fit ("I ___ to go" takes decide and decided).
+ */
+const genWordForm: Generator = ({ word, sense }) => {
+  const forms = familyForms(word)
+    .map((f) => f.form)
+    .sort((a, b) => b.length - a.length || compareLemmas(a, b));
+  if (forms.length < WORD_FORM_MIN_FAMILY) return 'no-word-family';
+  for (const example of sense.examples) {
+    for (const form of forms) {
+      const matches = [...example.en.matchAll(lemmaPattern(form))];
+      const match = matches[0];
+      if (matches.length !== 1 || match === undefined) continue;
+      const surface = match[0];
+      return {
+        fields: {
+          prompt: PROMPTS.wordForm,
+          template:
+            example.en.slice(0, match.index) +
+            BLANK +
+            example.en.slice(match.index + surface.length),
+          lemma: word.lemma,
+        },
+        key: { correct: surface },
+      };
+    }
+  }
+  return 'no-family-form-in-example';
+};
 
 /** `dictation`: hear an example sentence, type it. */
 const genDictation: Generator = ({ sense, audioFor }) => {

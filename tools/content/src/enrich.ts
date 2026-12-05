@@ -10,14 +10,26 @@ import type { SelectedWord } from './schema.js';
  * depend on it.
  */
 
-/** Bump on ANY change to `ENRICH_PROMPT`; every row records it (`09 §6.3`). */
-export const PROMPT_VERSION = 'enrich-v1';
+/**
+ * Bump on ANY change to `ENRICH_PROMPT`; every row records it (`09 §6.3`).
+ * `enrich-v2`: the word family (`21 §13` CSQ11).
+ */
+export const PROMPT_VERSION = 'enrich-v2';
 
 /** `21 §6.1`. */
 export const ENRICH_BATCH_SIZE = 20;
 export const ENRICH_TEMPERATURE = 0.4;
 
-/** `21 §6`, verbatim. Placeholders are `{{lemma}}`, `{{pos}}`, `{{cefr}}`, `{{defSimpleEn}}`. */
+/**
+ * At most this many word-family forms (CSQ11). No doc sets a number; it keeps a common
+ * verb's inflections and derivations and stops a runaway list. The prompt states it.
+ */
+export const WORD_FAMILY_MAX = 8;
+
+/**
+ * `21 §6`, verbatim — a test holds the doc's copy identical. Placeholders are
+ * `{{lemma}}`, `{{pos}}`, `{{cefr}}`, `{{defSimpleEn}}`.
+ */
 export const ENRICH_PROMPT = `
 You are helping build a vocabulary database for a Bangladeshi app that teaches English to Bangla speakers.
 
@@ -44,7 +56,8 @@ Schema:
       "candidates": ["<candidate 1>", "<candidate 2>", "<candidate 3>"]
     },
     "bdErrorNote": "<one line in Bangla about the mistake Bangladeshi learners typically make with this word, or null>"
-  }]
+  }],
+  "wordFamily": ["<another form of this word: form (pos)>"]
 }
 
 RULES — these are not suggestions:
@@ -76,10 +89,47 @@ MNEMONICS — the house style
   gender stereotyping, alcohol, drugs.
 - Give exactly 3 candidates so a human can choose.
 
+WORD FAMILY
+- List the other common forms of the word: its inflections (decides, decided, deciding) and the words
+  made from it (decision, decisive). Write each as "form (pos)", with pos from the list above, e.g.
+  "decision (noun)". At most 8.
+- Never the word itself, and never a rare or invented form. Use [] when there is no other form.
+
 OUTPUT: JSON only.
 `;
 
 const nonEmpty = z.string().trim().min(1);
+
+export const SENSE_POS = ['noun', 'verb', 'adj', 'adv', 'prep', 'conj', 'pron', 'det'] as const;
+export type SensePos = (typeof SENSE_POS)[number];
+
+/** `"form (pos)"`, the prompt's word-family shape (`02 §6.3`: `"reluctance (n)"`). */
+const FAMILY_ENTRY = new RegExp(`^(\\S(?:.*\\S)?) \\((${SENSE_POS.join('|')})\\)$`, 'u');
+
+/** One word-family entry split into its form and part of speech, or null if malformed. */
+export function parseFamilyEntry(entry: string): { form: string; pos: SensePos } | null {
+  const m = FAMILY_ENTRY.exec(entry);
+  const form = m?.[1];
+  const pos = m?.[2] as SensePos | undefined;
+  return form === undefined || pos === undefined ? null : { form, pos };
+}
+
+/**
+ * CSQ11: the other forms of the word, word-level like `06 §4.3`'s `words.word_family`.
+ * Each entry is `"form (pos)"`; no form twice (case-insensitive).
+ */
+export const wordFamilySchema = z
+  .array(z.string().refine((e) => parseFamilyEntry(e) !== null, 'expected "form (pos)"'))
+  .max(WORD_FAMILY_MAX)
+  .superRefine((family, ctx) => {
+    const seen = new Set<string>();
+    family.forEach((entry, i) => {
+      const form = parseFamilyEntry(entry)?.form.toLowerCase();
+      if (form === undefined) return;
+      if (seen.has(form)) ctx.addIssue({ code: 'custom', path: [i], message: 'duplicate form' });
+      seen.add(form);
+    });
+  });
 
 /**
  * The model's answer, validated exactly as the prompt's schema and rules state: two
@@ -88,7 +138,7 @@ const nonEmpty = z.string().trim().min(1);
  */
 export const enrichedSenseSchema = z
   .object({
-    pos: z.enum(['noun', 'verb', 'adj', 'adv', 'prep', 'conj', 'pron', 'det']),
+    pos: z.enum(SENSE_POS),
     glossBn: z.array(nonEmpty).min(1).max(2),
     examples: z.array(z.object({ en: nonEmpty, bn: nonEmpty })).length(2),
     collocations: z.array(nonEmpty).max(4),
@@ -109,11 +159,19 @@ export const enrichedSenseSchema = z
     }
   });
 
-export const enrichmentSchema = z.object({ senses: z.array(enrichedSenseSchema).min(1) });
+export const enrichmentSchema = z.object({
+  senses: z.array(enrichedSenseSchema).min(1),
+  wordFamily: wordFamilySchema,
+});
 export type Enrichment = z.infer<typeof enrichmentSchema>;
 
-/** One enriched word, with the provenance `09 §6.3` requires on every generated row. */
+/**
+ * One enriched word, with the provenance `09 §6.3` requires on every generated row. A
+ * row written before `enrich-v2` has no `wordFamily`; it reads as `[]` so the file still
+ * parses, and is ignored anyway as a stale prompt version.
+ */
 export const enrichedRowSchema = enrichmentSchema.extend({
+  wordFamily: wordFamilySchema.default([]),
   lemma: z.string().min(1),
   model: z.string().min(1),
   promptVersion: z.string().min(1),
@@ -166,8 +224,11 @@ type Parsed =
   | { readonly ok: true; readonly value: Enrichment }
   | { readonly ok: false; readonly reason: 'invalid-json' | 'schema'; readonly issues: string[] };
 
-/** Strict: the prompt forbids prose and fences, so either is a failure that earns a retry. */
-export function parseEnrichment(text: string): Parsed {
+/**
+ * Strict: the prompt forbids prose and fences, so either is a failure that earns a retry.
+ * Given the lemma, a word family that lists the word itself is a schema failure too.
+ */
+export function parseEnrichment(text: string, lemma?: string): Parsed {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -181,6 +242,14 @@ export function parseEnrichment(text: string): Parsed {
       reason: 'schema',
       issues: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
     };
+  }
+  if (lemma !== undefined) {
+    const self = parsed.data.wordFamily.findIndex(
+      (e) => parseFamilyEntry(e)?.form.toLowerCase() === lemma.toLowerCase(),
+    );
+    if (self !== -1) {
+      return { ok: false, reason: 'schema', issues: [`wordFamily.${self}: the word itself`] };
+    }
   }
   return { ok: true, value: parsed.data };
 }
@@ -204,12 +273,13 @@ export async function enrichWord(
       last = { reason: 'call-failed', issues: [err instanceof Error ? err.name : 'unknown'] };
       continue;
     }
-    const parsed = parseEnrichment(completion.text);
+    const parsed = parseEnrichment(completion.text, word.lemma);
     if (parsed.ok) {
       return {
         row: {
           lemma: word.lemma,
           senses: parsed.value.senses,
+          wordFamily: parsed.value.wordFamily,
           model: completion.model,
           promptVersion: PROMPT_VERSION,
           timestamp: nowIso(),
