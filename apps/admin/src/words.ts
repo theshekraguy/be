@@ -109,6 +109,10 @@ export interface WordDraft {
       {
         readonly defSimpleEn: string;
         readonly glossBn: string;
+        /** DBQ12 (d). */
+        readonly glossBn2: string;
+        /** DBQ12 (c). */
+        readonly bdErrorNote: string;
         /** One collocation per line. */
         readonly collocations: string;
       }
@@ -124,6 +128,8 @@ export function draftFromWord(word: AdminWordDetailType): WordDraft {
     senses[sense.id] = {
       defSimpleEn: sense.defSimpleEn,
       glossBn: sense.glossBn ?? '',
+      glossBn2: sense.glossBn2 ?? '',
+      bdErrorNote: sense.bdErrorNote ?? '',
       collocations: sense.collocations.join('\n'),
     };
     for (const example of sense.examples) {
@@ -194,9 +200,12 @@ export function wordEdits(word: AdminWordDetailType, draft: WordDraft): WordEdit
     const definition = form.defSimpleEn.trim();
     if (definition === '') invalid = true;
     else if (definition !== sense.defSimpleEn) change.defSimpleEn = definition;
-    const gloss = form.glossBn.trim();
-    if (gloss === '' && sense.glossBn !== null) invalid = true;
-    else if (gloss !== '' && gloss !== sense.glossBn) change.glossBn = gloss;
+    // A Bangla text that exists can be replaced, not blanked (AQ33).
+    for (const key of ['glossBn', 'glossBn2', 'bdErrorNote'] as const) {
+      const text = form[key].trim();
+      if (text === '' && sense[key] !== null) invalid = true;
+      else if (text !== '' && text !== sense[key]) change[key] = text;
+    }
     const collocations = lines(form.collocations);
     if (!sameList(collocations, sense.collocations)) change.collocations = collocations;
     if (Object.keys(change).length > 1) senses.push(change);

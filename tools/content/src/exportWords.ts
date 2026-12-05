@@ -14,10 +14,11 @@ import { wordRecordSchema, type WordRecord } from './word.js';
  * `mvp-words.jsonl`, so a word must be in the selection to be exported; an approved word
  * outside it (a dev seed, a word dropped from the selection) is counted, not written.
  *
- * What the schema cannot hold yet is exported as what it is, not invented (`06` DBQ12):
- * one Bangla gloss per sense (d), and no BD-error note (c). `08-validate` then reports
- * the "two glosses" rule truthfully. A record that does not parse as a word record is
- * listed with its issues and not written.
+ * Each sense's Bangla glosses are its `gloss` and `gloss_2` rows, in that order, and its
+ * BD-error note its `bd_error_note` row (`06` DBQ12 (c), (d); `24 §5` P138); a missing
+ * one is left out, not invented, so `08-validate` reports the "two glosses" rule
+ * truthfully. A record that does not parse as a word record is listed with its issues
+ * and not written.
  */
 
 export interface ExportReport {
@@ -59,7 +60,7 @@ export function approvedToRecord(row: ApprovedWordRow, selected: SelectedWord): 
       const technique = techniqueOf(s);
       return {
         pos: s.pos,
-        glossBn: s.glossBn === null ? [] : [s.glossBn],
+        glossBn: [s.glossBn, s.glossBn2].filter((g): g is string => g !== null),
         examples: s.examples.map((e) => ({ en: e.textEn, bn: e.textBn ?? '' })),
         collocations: s.collocations.filter((c) => c.length > 0),
         mnemonic: {
@@ -67,8 +68,7 @@ export function approvedToRecord(row: ApprovedWordRow, selected: SelectedWord): 
           technique,
           candidates: s.mnemonics.map((m) => m.body),
         },
-        // DBQ12 (c): no column holds the BD-error note yet.
-        bdErrorNote: null,
+        bdErrorNote: s.bdErrorNote,
       };
     }),
     // `words.word_family` defaults to an empty array; a blank entry is never a form.

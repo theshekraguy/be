@@ -54,9 +54,8 @@ export interface WordLiveExample {
 export interface WordLiveSense {
   readonly status: ContentStatus;
   /**
-   * The sense's Bangla glosses, as stored. `translations` holds ONE `gloss` per sense
-   * today (`06` DBQ12 (d), open), so this is at most one long and the two-gloss rule
-   * fails until (d) is decided — the same truth `05b-export` hands `08-validate`.
+   * The sense's Bangla glosses as stored: its `gloss` and `gloss_2` `translations` rows
+   * (`06` DBQ12 (d), `24 §5` P138), each when present.
    */
   readonly glossesBn: readonly string[];
   readonly examples: readonly WordLiveExample[];

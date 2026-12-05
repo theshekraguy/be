@@ -68,6 +68,8 @@ function wordJson(
         pos: 'adj',
         defSimpleEn: 'not wanting to do something',
         glossBn: 'অনিচ্ছুক',
+        glossBn2: null,
+        bdErrorNote: null,
         register: 'neutral',
         collocations: [],
         synonyms: [],
@@ -384,6 +386,28 @@ describe('word editor screen (T-071)', () => {
     fireEvent.keyDown(document.body, { key: 's' });
     expect(await screen.findByRole('heading', { name: 'eager' })).toBeTruthy();
     expect(screen.queryByRole('list', { name: copy.wordsNotReady })).toBeNull();
+  });
+
+  it('shows and saves the second gloss and the BD-error note (DBQ12 (c), (d))', async () => {
+    const calls = stubApi();
+    renderAdmin('/words');
+    await firstWord();
+
+    const second = screen.getByLabelText(copy.wordsGloss2) as HTMLInputElement;
+    const note = screen.getByLabelText(copy.wordsBdErrorNote) as HTMLTextAreaElement;
+    expect(second.value).toBe('');
+    expect(second.getAttribute('lang')).toBe('bn');
+    expect(note.getAttribute('lang')).toBe('bn');
+    fireEvent.change(second, { target: { value: 'রাজি নয়' } });
+    fireEvent.change(note, { target: { value: 'অনেকে reluctant for বলে।' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.wordsSave }));
+    });
+    await waitFor(() => expect(mutations(calls)).toHaveLength(1));
+    expect(mutations(calls)[0]?.body).toEqual({
+      expectedUpdatedAt: AT,
+      senses: [{ id: S1, glossBn2: 'রাজি নয়', bdErrorNote: 'অনেকে reluctant for বলে।' }],
+    });
   });
 
   it('shows the word family for review and saves an edit to it as a list (CSQ15)', async () => {

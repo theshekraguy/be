@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { createDb, type Database } from '../client.js';
+import { translations } from '../schema/translations.js';
 import { seedMvp } from '../seed/mvp.js';
 import { inspectReviewWord, seedReviewWord } from '../seed/reviewWord.js';
 import { pageAudit, seedAdmin } from '../queries/admin.js';
@@ -315,6 +317,70 @@ describeDb('admin word queries', () => {
     expect(
       await pageAudit(db, { limit: 10, after: null, entityId: w.wordId, action: 'word.approve' }),
     ).toEqual([]);
+  });
+
+  it('adds a second gloss and a BD-error note as their own rows, audited, and approve makes them live (DBQ12 (c), (d))', async () => {
+    const w = await seedReviewWord(db);
+    const at = (await loadAdminWord(db, w.wordId))?.updatedAt as string;
+    expect(
+      await updateAdminWord(db, {
+        wordId: w.wordId,
+        expectedUpdatedAt: at,
+        mayEdit: anyone,
+        edit: {
+          senses: [
+            { id: w.senseId, glossBn2: 'রাজি নয়', bdErrorNote: 'অনেকে reluctant for বলে।' },
+          ],
+          examples: [],
+        },
+        actor: actor(),
+      }),
+    ).toEqual({ kind: 'changed' });
+    const row = await loadAdminWord(db, w.wordId);
+    expect(row?.senses[0]).toMatchObject({
+      glossBn: 'অনিচ্ছুক',
+      glossBn2: 'রাজি নয়',
+      bdErrorNote: 'অনেকে reluctant for বলে।',
+    });
+    const [edit] = await pageAudit(db, {
+      limit: 10,
+      after: null,
+      entityId: w.wordId,
+      action: 'word.edit',
+    });
+    expect(edit?.before).toEqual({
+      senses: { [w.senseId]: { glossBn2: null, bdErrorNote: null } },
+    });
+    expect(edit?.after).toEqual({
+      senses: { [w.senseId]: { glossBn2: 'রাজি নয়', bdErrorNote: 'অনেকে reluctant for বলে।' } },
+    });
+
+    // The gate sees both glosses; approve makes every Bangla text of the sense live.
+    const seen: WordLiveSnapshot[] = [];
+    const out = await reviewWord(db, {
+      wordId: w.wordId,
+      decision: 'approve',
+      expectedUpdatedAt: row?.updatedAt as string,
+      mnemonicIds: [],
+      note: null,
+      actor: actor(),
+      liveGaps: (word) => {
+        seen.push(word);
+        return [];
+      },
+    });
+    expect(out).toMatchObject({ kind: 'reviewed', status: 'live' });
+    expect(seen[0]?.senses[0]?.glossesBn).toEqual(['অনিচ্ছুক', 'রাজি নয়']);
+    const live = await db
+      .select({ field: translations.field, status: translations.status })
+      .from(translations)
+      .where(eq(translations.entityId, w.senseId))
+      .orderBy(translations.field);
+    expect(live).toEqual([
+      { field: 'bd_error_note', status: 'live' },
+      { field: 'gloss', status: 'live' },
+      { field: 'gloss_2', status: 'live' },
+    ]);
   });
 
   it('edits the word family as a whole list, audited, and a same list is no change (CSQ15)', async () => {

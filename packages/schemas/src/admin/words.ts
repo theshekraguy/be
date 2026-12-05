@@ -21,6 +21,7 @@ export const ADMIN_WORD_LIMITS = {
   ipa: 100,
   definition: 500,
   gloss: 200,
+  bdErrorNote: 300,
   example: 300,
   collocation: 80,
   collocations: 20,
@@ -95,6 +96,13 @@ export const AdminWordSense = z.object({
   defSimpleEn: z.string(),
   /** `translations` (`word_sense`, `bn-BD`, `gloss`), any status; null when none. */
   glossBn: z.string().nullable(),
+  /** The second Bangla gloss: `field = 'gloss_2'` (`06` DBQ12 (d)); null when none. */
+  glossBn2: z.string().nullable(),
+  /**
+   * The BD-error note (`21 §6` `bdErrorNote`): `field = 'bd_error_note'` (DBQ12 (c)),
+   * one Bangla line on the mistake Bangladeshi learners make with this sense; null when none.
+   */
+  bdErrorNote: z.string().nullable(),
   register: z.string().nullable(),
   collocations: z.array(z.string()),
   synonyms: z.array(z.string()),
@@ -182,6 +190,8 @@ export const UpdateAdminWordRequest = z
           id: Uuid,
           defSimpleEn: z.string().trim().min(1).max(ADMIN_WORD_LIMITS.definition).optional(),
           glossBn: z.string().trim().min(1).max(ADMIN_WORD_LIMITS.gloss).optional(),
+          glossBn2: z.string().trim().min(1).max(ADMIN_WORD_LIMITS.gloss).optional(),
+          bdErrorNote: z.string().trim().min(1).max(ADMIN_WORD_LIMITS.bdErrorNote).optional(),
           collocations: z
             .array(z.string().trim().min(1).max(ADMIN_WORD_LIMITS.collocation))
             .max(ADMIN_WORD_LIMITS.collocations)

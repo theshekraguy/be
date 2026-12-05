@@ -506,6 +506,21 @@ function SenseEditor({
           onChange={(v) => onSense(sense.id, 'glossBn', v)}
         />
         <TextField
+          id={`sense-gloss2-${sense.id}`}
+          label={copy.wordsGloss2}
+          value={form.glossBn2}
+          bangla
+          onChange={(v) => onSense(sense.id, 'glossBn2', v)}
+        />
+        <TextField
+          id={`sense-bd-note-${sense.id}`}
+          label={copy.wordsBdErrorNote}
+          value={form.bdErrorNote}
+          multiline
+          bangla
+          onChange={(v) => onSense(sense.id, 'bdErrorNote', v)}
+        />
+        <TextField
           id={`sense-coll-${sense.id}`}
           label={copy.wordsCollocations}
           value={form.collocations}

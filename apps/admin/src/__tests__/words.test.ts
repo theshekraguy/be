@@ -53,6 +53,8 @@ function word(overrides: Partial<AdminWordDetail> = {}): AdminWordDetail {
         pos: 'adj',
         defSimpleEn: 'not wanting to do something',
         glossBn: 'অনিচ্ছুক',
+        glossBn2: null,
+        bdErrorNote: null,
         register: 'neutral',
         collocations: ['reluctant to admit'],
         synonyms: [],
@@ -175,6 +177,8 @@ describe('wordEdits — what a save sends', () => {
         [SENSE]: {
           defSimpleEn: d.senses[SENSE]?.defSimpleEn ?? '',
           glossBn: ' অনিচ্ছুক, রাজি নয় ',
+          glossBn2: '',
+          bdErrorNote: '',
           collocations: 'reluctant to admit\n\n deeply reluctant ',
         },
       },
@@ -238,6 +242,8 @@ describe('wordEdits — what a save sends', () => {
           [SENSE]: {
             defSimpleEn: 'unwilling',
             glossBn: 'অনিচ্ছুক',
+            glossBn2: '',
+            bdErrorNote: '',
             collocations: 'reluctant to admit',
           },
         },
@@ -254,6 +260,41 @@ describe('wordEdits — what a save sends', () => {
         examples: [{ id: EX_1, textEn: 'She was unwilling.' }],
       },
     });
+  });
+});
+
+describe('the second gloss and the BD-error note — DBQ12 (c), (d)', () => {
+  it('sends each when it changes, trimmed, and refuses to blank one that exists', () => {
+    const w = word();
+    const d = draftFromWord(w);
+    const sense = d.senses[SENSE];
+    if (sense === undefined) throw new Error('fixture');
+    expect(sense.glossBn2).toBe('');
+    expect(sense.bdErrorNote).toBe('');
+    expect(
+      wordEdits(w, {
+        ...d,
+        senses: { [SENSE]: { ...sense, glossBn2: ' রাজি নয় ', bdErrorNote: ' ভুল হয়। ' } },
+      }),
+    ).toEqual({
+      kind: 'edit',
+      body: { senses: [{ id: SENSE, glossBn2: 'রাজি নয়', bdErrorNote: 'ভুল হয়।' }] },
+    });
+    // An absent one left blank is no change; an existing one blanked is refused.
+    const withBoth = word({
+      senses: w.senses.map((s) => ({ ...s, glossBn2: 'রাজি নয়', bdErrorNote: 'ভুল হয়।' })),
+    });
+    const d2 = draftFromWord(withBoth);
+    const s2 = d2.senses[SENSE];
+    if (s2 === undefined) throw new Error('fixture');
+    expect(s2.glossBn2).toBe('রাজি নয়');
+    expect(wordEdits(withBoth, d2)).toEqual({ kind: 'none' });
+    expect(wordEdits(withBoth, { ...d2, senses: { [SENSE]: { ...s2, glossBn2: ' ' } } })).toEqual({
+      kind: 'invalid',
+    });
+    expect(wordEdits(withBoth, { ...d2, senses: { [SENSE]: { ...s2, bdErrorNote: '' } } })).toEqual(
+      { kind: 'invalid' },
+    );
   });
 });
 
