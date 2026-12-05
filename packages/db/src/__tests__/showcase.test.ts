@@ -16,6 +16,7 @@ import {
   seedShowcase,
   showcasePlan,
 } from '../seed/showcase.js';
+import { SHOWCASE_PLACEMENT_IDS, showcasePlacementPlan } from '../seed/showcasePlacement.js';
 
 describe('showcase fixture — the plan', () => {
   const plan = showcasePlan();
@@ -76,6 +77,37 @@ describe('showcase fixture — the plan', () => {
       expect([' ', undefined]).toContain(sentence[span.start - 1]);
       expect([' ', undefined]).toContain(sentence[span.end]);
     }
+  });
+});
+
+// Applied and played end to end in the API suite (`placement.spec.ts`), which owns the
+// live placement form; a live exam from this package's suite could race it.
+describe('showcase placement form — the plan', () => {
+  const plan = showcasePlacementPlan();
+
+  it('is fifteen items in form order, easy to hard, three per step', () => {
+    expect(plan.map((i) => i.ordinal)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    const steps = Array.from({ length: 5 }, (_, s) => plan.slice(s * 3, s * 3 + 3));
+    expect(steps.map((step) => new Set(step.map((i) => i.type)).size)).toEqual([1, 1, 1, 1, 1]);
+  });
+
+  it('gives every id once, apart from the showcase lessons, and every item its answer', () => {
+    const ids = [
+      SHOWCASE_PLACEMENT_IDS.exam,
+      SHOWCASE_PLACEMENT_IDS.section,
+      ...plan.map((i) => i.id),
+    ];
+    expect(new Set(ids).size).toBe(ids.length);
+    const lessonItems = new Set(showcasePlan().answers.keys());
+    for (const item of plan) {
+      expect(lessonItems.has(item.id)).toBe(false);
+      expect(item.answerKey['exerciseId']).toBe(item.id);
+    }
+  });
+
+  it('uses only types the server grades and the app draws, never audio', () => {
+    const allowed = new Set<string>(SHOWCASE_TYPES);
+    for (const item of plan) expect(allowed.has(item.type)).toBe(true);
   });
 });
 

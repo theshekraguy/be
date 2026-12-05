@@ -281,6 +281,12 @@ export type {
   PlacementItemRow,
 } from './queries/placement.js';
 export { retirePlacementExams, seedPlacementExam } from './seed/placement.js';
+export {
+  SHOWCASE_PLACEMENT_IDS,
+  seedShowcasePlacement,
+  showcasePlacementPlan,
+} from './seed/showcasePlacement.js';
+export type { ShowcasePlacementItem } from './seed/showcasePlacement.js';
 export type { PathLessonRow, PathUnitRow, Titles } from './queries/path.js';
 export {
   findLearnerMistake,
